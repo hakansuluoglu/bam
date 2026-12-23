@@ -149,12 +149,12 @@ const DOTS = '••••••••'
 /** Scheme and host of a link, or a host without its scheme ("host.tld:8080", "host:8080"). */
 const ORIGIN = '(?:[a-z][a-z0-9+.-]*:\\/\\/[^/?#\\s]+|[a-z0-9-]+(?:\\.[a-z0-9-]+)+(?::\\d+)?|[a-z0-9-]+:\\d+)'
 const LINK_START = new RegExp(`^${ORIGIN}(?:[/?#]|$)`, 'i')
-/** Paths that carry the account in front: /live/<user>/<password>/..., /playlist/<user>/<password>/... */
-const NAMED_PAIR = new RegExp(`^(${ORIGIN}\\/(?:playlist|live|movie|series|timeshift|get)\\/)[^/?#]+\\/[^/?#]+`, 'i')
-/** A single stream in the short form, /<user>/<password>/<number>(.<ext>): the server reads it as an account. */
-const STREAM_PAIR = new RegExp(`^(${ORIGIN}\\/)[^/?#]+\\/[^/?#]+(?=\\/\\d+(?:\\.[a-z0-9]*)?(?:[?#]|$))`, 'i')
-/** Just /<user>/<password>, as people copy it; a file name such as list.m3u is no password. */
-const BARE_PAIR = new RegExp(`^(${ORIGIN}\\/)[^/?#]+\\/([^/?#]+?)(?=\\/?(?:[?#]|$))`, 'i')
+/** A link cut into its origin, its path and the rest (query, fragment). */
+const LINK_PARTS = new RegExp(`^(${ORIGIN})(\\/[^?#]*)?(.*)$`, 'i')
+/** First path parts that carry the account after them: /live/<user>/<password>/..., /playlist/... */
+const NAMED = /^(?:playlist|live|movie|series|timeshift|get)$/i
+/** A playlist file named in the second path part (/tr/kanallar.m3u): no password there. */
+const PLAYLIST_FILE = /\.(?:m3u8?|php|txt|xml|json|pls|xspf)$/i
 /** Account values in a query: ?username=..&password=.. (also after "&amp;" copied out of a web page). */
 const QUERY_PAIR = /((?:^|[?&;])(?:username|password|user|pass)=)[^&#\s]*/gi
 /**
@@ -167,13 +167,32 @@ const LABEL = /^(?:kullan[ıiİ]c[ıiİ]|ad[ıiİ]?|[şs][ıiİ]fre|parola|usern
 const LEAD = /^[("'<«“‘*]+/
 const TRAIL = /[.,;:!?)\]}>'"»”’*]+$/
 
+/**
+ * Which path parts of a link hold an account, by position: the two after /playlist, /live, /movie,
+ * /series, /timeshift or /get, otherwise the first two of a path of three or more parts (the server
+ * reads /<user>/<password>/123.ts as an account, and a path that is one keystroke away from that
+ * must not show it either), or of a two-part path unless the second names a playlist file. Empty
+ * parts ("//") do not count, as on the server. Returns the path cut at "/" and the indexes to hide.
+ */
+function accountParts(path: string): { pieces: string[]; hide: number[] } {
+  const pieces = path.split('/')
+  const parts: number[] = []
+  for (let i = 0; i < pieces.length; i += 1) if (pieces[i]) parts.push(i)
+  let hide: number[] = []
+  if (parts.length && NAMED.test(pieces[parts[0]])) hide = parts.slice(1, 3)
+  else if (parts.length >= 3 || (parts.length === 2 && !PLAYLIST_FILE.test(pieces[parts[1]]))) hide = parts.slice(0, 2)
+  return { pieces, hide }
+}
+
 function maskLink(link: string): string {
   let out = link.replace(QUERY_PAIR, `$1${DOTS}`)
   // http://user:password@host/...
   out = out.replace(/^([a-z][a-z0-9+.-]*:\/\/)([^/?#@\s]*)@/i, (_all, scheme: string, info: string) => `${scheme}${info.indexOf(':') >= 0 ? `${DOTS}:${DOTS}` : DOTS}@`)
-  if (NAMED_PAIR.test(out)) return out.replace(NAMED_PAIR, `$1${DOTS}/${DOTS}`)
-  if (STREAM_PAIR.test(out)) return out.replace(STREAM_PAIR, `$1${DOTS}/${DOTS}`)
-  return out.replace(BARE_PAIR, (all: string, head: string, last: string) => (/\.m3u8?$/i.test(last) ? all : `${head}${DOTS}/${DOTS}`))
+  const cut = LINK_PARTS.exec(out)
+  if (!cut || !cut[2]) return out
+  const { pieces, hide } = accountParts(cut[2])
+  for (let i = 0; i < hide.length; i += 1) pieces[hide[i]] = DOTS
+  return cut[1] + pieces.join('/') + cut[3]
 }
 
 /** One word of pasted text with the quotes and marks around it set aside: [before, word, after]. */
@@ -189,9 +208,9 @@ function unwrap(word: string): [string, string, string] {
 /**
  * A playlist link, or whatever was pasted into the link field, as it may be shown (DESIGN.md 6.12
  * and 11.15): every user name and password becomes eight bullets. In a link: ?username=..&password=..
- * (get.php, player_api.php), /playlist|live|movie|series/<user>/<password>/..., the short stream form
- * /<user>/<password>/123.ts, a bare /<user>/<password>, and user:password@host. In a longer text
- * (a provider's message), every link in it, and the word after "Kullanıcı adı:", "Şifre:" and the like.
+ * (get.php, player_api.php), the path parts accountParts names (/live/<user>/<password>/...,
+ * /<user>/<password>/123.ts, a bare /<user>/<password>), and user:password@host. In a longer text (a
+ * provider's message), every link in it, and the word after "Kullanıcı adı:", "Şifre:" and the like.
  */
 export function maskPlaylistLink(text: string): string {
   const parts = text.split(/(\s+)/)
@@ -201,7 +220,7 @@ export function maskPlaylistLink(text: string): string {
     const part = parts[i]
     if (!part || /^\s/.test(part)) continue
     const afterLabel = hideNext
-    const colonAfterLabel = label && /^[:=]$/.test(part) // "Şifre : abc"
+    const wasLabel = label
     hideNext = false
     label = false
     if (afterLabel) {
@@ -209,8 +228,8 @@ export function maskPlaylistLink(text: string): string {
       parts[i] = DOTS
       continue
     }
-    if (colonAfterLabel) {
-      hideNext = true
+    if (wasLabel && /^[:=\-–—]+$/.test(part)) {
+      hideNext = true // "Şifre : abc", "Şifre - abc"
       continue
     }
     const [head, word, tail] = unwrap(part)
@@ -222,6 +241,7 @@ export function maskPlaylistLink(text: string): string {
     if (named && named[1] && named[2]) parts[i] = part.slice(0, part.length - named[2].length) + DOTS // "Şifre:abc"
     else if (named && named[1]) hideNext = true // "Şifre:", the value follows
     else if (named && !named[2]) label = true // "Kullanıcı" of "Kullanıcı adı: ...", or "Şifre" before " : "
+    else if (wasLabel) parts[i] = DOTS // "Şifre abc": the value right after the label words
     else parts[i] = part.replace(QUERY_PAIR, `$1${DOTS}`)
   }
   return parts.join('')
@@ -230,7 +250,9 @@ export function maskPlaylistLink(text: string): string {
 /** How surely a link is the playlist: 3 an account link, 2 a playlist file, 1 any other link. */
 function linkWeight(link: string): number {
   if (/[?&;]username=[^&#]/i.test(link) && /[?&;]password=[^&#]/i.test(link)) return 3
-  if (NAMED_PAIR.test(link) || STREAM_PAIR.test(link)) return 3
+  const parts = LINK_PARTS.exec(link)
+  const path = parts && parts[2] ? parts[2].split('/').filter(Boolean) : []
+  if ((path.length >= 3 && NAMED.test(path[0])) || (path.length === 3 && /^\d+(\.[a-z0-9]+)?$/i.test(path[2]))) return 3
   if (/\/get\.php(?:[?#]|$)|\.m3u8?(?:[?#]|$)|\/playlist\//i.test(link)) return 2
   return 1
 }

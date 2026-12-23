@@ -25,8 +25,13 @@ const hidden = [
   ['short stream form with a query', `http://${H}/${U}/${P}/12345.ts?token=abc`],
   ['short stream form, half typed', `http://${H}/${U}/${P}/12345.`],
   ['short stream form, half typed extension', `http://${H}/${U}/${P}/12345.t`],
+  ['short stream form, slash typed after it', `http://${H}/${U}/${P}/12345.ts/`],
+  ['short stream form, more typed after it', `http://${H}/${U}/${P}/1.ts/x`],
+  ['short stream form, doubled slashes', `http://${H}//${U}//${P}/1.ts`],
+  ['live stream, doubled slash', `http://${H}/live//${U}/${P}/1.ts`],
   ['bare account path', `http://${H}/${U}/${P}`],
   ['bare account path, slash', `http://${H}/${U}/${P}/`],
+  ['bare account path, one letter typed after the slash', `http://${H}/${U}/${P}/x`],
   ['user:password@host', `http://${U}:${P}@${H}/get.php?type=m3u`],
   ['without scheme, query', `${H}/get.php?username=${U}&password=${P}`],
   ['without scheme, path', `tv.ornek.invalid/${U}/${P}/1.ts`],
@@ -37,6 +42,8 @@ const hidden = [
   ['message, link in brackets', `Liste (http://${H}/${U}/${P}/1.ts).`],
   ['message, link with a trailing comma', `M3U: http://${H}/${U}/${P}/1.ts, iyi seyirler`],
   ['message, password that looks like a host', `Kullanıcı: ${U} Parola: gizli.kod42`, 'gizli.kod42'],
+  ['message, dash instead of a colon', `Kullanıcı adı - ${U}\nŞifre – ${P}`],
+  ['message, no colon at all', `Kullanıcı adı ${U} Şifre ${P}`],
 ]
 
 // Plain lists carry no account: they stay readable.
