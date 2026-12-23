@@ -27,7 +27,8 @@ without a playlist (setup screens), `STRICT=1` makes films refuse for 3.5 s afte
 `curl -X POST 'localhost:<port+1>/stall?ms=6000'` freezes the live feed, `.../drop` cuts it.
 
 Output layout: `<dir>/tv.html` + `<dir>/assets/tv/**` (one legacy SystemJS bundle, its polyfill
-chunk, one stylesheet, ten font cuts) and `<dir>/index.html` + `<dir>/assets/app/**` (modern
+chunk, the lazy engine chunks `mpegts-legacy` and `hls-legacy` (desktop stage only), one
+stylesheet, ten font cuts) and `<dir>/index.html` + `<dir>/assets/app/**` (modern
 modules, one variable font). The server serves `tv.html` for `/tv` and `/tv/...`, a file when the
 path names one (`/assets/` cached for a year), and `index.html` for every other path.
 
@@ -42,7 +43,7 @@ your report instead.
 | `react`, `react-dom` | 19.3.1 | Both pages. Kept on the TV after es-check and the floor simulation; no real Chromium 53 has run it. |
 | `@noriginmedia/norigin-spatial-navigation-core` / `-react` | 4.2.1 / 3.3.0 | TV focus (through `src/tv/app/focus.ts`, never directly). |
 | `mpegts.js` | 1.8.2 | TV fallback engine (MSE) after native `<video>`. |
-| `hls.js` | 1.7.5 | Desktop Chrome/Firefox HLS (api.md). This is the desktop pin: whether the TV uses hls.js, and which version, is for a test to decide (`../docs/research/gap-webos26-native-hls.md` reports a webOS regression after 1.6.15). |
+| `hls.js` | 1.7.5 | Desktop Chrome/Firefox HLS (api.md). This is the desktop pin: whether the TV uses hls.js, and which version, is for a test to decide (`../docs/research/gap-webos26-native-hls.md` reports a webOS regression after 1.6.15). The TV page loads it only on the desktop stage, never on a set. |
 | `qrcode-generator` | 2.0.4 | QR codes where a TV screen needs one (pure JS, no API newer than Chromium 53). |
 | `@tanstack/react-virtual` | 3.15.4 | Long phone/desktop lists. Not for the TV (the drum draws a fixed window itself). |
 | `playwright-core`, `es-check` | 1.66.1, 9.9.2 | Checks and behaviour scripts (dev). |
@@ -62,7 +63,7 @@ web/
   src/tv/main.tsx            TV entry
   src/tv/app/                TV shell: runtime, router, keys, focus, contracts, status, App
   src/tv/ui/                 TV kit (DESIGN.md 6): band, plate, drum, header, hint row, marks, version order
-  src/tv/player/             TV player: engines (native first, mpegts.js fallback), watchdog, commands
+  src/tv/player/             TV player: engines (native first, mpegts.js fallback; HLS on the desktop stage), watchdog, commands
   src/tv/screens/<screen>/   live, player, films, series, search, settings, setup (index.tsx each)
   src/app/main.tsx           phone and desktop entry
   src/app/core/              phone/desktop shell: runtime, router, boot, contracts, App, install
@@ -99,8 +100,10 @@ lists or picture addresses from the demo catalogue into files.
   such a window to `/tv?as=desktop` (registers as `desktop`, scaled to fit, letterboxed) and the TV
   page sends it back to `/` when it gets narrower. Phones, iPads, `/kurulum` and `/ayarlar` stay
   on `/`. Consequence: on a wide Mac the **TV player** runs in desktop Chrome or Safari (no native
-  MPEG-TS there, so its fallbacks must work), and phone screens other than setup and settings are
-  only seen under 1100 px.
+  MPEG-TS there), and phone screens other than setup and settings are only seen under 1100 px. On
+  that stage (session kind not `tv`) live plays the server's HLS first (Safari natively, else hls.js
+  loaded lazily as the TV build's `hls-legacy` chunk; `src/app/player/stage.ts`), and a film or
+  episode the browser cannot open is refused before any request. Real sets keep the TS order.
 - Address switches: `/tv?screen=films` opens on that screen; `?engine=native|mse` forces the TV
   engine (`env.forcedEngine()`); `?as=desktop` see above; `/?layout=phone` keeps the phone layout
   in a wide window. Phone paths: `/`, `/kanallar`, `/ara`, `/filmler`, `/diziler`, `/izle`,
@@ -145,7 +148,8 @@ before stopping: the event names a channel, not a start (stepping A, B, A quickl
 lost" for the first A, and another screen switching versions of the same channel reports the
 channel too), so only the token says whether this very start lost. Confirmed: stop now, no retry.
 `fetch` of a stream answering 409 gives `TakenError` via `errorFromAnswer`. TV engine order is
-fixed: native `<video>` with `<source type="video/mp2t">` first, mpegts.js 1.8.2 only as fallback.
+fixed: native `<video>` with `<source type="video/mp2t">` first, mpegts.js 1.8.2 only as fallback
+(on a set; the desktop stage starts live with HLS, see "The two pages").
 
 ## TV contracts (import from `../../app` and `../../ui`)
 
@@ -314,8 +318,9 @@ Owned by app-core. Single instances and hooks: `session`, `player`, `nav`, `vide
 - **Playing here**: `playChannelHere(channel, options?)`, `playMovieHere(movie, position?)`,
   `playEpisodeHere(episode, series, season, position?)` start on this device and open the player.
   Call them straight from the tap handler with nothing awaited first (an iPhone starts video only
-  inside a touch). `takeHere(onAir)` ("Telefona al") and `sendHereToTv()` ("TV'ye gönder", stops
-  this device once the television has it) are the plate's two actions.
+  inside a touch). `takeHere(onAir)` ("Telefona al"; the plate stops the other screen once the
+  picture shows here) and `sendHereToTv()` ("TV'ye gönder", stops this device once the television
+  has it) are the plate's two actions.
 - **Controls**: `controlOnAir(onAir, action, value?)` goes to this device's player when the thing is
   on air here, otherwise `POST /api/control` to that device's id (a desktop showing the television
   stage is not `'tv'`).
@@ -330,8 +335,9 @@ Owned by app-core. Single instances and hooks: `session`, `player`, `nav`, `vide
   `searchHint`, `noResults`), `itemTitle(item)` ("BeIN Spor 1 RAW").
 - **Player** (`AppPlayerApi` = the same `PlayerApi`, in `src/app/player/index.ts` by app-player):
   plays on this device only. The shell reports its state on every change and at every `hello`.
-- **Shell geometry**: `--status` (54 px or the safe area) and `--home` (34 px or the safe area)
-  keep DESIGN 6.14's positions valid as written: wordmark at 60, plate at 104, band at 124, search at
+- **Shell geometry**: `--status` and `--home` are the safe areas in a browser tab; started from the
+  Home Screen (`display-mode: standalone`) they are 54 px and 34 px or the safe area, which keeps
+  DESIGN 6.14's positions valid as written: wordmark at 60, plate at 104, band at 124, search at
   368, transport at 676, tab bar 82 high. Fixed layers: sticky search field, transport and tab bar
   (z 10), the status-area cover (20), the toast (30), a sheet (40). List screens put their rows in a
   container with padding `0 12px 0 28px` (text at x 28, buttons 12 from the edge).
