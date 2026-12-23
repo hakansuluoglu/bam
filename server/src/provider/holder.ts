@@ -1,12 +1,12 @@
 // The household's current source: validates a pasted link, keeps the catalog in
 // step with the provider, and knows the provider link of every item.
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { Catalog, CatalogData } from '../catalog/store.ts'
 import { fromM3u, syncFromXtream } from '../catalog/sync.ts'
 import { type State, writeFileSafely } from '../state.ts'
 import { parseM3u } from './m3u.ts'
-import { type Source, describeSource, parseSource, sourceLink } from './source.ts'
+import { type Source, describeSource, guessedAccount, parseSource, sourceLink } from './source.ts'
 import { USER_AGENT, type XtreamAccount, XtreamClient } from './xtream.ts'
 
 export interface SyncStatus {
@@ -24,8 +24,11 @@ function plain(e: unknown): string {
   return (e instanceof Error ? e.message : String(e)).replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, '…').slice(0, 200)
 }
 
-/** Downloads a plain playlist file. Refuses anything that is not one before reading much of it. */
-async function fetchPlaylist(url: string): Promise<string> {
+/**
+ * Downloads a plain playlist file. Refuses anything that is not one before reading much of it.
+ * `channelList`: also refuse a single stream's HLS playlist, which starts like a channel list.
+ */
+async function fetchPlaylist(url: string, channelList = false): Promise<string> {
   const res = await fetch(url, { headers: { 'user-agent': USER_AGENT }, signal: AbortSignal.timeout(120_000) })
   if (!res.ok || !res.body) {
     await res.body?.cancel().catch(() => {})
@@ -54,8 +57,13 @@ async function fetchPlaylist(url: string): Promise<string> {
     await reader.return?.().catch(() => {})
   }
   if (!checked) throw new Error('This link is not a playlist')
-  return Buffer.concat(parts).toString('utf8')
+  const text = Buffer.concat(parts).toString('utf8')
+  if (channelList && /^#EXT-X-(TARGETDURATION|MEDIA-SEQUENCE|STREAM-INF)/m.test(text)) throw new Error('This link is not a playlist')
+  return text
 }
+
+/** The account check got an answer, just not a panel's: the link may be a plain playlist after all. */
+const notAPanel = (e: unknown): boolean => /answered \d+|did not answer with JSON|rejected the account/.test(e instanceof Error ? e.message : String(e))
 
 export class ProviderHolder {
   source: Source | null = null
@@ -91,7 +99,7 @@ export class ProviderHolder {
     }
     if (this.state.data.source) {
       try {
-        this.use(parseSource(this.state.data.source))
+        this.use(parseSource(this.state.data.source, this.state.data.sourceKind === 'm3u' ? 'm3u' : undefined))
       } catch {
         // a saved link that no longer parses is ignored; the setup page will ask again
       }
@@ -129,52 +137,84 @@ export class ProviderHolder {
     return result
   }
 
-  private async download(source: Source, client: XtreamClient | null, previous?: CatalogData): Promise<CatalogData> {
-    const data = client ? await syncFromXtream(client, previous) : fromM3u(parseM3u(await fetchPlaylist((source as { url: string }).url)))
+  private async download(source: Source, client: XtreamClient | null, previous?: CatalogData, channelList = false): Promise<CatalogData> {
+    const data = client ? await syncFromXtream(client, previous) : fromM3u(parseM3u(await fetchPlaylist((source as { url: string }).url, channelList)))
     if (data.live.length + data.movies.length + data.series.length === 0) throw new Error('The provider returned an empty list')
     return data
   }
 
-  private accept(data: CatalogData): void {
+  /** Puts a fetched catalogue in place. False when it could not be kept on disk. */
+  private accept(data: CatalogData): boolean {
     this.catalog.load(data)
-    mkdirSync(dirname(this.catalogFile), { recursive: true })
+    let kept = true
     try {
+      mkdirSync(dirname(this.catalogFile), { recursive: true })
       // Private like the settings file: a plain playlist's entries carry the account in their links.
       writeFileSafely(this.catalogFile, JSON.stringify(data))
     } catch {
       // The catalogue is in memory; a full disk only costs a fresh download at the next start.
+      kept = false
     }
     this.sync = { running: false, lastAt: data.syncedAt, error: null }
     this.onChange()
+    return kept
   }
 
   /**
-   * Checks a pasted link against the provider and fetches its catalogue; only when that worked does the
-   * link replace the current one. A link that fails leaves everything as it was. Throws with a plain reason.
+   * Checks a pasted link against the provider and fetches its catalogue; only when that worked, and the
+   * link is saved, does it replace the current one. A link that fails leaves everything as it was.
+   * Throws with a plain reason.
    */
   async configure(link: string): Promise<void> {
-    const source = parseSource(link)
-    const client = source.kind === 'xtream' ? new XtreamClient(source) : null
+    let source = parseSource(link)
     let account: XtreamAccount | null = null
+    // Why the account check failed, for a link that turned out to be neither an account nor a playlist.
+    let refused: unknown = null
     if (source.kind === 'xtream') {
-      account = await new XtreamClient(source, 20_000).account()
-      if (account.status.toLowerCase() !== 'active') throw new Error(`The account is not active (${account.status})`)
+      try {
+        account = await new XtreamClient(source, 20_000).account()
+      } catch (e) {
+        // Only the shape of the link said "account" (/tr/kanallar/1.m3u), and what answered was no panel.
+        if (!guessedAccount(link) || !notAPanel(e)) throw e
+        refused = e
+        source = parseSource(link, 'm3u')
+      }
+      if (account && account.status.toLowerCase() !== 'active') throw new Error(`The account is not active (${account.status})`)
     }
+    const client = source.kind === 'xtream' ? new XtreamClient(source) : null
     await this.serial(async () => {
       this.sync = { ...this.sync, running: true, error: null }
-      let data: CatalogData
       try {
-        data = await this.download(source, client)
-      } catch (e) {
-        this.sync = { ...this.sync, running: false }
-        throw new Error(plain(e))
+        let data: CatalogData
+        try {
+          data = await this.download(source, client, undefined, refused !== null)
+        } catch (e) {
+          throw new Error(plain(refused ?? e))
+        }
+        // The new link must be on disk before anything switches to it: one that cannot be saved changes nothing.
+        const before = { source: this.state.data.source, sourceKind: this.state.data.sourceKind }
+        this.state.data.source = sourceLink(source)
+        this.state.data.sourceKind = source.kind
+        try {
+          this.state.flush()
+        } catch {
+          Object.assign(this.state.data, before)
+          throw new Error('The settings could not be saved')
+        }
+        this.source = source
+        this.client = client
+        this.account = account
+        if (!this.accept(data)) {
+          // The catalogue left on disk belongs to the previous link: a restart must fetch the new one instead.
+          try {
+            rmSync(this.catalogFile, { force: true })
+          } catch {
+            // the switch is done; at worst a restart shows the old list until the next refresh (12 hours at most)
+          }
+        }
+      } finally {
+        if (this.sync.running) this.sync = { ...this.sync, running: false }
       }
-      this.source = source
-      this.client = client
-      this.account = account
-      this.state.data.source = sourceLink(source)
-      this.state.flush()
-      this.accept(data)
     })
   }
 

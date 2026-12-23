@@ -1,12 +1,20 @@
 // What a page of another website, a mistyped request or a hostile name must not be able to do.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { request } from 'node:http'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import { type Server, createServer, request } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { Catalog } from '../src/catalog/store.ts'
+import { Hub } from '../src/control/hub.ts'
+import { createApp } from '../src/http/app.ts'
+import { ProviderHolder } from '../src/provider/holder.ts'
+import { Relay } from '../src/relay/manager.ts'
 import { type Bam, startBam } from '../src/server.ts'
+import { State } from '../src/state.ts'
 import { parseSource, sourceLink } from '../src/provider/source.ts'
 import { type FakeCatalog, type FakeProvider, startFakeProvider } from './helpers/fake-provider.ts'
 
@@ -150,3 +158,211 @@ test('pasted links are read as people paste them', () => {
   assert.equal(parseSource('https://example.org/playlist/2024/turkey.m3u').kind, 'm3u')
   assert.throws(() => parseSource('http://ali:pw@h.example/list.m3u'), /user name in front/)
 })
+
+test('a screen that registers with something other than text for its name or id breaks nothing', async () => {
+  const provider = await startFakeProvider({ catalog })
+  const dir = mkdtempSync(join(tmpdir(), 'bam-guard-'))
+  // Left behind by an earlier version that stored whatever a screen sent.
+  writeFileSync(join(dir, 'state.json'), JSON.stringify({ devices: { 'phone-bad1': { name: ['Mutfak'], kind: 'phone', seenAt: 1 }, 'phone-bad2': 'x' } }))
+  let bam = await startBam({ port: 0, host: '127.0.0.1', dataDir: dir, webDir: join(dir, 'web'), hlsDir: join(dir, 'hls') })
+  try {
+    bam.tv.launch = async () => false
+    const post = async (path: string, body: unknown) => {
+      const r = await fetch(`${bam.base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+      return { status: r.status, body: await r.json() as any }
+    }
+    assert.equal((await post('/api/source', { url: `${provider.base}/get.php?username=demo&password=demo` })).status, 200)
+    const odd = await post('/api/devices/register', { kind: 'phone', name: ['Salon'], id: ['phone-abcd'] })
+    assert.equal(odd.status, 200)
+    assert.equal(odd.body.device.name, 'Telefon')
+    assert.match(odd.body.device.id, /^phone-[0-9a-f]{8}$/)
+    for (const device of ['tv', 'Mutfak', 'Salon', odd.body.device.id]) {
+      const r = await post('/api/play', { channelId: 'trt-1', device, warm: false, launch: false })
+      assert.equal(r.status, device === 'Salon' ? 404 : 200, `${device}: ${JSON.stringify(r.body)}`)
+    }
+    // Names that every plain object has are not devices.
+    for (const id of ['constructor', '__proto__', 'toString']) assert.equal((await raw(bam, 'GET', `/api/events?device=${id}`)).status, 404, id)
+    // A restart reads the names back as text.
+    await bam.stop()
+    bam = await startBam({ port: 0, host: '127.0.0.1', dataDir: dir, webDir: join(dir, 'web'), hlsDir: join(dir, 'hls') })
+    bam.tv.launch = async () => false
+    assert.ok(bam.hub.devices().every((d) => typeof d.name === 'string'))
+    assert.equal((await post('/api/play', { channelId: 'trt-1', device: 'Mutfak', warm: false, launch: false })).status, 200)
+  } finally {
+    await bam.stop()
+    await provider.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('film and episode ids longer than any provider uses are refused plainly', async () => {
+  const t = await setup()
+  try {
+    const long = '9'.repeat(300)
+    for (const path of [`/vod/episode/${long}.mp4?s=x1`, `/vod/movie/${'1'.repeat(13)}.mkv?s=x2`]) {
+      assert.equal((await raw(t.bam, 'GET', path)).status, 404, path)
+      assert.equal((await raw(t.bam, 'HEAD', path)).status, 404, path)
+    }
+    const json = { 'content-type': 'application/json' }
+    for (const body of [{ episodeId: long }, { episodeId: '12abc' }, { movieId: '1'.repeat(13) }]) {
+      const r = await raw(t.bam, 'POST', '/api/play', json, JSON.stringify({ ...body, launch: false }))
+      assert.equal(r.status, 404, JSON.stringify(body))
+    }
+    assert.equal(t.bam.relay.status().vod, null)
+  } finally {
+    await t.done()
+  }
+})
+
+/** A picture host and a service only this machine reaches, both on localhost. */
+async function pictureHosts() {
+  const seen: string[] = []
+  const internalSeen: string[] = []
+  const listen = async (server: Server) => {
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+    return `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  }
+  const internal = createServer((req, res) => {
+    internalSeen.push(req.url ?? '')
+    res.writeHead(200, { 'content-type': 'image/png' }).end('INTERNAL')
+  })
+  const internalBase = await listen(internal)
+  const pictures = createServer((req, res) => {
+    seen.push(req.url ?? '')
+    const path = new URL(req.url ?? '/', 'http://x').pathname
+    if (path === '/moved') return void res.writeHead(302, { location: '/logo/a.png' }).end()
+    if (path === '/away') return void res.writeHead(302, { location: `${internalBase}/admin?reboot=1` }).end()
+    const loop = /^\/loop\/(\d+)$/.exec(path)
+    if (loop) return void res.writeHead(302, { location: `/loop/${Number(loop[1]) + 1}` }).end()
+    if (path.startsWith('/logo/')) return void res.writeHead(200, { 'content-type': 'image/png' }).end(Buffer.alloc(300 * 1024, path))
+    res.writeHead(404).end()
+  })
+  const base = await listen(pictures)
+  return { base, seen, internalSeen, close: () => { pictures.close(); internal.close() } }
+}
+
+/** The HTTP layer alone, on a catalogue whose channel logos are the given addresses. */
+async function pictureApp(dir: string, logos: string[], imageCacheBytes: number) {
+  const state = new State(join(dir, 'state.json'))
+  const catalog = new Catalog()
+  catalog.load({
+    syncedAt: 1, movies: [], series: [], groups: [{ id: '1', kind: 'live', name: 'ULUSAL' }],
+    live: logos.map((logo, i) => ({ id: i + 1, name: `Kanal ${i + 1}`, group: '1', groupId: '1', logo, epgId: null })),
+  } as any)
+  const hub = new Hub(state)
+  const relay = new Relay({ liveUrl: () => undefined, vodUrl: () => undefined, userAgent: 'test', selfBase: () => '' })
+  const tv: any = { view: () => ({}), scan: async () => [], install: () => ({}), renew: async () => {}, launch: async () => false }
+  const server = createApp({
+    state, catalog, hub, relay, provider: new ProviderHolder(state, catalog, join(dir, 'catalog.json')), webDir: join(dir, 'web'), dataDir: dir,
+    imgDir: join(dir, 'img'), imageCacheBytes, tv, addresses: [], appName: 'Bam', version: '0', log: () => {},
+  })
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  return {
+    get: async (u: string) => {
+      const r = await fetch(`${base}/img?u=${encodeURIComponent(u)}`)
+      await r.arrayBuffer()
+      return r.status
+    },
+    close: async () => { hub.close(); await relay.closeAll(); server.closeAllConnections(); await new Promise<void>((r) => server.close(() => r())) },
+  }
+}
+
+test('only the very pictures the catalogue names are fetched, and redirects stay among its picture hosts', async () => {
+  const hosts = await pictureHosts()
+  const dir = mkdtempSync(join(tmpdir(), 'bam-img-'))
+  const p = hosts.base
+  const app = await pictureApp(dir, [`${p}/logo/a.png`, `${p}/moved`, `${p}/away`, `${p}/loop/0`], 300 * 1024 * 1024)
+  try {
+    assert.equal(await app.get(`${p}/logo/a.png`), 200)
+    // Another address on the same host, or the same picture with something added, is not in the catalogue.
+    assert.equal(await app.get(`${p}/logo/a.png?n=1`), 403)
+    assert.equal(await app.get(`${p}/logo/never-named.png`), 403)
+    assert.equal(readdirSync(join(dir, 'img')).length, 2) // the picture and its type
+    // A redirect on the same host is followed; one to an address the catalogue does not name is not.
+    assert.equal(await app.get(`${p}/moved`), 200)
+    assert.equal(await app.get(`${p}/away`), 404)
+    assert.deepEqual(hosts.internalSeen, [])
+    // Nor is an endless chain.
+    assert.equal(await app.get(`${p}/loop/0`), 404)
+    assert.ok(hosts.seen.filter((u) => u.startsWith('/loop/')).length <= 4, hosts.seen.join(' '))
+  } finally {
+    await app.close()
+    hosts.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('the picture folder stays under its limit, keeping what was used last', async () => {
+  const hosts = await pictureHosts()
+  const dir = mkdtempSync(join(tmpdir(), 'bam-img-'))
+  const url = (name: string) => `${hosts.base}/logo/${name}.png`
+  const file = (name: string) => join(dir, 'img', createHash('sha1').update(url(name)).digest('hex'))
+  const used = () => readdirSync(join(dir, 'img')).reduce((sum, f) => sum + statSync(join(dir, 'img', f)).size, 0)
+  // Room for three pictures of 300 KB.
+  let app = await pictureApp(dir, ['a', 'b', 'c', 'd', 'e'].map(url), 1024 * 1024)
+  try {
+    for (const name of ['a', 'b', 'c']) assert.equal(await app.get(url(name)), 200)
+    assert.equal(await app.get(url('a')), 200) // looked at again: now the most recent
+    for (const name of ['d', 'e']) assert.equal(await app.get(url(name)), 200)
+    await until('the folder to be back under its limit', () => used() <= 1024 * 1024)
+    assert.deepEqual(['a', 'b', 'c', 'd', 'e'].map((n) => existsSync(file(n))), [true, false, false, true, true])
+    // After a restart a kept picture is served as it is, even one the catalogue no longer names.
+    await app.close()
+    app = await pictureApp(dir, [], 1024 * 1024)
+    const before = hosts.seen.length
+    assert.equal(await app.get(url('e')), 200)
+    assert.equal(hosts.seen.length, before)
+    assert.equal(await app.get(url('b')), 403)
+  } finally {
+    await app.close()
+    hosts.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a folder filled before there was a limit is brought down a few pictures at a time, the newest kept', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bam-img-'))
+  const imgDir = join(dir, 'img')
+  mkdirSync(imgDir)
+  // A thousand pictures of 100 bytes (and 9 for the type), each used a minute after the one before.
+  const count = 1000
+  const names: string[] = []
+  const now = Date.now() / 1000
+  for (let i = 0; i < count; i++) {
+    const name = createHash('sha1').update(`old-${i}`).digest('hex')
+    names.push(name)
+    writeFileSync(join(imgDir, name), Buffer.alloc(100))
+    writeFileSync(join(imgDir, `${name}.type`), 'image/png')
+    utimesSync(join(imgDir, name), now - (count - i) * 60, now - (count - i) * 60)
+  }
+  // Room for a hundred; trimmed to ninety.
+  const app = await pictureApp(dir, [], 109 * 100)
+  try {
+    // Any request makes the server read the folder; the streams share its process, so deleting the
+    // backlog in one go would stop them all meanwhile. Here the folder is looked at between steps.
+    assert.equal(await app.get('http://127.0.0.1:1/x.png'), 403)
+    const seen = new Set<number>()
+    const deadline = Date.now() + 60_000
+    for (let files = readdirSync(imgDir).length; files > 2 * 90; files = readdirSync(imgDir).length) {
+      seen.add(files)
+      if (Date.now() > deadline) throw new Error(`still ${files} files`)
+      await sleep(1)
+    }
+    assert.ok([...seen].some((n) => n < 2 * count && n > 2 * 90), `only saw ${[...seen].join(', ')}`)
+    const left = names.filter((n) => existsSync(join(imgDir, n)))
+    assert.deepEqual(left, names.slice(count - 90))
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+/** Waits for something to become true instead of sleeping a fixed time: a loaded machine is slow, not wrong. */
+async function until(what: string, check: () => boolean | Promise<boolean>, ms = 30_000): Promise<void> {
+  const deadline = Date.now() + ms
+  while (!(await check())) {
+    if (Date.now() > deadline) throw new Error(`timed out waiting for: ${what}`)
+    await sleep(50)
+  }
+}

@@ -1,13 +1,15 @@
 // The HTTP face of the server: the JSON API the screens and the voice assistant use,
 // the stream endpoints, and the web interface's files.
 import { createHash } from 'node:crypto'
-import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import { readdir, stat } from 'node:fs/promises'
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from 'node:http'
 import { extname, join, normalize, sep } from 'node:path'
 import { pipeline } from 'node:stream'
 import type { Catalog, Channel, Movie, Series, Variant } from '../catalog/store.ts'
 import { DEFAULT_VARIANT_ORDER, variantRank } from '../catalog/resolve.ts'
-import type { Hub, PlayItem } from '../control/hub.ts'
+import { fold, numberWordsToDigits, tokenize } from '../catalog/text.ts'
+import type { Hub, PlayItem, Target } from '../control/hub.ts'
 import type { ProviderHolder } from '../provider/holder.ts'
 import { USER_AGENT } from '../provider/xtream.ts'
 import { LiveError } from '../relay/live.ts'
@@ -27,6 +29,8 @@ export interface AppDeps {
   dataDir: string
   /** Cached pictures (default: inside dataDir). */
   imgDir?: string
+  /** Most bytes the cached pictures may take (default 300 MB). */
+  imageCacheBytes?: number
   /** Installs the app on an LG television. */
   tv: WebosInstaller
   /** How devices at home reach this server (`http://192.168.1.31:8780`), when the operator set it. */
@@ -72,6 +76,163 @@ function sendFile(path: string, res: ServerResponse): void {
 }
 
 const IMAGE_MAX = 8 * 1024 * 1024
+/** The picture folder's limit: the memory card is shared with the films and with other services. */
+const IMAGE_CACHE_MAX = 300 * 1024 * 1024
+
+/**
+ * The picture folder, kept under a size limit: past it, the pictures used longest ago are deleted (they
+ * are fetched again when next needed). The folder is read once, in the background; after that an index
+ * in memory knows each picture's size and when it was last used.
+ */
+class PictureCache {
+  private readonly dir: string
+  private readonly max: number
+  /** Least recently used first. */
+  private index = new Map<string, { size: number; touched: number }>()
+  private total = 0
+  private scan: Promise<void> | null = null
+  private scanned = false
+  private trimming = false
+  /** The picture kept or asked for last: a trim never deletes it. */
+  private last = ''
+
+  constructor(dir: string, max: number) {
+    this.dir = dir
+    this.max = max
+  }
+
+  /** A kept picture and its type, marked as just used; null when there is none. */
+  open(name: string): { file: string; type: string } | null {
+    this.load()
+    const file = join(this.dir, name)
+    let type: string
+    let size: number
+    try {
+      type = readFileSync(`${file}.type`, 'utf8')
+      size = statSync(file).size
+    } catch {
+      // Half of it went missing (deleted by hand, or a deletion that failed halfway): fetched again.
+      if (this.index.has(name)) this.drop(name)
+      return null
+    }
+    if (!type.startsWith('image/')) return null
+    const entry = this.index.get(name) ?? { size: size + type.length, touched: 0 }
+    if (!this.index.has(name)) this.total += entry.size
+    this.index.delete(name)
+    this.index.set(name, entry)
+    this.last = name
+    // The file's time carries the order across a restart; once a day per picture is enough and spares the card.
+    const now = Date.now()
+    if (now - entry.touched > 86_400_000) {
+      entry.touched = now
+      try {
+        utimesSync(file, now / 1000, now / 1000)
+      } catch {
+        // only the order after a restart suffers
+      }
+    }
+    return { file, type }
+  }
+
+  /** Keeps a picture, then makes room. A full card only means the picture is fetched again next time. */
+  put(name: string, data: Buffer, type: string): void {
+    this.load()
+    const file = join(this.dir, name)
+    try {
+      mkdirSync(this.dir, { recursive: true })
+      writeFileSync(file, data)
+      writeFileSync(`${file}.type`, type)
+    } catch {
+      this.drop(name)
+      return
+    }
+    const old = this.index.get(name)
+    if (old) this.total -= old.size
+    this.index.delete(name)
+    this.index.set(name, { size: data.length + type.length, touched: Date.now() })
+    this.total += data.length + type.length
+    this.last = name
+    this.trim()
+  }
+
+  /**
+   * Forgets a picture and deletes its files. Forgetting comes first and always happens, so that a file
+   * that cannot be deleted now cannot stop a trim; the folder's next reading (after a restart) finds it
+   * again and it is tried again then.
+   */
+  private drop(name: string): void {
+    const entry = this.index.get(name)
+    if (entry) this.total -= entry.size
+    this.index.delete(name)
+    const file = join(this.dir, name)
+    try {
+      rmSync(file, { force: true })
+      rmSync(`${file}.type`, { force: true })
+    } catch {
+      // see above
+    }
+  }
+
+  /**
+   * Down to nine tenths of the limit, so that not every new picture costs a deletion. The streams run in
+   * this same process and wait while a file is deleted, so a large backlog (a folder filled before there
+   * was a limit, thousands of pictures) is deleted a few at a time with a pause between, never in one go.
+   * Each picture is forgotten and deleted in one step, so one asked for or kept again meanwhile is safe.
+   */
+  private trim(): void {
+    if (this.trimming || !this.scanned || this.total <= this.max) return
+    this.trimming = true
+    const step = () => {
+      let more = false
+      try {
+        let deleted = 0
+        for (const name of this.index.keys()) {
+          if (deleted === 20 || this.total <= this.max * 0.9) break
+          if (name === this.last) continue
+          this.drop(name)
+          deleted++
+        }
+        more = deleted === 20 && this.total > this.max * 0.9
+      } finally {
+        if (more) setImmediate(step)
+        else this.trimming = false
+      }
+    }
+    step()
+  }
+
+  /** Learns what the folder already holds, reading it a file at a time so that a large folder holds up nothing. */
+  private load(): void {
+    this.scan ??= (async () => {
+      const found = new Map<string, { size: number; touched: number }>()
+      try {
+        for (const file of await readdir(this.dir)) {
+          const name = file.endsWith('.type') ? file.slice(0, -5) : file
+          if (!/^[0-9a-f]{40}$/.test(name)) continue
+          try {
+            const s = await stat(join(this.dir, file))
+            const entry = found.get(name) ?? { size: 0, touched: 0 }
+            entry.size += s.size
+            if (file === name) entry.touched = s.mtimeMs
+            found.set(name, entry)
+          } catch {
+            // deleted meanwhile
+          }
+        }
+      } catch {
+        // no folder yet
+      }
+      // Whatever was used or kept since the start is newer than anything found on disk.
+      const merged = new Map([...found].filter(([name]) => !this.index.has(name)).sort((a, b) => a[1].touched - b[1].touched))
+      for (const [name, entry] of this.index) merged.set(name, entry)
+      this.index = merged
+      this.total = 0
+      for (const entry of merged.values()) this.total += entry.size
+      this.scanned = true
+      this.trim()
+    })().catch(() => {})
+  }
+}
 
 async function readJson(req: IncomingMessage): Promise<Record<string, any>> {
   const chunks: Buffer[] = []
@@ -124,13 +285,43 @@ export function createApp(deps: AppDeps): Server {
     lookups.set(key, run)
     return run
   }
-  let imageHosts: Set<string> | null = null
-  let imageHostsFor = 0
   const imageMisses = new Map<string, number>()
+  const pictureCache = new PictureCache(imgDir, deps.imageCacheBytes ?? IMAGE_CACHE_MAX)
+
+  /** The picture addresses the catalogue names, and the hosts they are on; rebuilt when the catalogue changes. */
+  let pictures: { urls: Set<string>; hosts: Set<string>; for: number } | null = null
+  const catalogPictures = () => {
+    if (pictures && pictures.for === catalog.data.syncedAt) return pictures
+    const urls = new Set<string>()
+    const hosts = new Set<string>()
+    const add = (u: string) => {
+      if (!u) return
+      try {
+        hosts.add(new URL(u).host)
+        urls.add(u)
+      } catch {
+        // not a link
+      }
+    }
+    for (const e of catalog.data.live) add(e.logo)
+    for (const m of catalog.data.movies) add(m.poster)
+    for (const s of catalog.data.series) { add(s.poster); add(s.backdrop) }
+    return (pictures = { urls, hosts, for: catalog.data.syncedAt })
+  }
+  /** Pictures handed to a screen that the catalogue does not name (episode stills), the newest last. */
+  const handedOut = new Set<string>()
 
   // --- views: what the screens receive -----------------------------------------------
 
-  const img = (url: string): string => (url && /^https?:\/\//.test(url) ? `/img?u=${encodeURIComponent(url)}` : '')
+  const img = (url: string): string => {
+    if (!url || !/^https?:\/\//.test(url)) return ''
+    if (!catalogPictures().urls.has(url)) {
+      handedOut.delete(url)
+      handedOut.add(url)
+      if (handedOut.size > 5000) handedOut.delete(handedOut.values().next().value as string)
+    }
+    return `/img?u=${encodeURIComponent(url)}`
+  }
   const order = () => state.data.settings.variantOrder ?? DEFAULT_VARIANT_ORDER
 
   /** Versions of a channel, the one to play by default first. */
@@ -511,12 +702,27 @@ export function createApp(deps: AppDeps): Server {
   })
 
   /**
+   * The screen a command is for (`device`: an id, a kind, a name; nothing means the television). When it
+   * names no screen, answers 404 itself, before anything is sent or any stream is started for it.
+   */
+  const targetOf = (body: Record<string, any>, res: ServerResponse): Target | undefined => {
+    const name = String(body.device ?? '').trim()
+    const target = hub.target(name)
+    if (!target) send(res, 404, { ok: false, code: 'unknown-device', error: 'Böyle bir ekran yok', say: `"${name.slice(0, 40)}" adında bir ekran bulamadım.` })
+    return target
+  }
+
+  /** Film and episode ids are numbers of at most 12 digits, as in the stream addresses. */
+  const numericId = (value: unknown): boolean => /^\d{1,12}$/.test(String(value))
+
+  /**
    * "Play this on that screen." The body names what (free text, a channel, a film, an episode)
    * and where (a device id, "tv", or nothing for the television).
    */
   on('POST', /^\/api\/play$/, async (req, res) => {
     const body = await readJson(req)
-    const target = String(body.device ?? 'tv')
+    const target = targetOf(body, res)
+    if (!target) return
     let item: PlayItem | null = null
     let alternatives: string[] = []
     let ambiguous = false
@@ -534,11 +740,13 @@ export function createApp(deps: AppDeps): Server {
       item = liveItem(channel, variantId)
       warm = [variantId, ...ranked(channel).map((v) => v.id).filter((id) => id !== variantId)]
     } else if (body.movieId) {
-      const movie = catalog.movie(Number(body.movieId))
+      const movie = numericId(body.movieId) ? catalog.movie(Number(body.movieId)) : undefined
       if (!movie) throw new HttpError(404, 'Bu film listede yok')
       item = movieItem(movie)
       if (Number.isFinite(body.position)) item.position = Number(body.position)
     } else if (body.episodeId) {
+      // Episodes are not in the catalogue: at least the address the screen will ask for must be one the server answers.
+      if (!numericId(body.episodeId)) throw new HttpError(404, 'Bu bölüm bulunamadı')
       const ext = String(body.ext || 'mp4').replace(/[^a-z0-9]/gi, '').toLowerCase() || 'mp4'
       item = {
         kind: 'episode', id: String(body.episodeId), name: String(body.name ?? 'Bölüm').slice(0, 120), label: String(body.label ?? '').slice(0, 40),
@@ -547,7 +755,8 @@ export function createApp(deps: AppDeps): Server {
       }
     } else if (typeof body.query === 'string' && body.query.trim()) {
       const found = catalog.findChannel(body.query, {
-        avoid: relay.avoid(), includeHidden: includeHidden(), variantOrder: order(), preferred: (c) => state.data.preferred[c.id],
+        // More than are shown, so that every channel tying with the best one is seen.
+        limit: 10, avoid: relay.avoid(), includeHidden: includeHidden(), variantOrder: order(), preferred: (c) => state.data.preferred[c.id],
       })
       alternatives = found.alternatives.slice(0, 4).map((a) => a.channel.name)
       if (!found.best || found.best.score < 0.6) {
@@ -558,10 +767,44 @@ export function createApp(deps: AppDeps): Server {
           alternatives: found.best ? [found.best.channel.name, ...alternatives] : alternatives,
         })
       }
+      // Channels the text fits exactly as well as the best one. Names are compared as they are said
+      // ("TV8" and "tv 8", "TRT Bir" and "TRT 1" sound alike): channels of the same name are not a choice
+      // anybody can make by naming one, so they behave as before (the first one plays).
+      const words = (text: string) => numberWordsToDigits(tokenize(text))
+      // A name of no Latin letters or digits at all (Cyrillic) is kept as written: two such are not one name.
+      const said = (text: string) => words(text).join(' ') || fold(text)
+      const best = found.best
+      const tied: typeof found.alternatives = []
+      for (const m of [best, ...found.alternatives]) {
+        if (Math.abs(m.score - best.score) < 1e-9 && !tied.some((t) => said(t.channel.name) === said(m.channel.name))) tied.push(m)
+      }
+      // The text is one of them's very name: that one is meant ("ES TV" fits the Spanish "ES: Baby TV" just
+      // as well, but asking the person to say the full name again would never end). Words in none of their
+      // names ("aç", "lütfen") say nothing about which one.
+      const inNames = new Set(tied.flatMap((m) => words(m.channel.name)))
+      const asked = words(body.query).filter((w) => inNames.has(w)).join(' ')
+      const named = asked ? tied.find((m) => said(m.channel.name) === asked) : undefined
+      // Otherwise picking one would be a coin toss (provider order): nothing is sent and the person is asked.
+      if (!named && tied.length > 1) {
+        const label = (c: Channel) => (c.country ? `${c.name} (${c.country})` : c.name)
+        const names = tied.map((m) => label(m.channel))
+        const shown = names.slice(0, 3)
+        return send(res, 409, {
+          ok: false,
+          code: 'ambiguous',
+          error: 'Birden çok kanal aynı ölçüde uyuyor',
+          say: names.length <= 3
+            ? `Hangisini açayım: ${shown.slice(0, -1).join(', ')} ya da ${shown.at(-1)}?`
+            : `"${body.query.trim()}" birçok kanala uyuyor: ${shown.join(', ')} ve diğerleri. Kanalın tam adını söyler misin?`,
+          alternatives: names,
+          choices: tied.map((m) => ({ channelId: m.channel.id, name: label(m.channel) })),
+        })
+      }
+      const pick = named ?? best
+      if (pick !== best) alternatives = [best, ...found.alternatives].filter((m) => m !== pick).slice(0, 4).map((a) => a.channel.name)
       ambiguous = found.ambiguous
-      const channel = found.best.channel
-      item = liveItem(channel, found.best.variant.id)
-      warm = [found.best.variant.id, ...ranked(channel).map((v) => v.id).filter((id) => id !== found.best!.variant.id)]
+      item = liveItem(pick.channel, pick.variant.id)
+      warm = [pick.variant.id, ...ranked(pick.channel).map((v) => v.id).filter((id) => id !== pick.variant.id)]
     } else {
       throw new HttpError(400, 'Ne açılacağını söyle: query, channelId, movieId ya da episodeId')
     }
@@ -574,7 +817,7 @@ export function createApp(deps: AppDeps): Server {
     if (sent.delivered) sent.delivered = await hub.confirmed(sent.command.id, 1500)
     // The television's app is closed: when the television itself is on, start the app from here.
     let launched = false
-    if (!sent.delivered && body.launch !== false && (target === 'tv' || sent.device?.kind === 'tv')) {
+    if (!sent.delivered && body.launch !== false && (target.kind === 'tv' || sent.device?.kind === 'tv')) {
       launched = await Promise.race([deps.tv.launch(), new Promise<boolean>((r) => setTimeout(() => r(false), 7000))])
     }
     const where = sent.device?.name ?? 'Televizyon'
@@ -598,7 +841,11 @@ export function createApp(deps: AppDeps): Server {
     const body = await readJson(req)
     const action = String(body.action ?? '')
     if (!['stop', 'pause', 'resume', 'toggle', 'seek', 'next', 'prev', 'reload'].includes(action)) throw new HttpError(400, 'Bilinmeyen komut')
-    const sent = hub.send(String(body.device ?? 'tv'), { type: action as any, value: Number(body.value) || undefined, from: String(body.from ?? 'voice') })
+    const target = targetOf(body, res)
+    if (!target) return
+    // 0 is a real position ("from the start"); null, "" and the like are no position at all.
+    const value = typeof body.value === 'string' && body.value.trim() ? Number(body.value) : body.value
+    const sent = hub.send(target, { type: action as any, value: Number.isFinite(value) ? value : undefined, from: String(body.from ?? 'voice') })
     send(res, 200, { ok: true, delivered: sent.delivered, device: sent.device ? { id: sent.device.id, name: sent.device.name } : null })
   })
 
@@ -744,8 +991,9 @@ export function createApp(deps: AppDeps): Server {
   })
 
   const vod: Handler = (req, res, url, [kind, id, ext]) => relay.serveVod(kind === 'movie' ? 'movie' : 'episode', id, ext.toLowerCase(), req, res, who(url))
-  on('GET', /^\/vod\/(movie|episode)\/(\d+)\.([A-Za-z0-9]{2,5})$/, vod)
-  on('HEAD', /^\/vod\/(movie|episode)\/(\d+)\.([A-Za-z0-9]{2,5})$/, vod)
+  // An id no provider uses (a hundred digits) would only end in an error deep inside the film relay.
+  on('GET', /^\/vod\/(movie|episode)\/(\d{1,12})\.([A-Za-z0-9]{2,5})$/, vod)
+  on('HEAD', /^\/vod\/(movie|episode)\/(\d{1,12})\.([A-Za-z0-9]{2,5})$/, vod)
 
   // The television app asks for this picture to find out whether the server is reachable
   // (an installed TV app may load pictures from anywhere, but not much else).
@@ -765,37 +1013,49 @@ export function createApp(deps: AppDeps): Server {
     } catch {
       throw new HttpError(400, 'Resim adresi geçersiz')
     }
-    // Only pictures the catalog itself points to are fetched: this is not an open proxy.
-    if (!imageHosts || imageHostsFor !== catalog.data.syncedAt) {
-      imageHosts = new Set()
-      imageHostsFor = catalog.data.syncedAt
-      const add = (u: string) => { try { imageHosts!.add(new URL(u).host) } catch { /* not a link */ } }
-      for (const e of catalog.data.live) if (e.logo) add(e.logo)
-      for (const m of catalog.data.movies) if (m.poster) add(m.poster)
-      for (const s of catalog.data.series) { if (s.poster) add(s.poster); if (s.backdrop) add(s.backdrop) }
-    }
-    if (!/^https?:$/.test(parsed.protocol) || !imageHosts.has(parsed.host)) throw new HttpError(403, 'Bu resim listede yok')
     const name = createHash('sha1').update(target).digest('hex')
-    const file = join(imgDir, name)
     const headers = { 'cache-control': 'public, max-age=2592000' }
     // A picture that could not be fetched is tried again after a while, and the miss is never kept by browsers.
     const missing = () => void res.writeHead(404, { 'cache-control': 'no-store' }).end()
-    if (existsSync(file) && existsSync(`${file}.type`)) {
-      const type = readFileSync(`${file}.type`, 'utf8')
-      if (type.startsWith('image/')) {
-        res.writeHead(200, { ...headers, 'content-type': type })
-        return void sendFile(file, res)
-      }
+    // A picture already kept is served as it is: that asks nothing of anybody and takes no more room.
+    // (An episode still named before a restart is one the server has not handed out again yet.)
+    const kept = pictureCache.open(name)
+    if (kept) {
+      res.writeHead(200, { ...headers, 'content-type': kept.type, 'x-content-type-options': 'nosniff' })
+      return void sendFile(kept.file, res)
     }
+    // Only the very pictures the catalog points to are fetched, not other addresses on their hosts: this
+    // is not an open proxy, and every address fetched becomes a file.
+    const known = catalogPictures()
+    if (!/^https?:$/.test(parsed.protocol) || !(known.urls.has(target) || handedOut.has(target))) throw new HttpError(403, 'Bu resim listede yok')
     const failedAt = imageMisses.get(name)
     if (failedAt && Date.now() - failedAt < 5 * 60_000) return missing()
-    mkdirSync(imgDir, { recursive: true })
     try {
-      const upstream = await fetch(target, { headers: { 'user-agent': USER_AGENT }, signal: AbortSignal.timeout(15_000) })
+      const signal = AbortSignal.timeout(15_000)
+      let address = target
+      let upstream: Response
+      // Redirects are followed by hand, a few at most and each checked: a picture host's redirect must not
+      // make this server fetch an address it would refuse to fetch when asked directly.
+      for (let hop = 0; ; hop++) {
+        upstream = await fetch(address, { headers: { 'user-agent': USER_AGENT }, redirect: 'manual', signal })
+        const location = upstream.headers.get('location')
+        if (upstream.status < 300 || upstream.status > 399 || !location) break
+        await upstream.body?.cancel().catch(() => {})
+        const next = new URL(location, address)
+        // Same host (http to https) or another of the catalogue's picture hosts (a CDN).
+        if (hop >= 3 || !/^https?:$/.test(next.protocol) || !(next.host === parsed.host || known.hosts.has(next.host))) throw new Error('redirected elsewhere')
+        address = next.href
+      }
       const type = (upstream.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
       // Only real picture types are stored and served back; SVG can carry script.
-      if (!upstream.ok || !/^image\/(png|jpeg|webp|gif|avif|x-icon|vnd\.microsoft\.icon)$/.test(type)) throw new Error('not an image')
-      if (Number(upstream.headers.get('content-length') ?? 0) > IMAGE_MAX) throw new Error('too large')
+      if (!upstream.ok || !/^image\/(png|jpeg|webp|gif|avif|x-icon|vnd\.microsoft\.icon)$/.test(type)) {
+        await upstream.body?.cancel().catch(() => {})
+        throw new Error('not an image')
+      }
+      if (Number(upstream.headers.get('content-length') ?? 0) > IMAGE_MAX) {
+        await upstream.body?.cancel().catch(() => {})
+        throw new Error('too large')
+      }
       const parts: Buffer[] = []
       let size = 0
       for await (const chunk of upstream.body as unknown as AsyncIterable<Uint8Array>) {
@@ -804,8 +1064,7 @@ export function createApp(deps: AppDeps): Server {
         parts.push(Buffer.from(chunk))
       }
       const data = Buffer.concat(parts)
-      writeFileSync(file, data)
-      writeFileSync(`${file}.type`, type)
+      pictureCache.put(name, data, type)
       imageMisses.delete(name)
       res.writeHead(200, { ...headers, 'content-type': type, 'x-content-type-options': 'nosniff' })
       res.end(data)
@@ -916,6 +1175,7 @@ export function createApp(deps: AppDeps): Server {
 function turkish(e: unknown): string {
   const text = e instanceof Error ? e.message : String(e)
   const map: Array<[RegExp, string]> = [
+    [/settings could not be saved/, 'Ayarlar kaydedilemedi: sunucunun diski dolu ya da yazılamıyor. Bağlantı değiştirilmedi.'],
     [/does not look like a link/, 'Bu bir bağlantıya benzemiyor. http:// ya da https:// ile başlamalı.'],
     [/Only http/, 'Yalnızca http:// ve https:// bağlantıları kullanılabilir.'],
     [/rejected the account/, 'Sağlayıcı kullanıcı adını ya da şifreyi kabul etmedi.'],

@@ -38,8 +38,12 @@ code a television shows (it may be empty when the page was opened on the server 
 
 ### `POST /api/source` `{ "url": "<playlist link>" }`
 Checks the link with the provider, saves it and fetches the catalog (takes 2-10 s).
-200 `{ ok, source, account, counts }`; 422 with a Turkish reason when the link or account is refused.
-The link is never returned by any endpoint afterwards.
+200 `{ ok, source, account, counts }`; 422 with a Turkish reason when the link or account is refused,
+and also when the server cannot save the link (its disk is full or read-only): the previous link then
+stays in use, untouched. The link is never returned by any endpoint afterwards.
+A link shaped like one stream of an account (`http://host/USER/PASS/123.ts`) is checked as an account
+first; when no provider panel answers there, it is tried as a plain playlist file (some lists have that
+shape, `http://host/tr/kanallar/1.m3u`), and that reading is kept across restarts.
 
 ### `POST /api/sync`
 Fetches the catalog again. 200 `{ ok, counts, sync }`.
@@ -152,7 +156,8 @@ type PlayItem = {
   real time. Do not skip to the newest data: that burst is the protection against stalls.
 * The same channel on two screens is fine: they share the one connection.
 * Films: `/vod/...` supports `Range`; seeking works. The first request after live may take up to
-  4 s (the provider's own delay); later seeks about 1 s.
+  4 s (the provider's own delay); later seeks about 1 s. Ids in these addresses have at most 12
+  digits; a longer one answers 404.
 
 ### Who gets the connection (read this before writing a player)
 
@@ -193,8 +198,17 @@ channels) is answered 409 as well, and that version is not treated as broken.
 ```
 Give exactly one of: `query` (free text, live channels), `channelId` (+ optional `variantId`,
 `remember: true` to make that version the household's choice), `movieId` (+ `position`),
-`episodeId` (+ `ext`, `name`, `label`, `seriesId`, `position`).
-`device`: a device id, or `"tv"` (default) for the household's television. `from`: who asks: screens send their device id; left out, the command counts as the voice assistant's
+`episodeId` (+ `ext`, `name`, `label`, `seriesId`, `position`). Film and episode ids are numbers of
+at most 12 digits (as text or number); any other id answers 404.
+`device`: a device id, a kind (`"tv"`, `"phone"`, `"desktop"`, in any case: `"TV"` works), or a
+device's name (`"Salon"`, in any case). Left out or empty, it is `"tv"`, the household's television.
+A kind means "whichever screen of that kind": the command is written to the connected one (else the
+one seen last), and if that one does not confirm it, the next screen of that kind to start picks it
+up. So a command for `"tv"` reaches the real television even when the `/tv` page was also opened on a
+laptop. It is kept for the next screen of that kind until some screen confirms it (`ack` below), so a
+second screen of that kind that starts before the first one has confirmed it gets it too, and both
+start it if both are alive (ignoring an `id` already acted on works within one screen only). A name or
+id that matches no screen answers 404 (below) before anything is sent or any stream is started. `from`: who asks: screens send their device id; left out, the command counts as the voice assistant's
 (`"voice"`). The television uses it for the "Sesli komutla açıldı" / "Telefondan açıldı" line.
 
 200:
@@ -206,7 +220,10 @@ Give exactly one of: `query` (free text, live channels), `channelId` (+ optional
   "say": "BeIN Spor 1 RAW KUTU, Televizyon ekranında açılıyor." }
 ```
 * `delivered: false`: the screen's app is not running. The command waits (3 minutes); the app
-  picks it up the moment it starts.
+  picks it up the moment it starts (for a kind such as `"tv"`: the first screen of that kind that
+  starts; no other one gets it after that). A newer `play` for the same screen replaces a waiting one, and a newer
+  `play` for a kind replaces what waited for that kind (a `play` sent to another screen by its name or
+  id keeps waiting for that screen). A `stop` sent to the screen (or its kind) drops a waiting `play`.
   * When the television is on and the app was installed from the setup page, the server starts the
     app itself (the answer then takes 2-4 s): `launched: true`, `needsLaunch: false`.
   * Otherwise `needsLaunch: true`: the television is off or cannot be started from here. The voice
@@ -214,22 +231,53 @@ Give exactly one of: `query` (free text, live channels), `channelId` (+ optional
     "Televizyon kapalı görünüyor; açılınca başlayacak".
   * Send `"launch": false` to never start the app from the server.
 * `say` is a ready Turkish sentence for the assistant to speak.
+* `ambiguous: true`: another channel fitted the text almost as well, or exactly as well when the text
+  is this one's very name (see the 409 below); this one still plays, and `alternatives` names the others.
 * 404 `{ ok: false, error, say, alternatives }` when no channel matches the text.
+* 404 `{ ok: false, code: "unknown-device", error, say }` when `device` names no screen:
+  `say` is like `"Mutfak" adında bir ekran bulamadım.` Nothing is sent and no stream is touched.
+* 409 when the text fits two or more channels of different names **exactly** equally well ("tv 2"
+  fits "Sinema TV 2" and "Yerli TV 2" alike). Nothing is sent and no stream is touched; ask the person:
+  ```json
+  { "ok": false, "code": "ambiguous", "error": "Birden çok kanal aynı ölçüde uyuyor",
+    "say": "Hangisini açayım: Sinema TV 2 ya da Yerli TV 2?",
+    "alternatives": ["Sinema TV 2", "Yerli TV 2"],
+    "choices": [ { "channelId": "sinema-tv-2", "name": "Sinema TV 2" }, { "channelId": "yerli-tv-2", "name": "Yerli TV 2" } ] }
+  ```
+  `choices` lists the channels that tied (at most 11), best first, and `alternatives` their names (a
+  channel of another country is named with it: `"Agro TV (Bulgaristan)"`); send the chosen one back as
+  `channelId`. With more than three, `say` names the first three and asks for the channel's full name.
+  When the text is the very name of one of the tied channels, that one plays and there is no 409:
+  `"ES TV"` plays ES TV although the Spanish "Baby TV" (provider name `ES: BABY TV`) fits it just as
+  well; the 200 then has `ambiguous: true` and the others in `alternatives`. Names count as the same
+  when they sound the same: case, accents, punctuation, spaces and number words do not matter
+  (`"tv iki"` is `"TV 2"`, `"tv2"` too), and words that are in none of the tied channels' names are
+  left out (`"ES TV aç"`, `"ES TV lütfen"` play ES TV as well). The same goes for channels that share
+  one name (the same channel listed twice): they are no choice, and the first of them plays, as before.
 * The server starts fetching the channel immediately, so the picture is ready when the screen asks.
 
 ### `POST /api/control` `{ "device"?: "tv", "action": "stop"|"pause"|"resume"|"toggle"|"seek"|"next"|"prev"|"reload", "value"?: seconds }`
 200 `{ ok, delivered, device }`. `next` / `prev` step through the list the TV is showing.
+`device` works as in `POST /api/play`, and the same 404 answers a name that matches no screen.
+`value` (for `seek`) is a number of seconds, `0` meaning the start; anything that is not a number is
+left out of the command. `stop` also drops a `play` still waiting for that screen (or kind), so a
+television switched on later does not start what the household already stopped.
 
 ## Screens (devices)
 
 1. `POST /api/devices/register` `{ "id"?: "<saved id>", "kind": "tv"|"phone"|"desktop", "name"?: "Salon TV" }`
    → `{ device: Device, devices: Device[] }`. Save `device.id` (localStorage) and send it next time.
+   `id` and `name` must be text (an id: 4-64 letters, digits, `-`, `_`); anything else is ignored, and
+   the server then gives a new id or the usual name ("Televizyon", "Telefon", "Bilgisayar"). Names are
+   cut to 40 characters.
 2. `GET /api/events?device=<id>`: a `text/event-stream` (EventSource). Keep it open; reconnect if it drops.
 3. `POST /api/devices/<id>/ack` `{ "command": "<command id>" }`: say that a `play` command arrived,
    as soon as it does (before loading anything). An open event stream proves little (a television
    switched off at the wall looks connected for minutes), so `POST /api/play` waits up to 1.5 s for
    this before it answers "delivered"; without it the command is kept for the screen's next
-   connection and the server tries to start the television app. Any state report also counts.
+   connection (for a kind such as `"tv"`: the next connection of any screen of that kind) and the
+   server tries to start the television app. Any state report also counts. A confirmation sent after
+   the command came again in a `hello` still counts.
    **Ignore a command whose `id` you have already acted on**: an unconfirmed one is handed over again in the next `hello`.
 4. `POST /api/devices/<id>/state`: report what the screen is doing, on every change and every 10 s while playing:
    `{ "status": "idle"|"loading"|"playing"|"buffering"|"paused"|"error", "item": PlayItem|null, "position"?: s, "duration"?: s, "info"?: { "width": 1920, "height": 1080 }, "error"?: "..." }`
@@ -244,7 +292,7 @@ Events on the stream (`event:` name, JSON `data:`):
 
 | Event | Data | Meaning |
 |---|---|---|
-| `hello` | `{ device, devices, pending: Command \| null }` | First message. `pending` is a play command that arrived while the app was closed: start it now. |
+| `hello` | `{ device, devices, pending: Command \| null }` | First message. `pending` is a play command that arrived while the app was closed (or one this screen has not confirmed yet): start it now. A command for a kind is handed over in one `hello` only; the screen it was first written to as a `command` may have it as well when that one has not confirmed it yet (see `POST /api/play`). |
 | `command` | `Command` | Do this now. |
 | `devices` | `Device[]` | Some screen connected, left, or changed what it plays. |
 | `favorites` | `{ kind, id, on }` | A favourite changed on another screen. |
@@ -311,8 +359,14 @@ what the "stream info" panel shows next to the picture size the screen measured 
 
 ## Pictures
 
-`GET /img?u=<encoded address>`: logos and posters, fetched once and kept. Only addresses that occur
-in the catalog are served. 404 when the provider has no such picture: show the typographic fallback.
+`GET /img?u=<encoded address>`: logos and posters, fetched once and kept. Use the `/img?...` paths
+the server hands out exactly as they are: only the very addresses the catalog names (and the episode
+pictures of `GET /api/series/<id>`) are fetched; any other address, even another one on the same
+host or the same one with something added, answers 403. 404 when the provider has no such picture,
+or it is not a PNG, JPEG, WebP, GIF, AVIF or icon, or larger than 8 MB, or it redirects more than 3
+times or to a host none of the catalog's pictures are on: show the typographic fallback. A picture
+already kept is served without asking anybody. The kept pictures take at most about 300 MB; past
+that, the ones looked at longest ago are deleted and fetched again when next needed.
 
 ## Pages
 

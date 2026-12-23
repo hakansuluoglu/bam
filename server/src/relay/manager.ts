@@ -58,6 +58,16 @@ interface Hls {
 }
 
 const BAD_FOR_MS = 3 * 60_000
+/** A film somebody watched this recently still counts as playing, though its connection may be idle. */
+const FILM_IN_USE_MS = 3 * 60_000
+/**
+ * "Forbidden", "too many", "locked": what a panel may answer while it still counts a connection that
+ * just closed, and also for a version the account does not include. Such a version rests only briefly:
+ * long enough that the next plays try the other versions first, short enough that one refused only
+ * for the moment is soon back at the top.
+ */
+const LIMIT_STATUS = new Set([403, 429, 423])
+const LIMIT_REST_MS = 25_000
 
 export class Relay {
   readonly gate: UpstreamGate
@@ -71,6 +81,10 @@ export class Relay {
   private vodTimer: NodeJS.Timeout | null = null
   /** The film lost the connection to something newer; only a deliberate request gets it back. */
   private vodBlocked = false
+  /** Film switches run one after another, so that each sees what the one before it did. */
+  private vodSwitch: Promise<unknown> = Promise.resolve()
+  private vodCopies = 0
+  private stopped = false
   /** Tokens watching each stream, tokens whose stream was taken over, and when each stream was taken. */
   private watching = new Map<string, Set<string>>()
   private stale = new Set<string>()
@@ -80,6 +94,8 @@ export class Relay {
   onTaken?: (lost: string, by: string) => void
   /** Called when a channel has started arriving. */
   onLive?: (entryId: number, session: LiveSession) => void
+  /** What a stream key is, for the `by` of a film's refusal (docs/api.md); the bare key when not set. */
+  describeKey?: (key: string) => unknown
 
   constructor(deps: RelayDeps) {
     this.deps = deps
@@ -103,6 +119,14 @@ export class Relay {
     return new Set(this.bad.keys())
   }
 
+  /** Puts a version that failed on the rest list. A longer rest it already has is kept. */
+  private rest(entryId: number, error: unknown): void {
+    const limit = error instanceof LiveError && LIMIT_STATUS.has(error.status ?? 0)
+    const until = Date.now() + (limit ? LIMIT_REST_MS : BAD_FOR_MS)
+    if ((this.bad.get(entryId)?.until ?? 0) >= until) return
+    this.bad.set(entryId, { until, reason: error instanceof Error ? error.message : String(error) })
+  }
+
   // --- who may take the connection ------------------------------------------------
   //
   // The newest deliberate request wins. What must never win is a screen's automatic retry:
@@ -120,13 +144,31 @@ export class Relay {
     if (who.force) {
       this.lost.delete(key)
     } else {
-      const others = this.gate.claimed().filter((k) => k !== key)
+      const others = this.occupants().filter((k) => k !== key)
       if (others.length >= this.gate.maxConnections) {
         const refused = who.token ? this.stale.has(who.token) : true
-        if (refused) throw new TakenError(this.lost.get(key)?.by ?? others[0])
+        if (refused) throw new TakenError(others[0])
       }
     }
     this.note(key, who)
+  }
+
+  /**
+   * What has the connection, or will want it back any moment: a film that is being watched holds no
+   * slot while the part its players need is on disk, and must not count as a free connection then.
+   * (One the provider would not give is not being watched.)
+   */
+  private occupants(): string[] {
+    const keys = this.gate.claimed()
+    const f = this.vodFile
+    const watched = f && (f.busy || (!f.failed && Date.now() - f.lastUsed < FILM_IN_USE_MS))
+    if (f && watched && !this.vodBlocked && !keys.includes(f.key)) keys.push(f.key)
+    return keys
+  }
+
+  /** What a refused request for `key` is told holds the connection: what holds it now, else what took `key` last. */
+  private holderFor(key: string): string {
+    return this.occupants().find((k) => k !== key) ?? this.lost.get(key)?.by ?? ''
   }
 
   private note(key: string, who: Who): void {
@@ -138,7 +180,9 @@ export class Relay {
   }
 
   private markTaken(key: string, by: string): void {
-    for (const token of this.watching.get(key) ?? []) this.stale.add(token)
+    // A screen that moved itself on with the same token (docs/api.md, rule 2) has not lost anything.
+    const moved = this.watching.get(by)
+    for (const token of this.watching.get(key) ?? []) if (!moved?.has(token)) this.stale.add(token)
     this.watching.delete(key)
     // Old tokens are only ever needed for a few minutes.
     while (this.stale.size > 2000) this.stale.delete(this.stale.values().next().value as string)
@@ -150,7 +194,7 @@ export class Relay {
 
   /** Whether the screen that plays with `token` has lost its stream to another one, and to which. */
   taken(token: string): { taken: boolean; holding: string[] } {
-    return { taken: this.stale.has(token), holding: this.gate.claimed() }
+    return { taken: this.stale.has(token), holding: this.occupants() }
   }
 
   // --- live -------------------------------------------------------------------
@@ -202,16 +246,23 @@ export class Relay {
     }
     session.once('closed', (reason: string) => done(reason))
     session.once('failed', (error: LiveError) => {
-      this.bad.set(entryId, { until: Date.now() + BAD_FOR_MS, reason: error.message })
+      this.rest(entryId, error)
       done(error.message)
     })
+    // A film that holds no slot (paused, or the part its players need is on disk) would ask for more
+    // bytes later. It gives way now, before the wait for the slot, so it cannot open the provider meanwhile.
+    if (this.vodFile && !this.vodBlocked) {
+      this.vodBlocked = true
+      this.markTaken(this.vodFile.key, key)
+    }
     const slot = await this.gate.acquire({
       key,
       // Someone stepping quickly through channels: only the last one asked for is worth opening.
       supersedable: true,
       preempt: (reason, by) => {
         // A session that had already ended, or one of the same channel, was not taken over by anybody.
-        if (session.active && by !== key) {
+        // One that has its slot but has not started yet ('idle') was: its screens must be told too.
+        if (session.state !== 'closed' && session.state !== 'failed' && by !== key) {
           // Whoever was waiting for this channel learns that another screen took the connection,
           // not that the channel is broken (which would rest this version and try the next).
           session.error = new TakenError(by)
@@ -222,20 +273,17 @@ export class Relay {
     }).catch((e) => {
       if (!(e instanceof Superseded)) throw e
       session.error = new TakenError(e.by)
+      // Overtaken while waiting is losing like any other: before close() forgets who was watching.
+      this.markTaken(key, e.by)
       void session.close(`never opened: ${e.by} was asked for right after`)
       throw session.error
     })
     if (finished || session.state === 'closed' || session.state === 'failed') {
       slot()
-      throw session.error ?? new TakenError(this.lost.get(key)?.by ?? '')
+      throw session.error ?? new TakenError(this.holderFor(key))
     }
     release = slot
     void session.ready().then(() => this.onLive?.(entryId, session), () => {})
-    // A film that was only paused holds no slot, but its player would ask for more bytes later.
-    if (this.vodFile && !this.vodBlocked) {
-      this.vodBlocked = true
-      this.markTaken(this.vodFile.key, key)
-    }
     session.start()
     this.log(`live ${entryId} opening`)
     return session
@@ -259,7 +307,7 @@ export class Relay {
         if (e instanceof TakenError) throw e
         const message = e instanceof Error ? e.message : String(e)
         tried.push({ entryId, error: message })
-        if (!this.bad.has(entryId)) this.bad.set(entryId, { until: Date.now() + BAD_FOR_MS, reason: message })
+        this.rest(entryId, e)
       }
     }
     throw new LiveError(tried.length ? tried[tried.length - 1].error : 'This channel has no versions', 502)
@@ -294,15 +342,17 @@ export class Relay {
   async reset(): Promise<void> {
     for (const id of [...this.hls.keys()]) this.stopHls(id)
     await Promise.all([...this.sessions.values()].map((s) => s.close('the source changed')))
-    await this.dropVod()
+    await this.vodTurn(() => this.dropVod())
     this.bad.clear()
   }
 
   async closeAll(): Promise<void> {
+    this.stopped = true
     for (const id of [...this.hls.keys()]) this.stopHls(id)
     await Promise.all([...this.sessions.values()].map((s) => s.close('server is stopping')))
     if (this.vodTimer) clearInterval(this.vodTimer)
-    await this.dropVod()
+    this.vodTimer = null
+    await this.vodTurn(() => this.dropVod())
   }
 
   // --- HLS for screens that cannot play a raw transport stream ----------------------
@@ -396,35 +446,31 @@ export class Relay {
    * connection keeps filling (see vod.ts for why).
    */
   async serveVod(kind: 'movie' | 'episode', id: string, ext: string, req: IncomingMessage, res: ServerResponse, who: Who = {}): Promise<void> {
-    const url = this.deps.vodUrl(kind, id, ext)
+    // Listening before anything waits: a player that leaves early must be noticed, or its request
+    // would wait on a response nobody reads and keep the film busy (and the connection held) for ever.
+    const abort = new AbortController()
+    res.on('close', () => abort.abort())
     const fail = (status: number, error: string, extra: object = {}) => {
-      if (res.headersSent) return void res.destroy()
+      if (res.headersSent || res.destroyed) return void res.destroy()
       res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' })
       res.end(JSON.stringify({ error, ...extra }))
     }
-    const taken = (by: string) => fail(409, 'Bağlantı şu an başka bir ekranda', { code: 'taken', by })
-    if (!url) return fail(404, 'Bu içerik katalogda yok')
+    const taken = (by: string) => fail(409, 'Bağlantı şu an başka bir ekranda', { code: 'taken', by: this.describeKey ? this.describeKey(by) : by })
+    if (!this.deps.vodUrl(kind, id, ext)) return fail(404, 'Bu içerik katalogda yok')
     const key = `vod:${kind}:${id}`
-    let file = this.vodFile
-    let allowed = true
+    let film: { file: VodFile; allowed: boolean }
     try {
-      this.admit(key, who)
+      film = await this.vodTurn(() => this.switchVod(kind, id, ext, key, who, abort.signal))
     } catch (e) {
-      if (!(e instanceof TakenError)) throw e
-      allowed = false
+      if (abort.signal.aborted || (e instanceof VodError && e.status === 503)) return void res.destroy()
+      if (e instanceof TakenError) return taken(e.by)
+      if (e instanceof VodError && e.status === 404) return fail(404, 'Bu içerik katalogda yok')
+      // Only making the copy on disk can fail otherwise; the film that was playing is still there.
+      this.log(`vod ${key}: ${e instanceof Error ? e.message : String(e)}`)
+      return fail(500, 'Film bu sunucunun diskine yazılamıyor')
     }
-    if (!file || file.key !== key) {
-      if (!allowed) return taken(this.lost.get(key)?.by ?? this.gate.claimed()[0] ?? '')
-      await this.dropVod()
-      // Another request for the same film may have made its copy while the old one was closing.
-      const made: VodFile | null = this.vodFile
-      file = made && made.key === key ? made : this.newVodFile(key, url, ext)
-    } else if (this.vodBlocked && allowed) {
-      // A deliberate request (a new token, or nothing else is playing any more) takes the film up again.
-      this.vodBlocked = false
-    }
-    const abort = new AbortController()
-    res.on('close', () => abort.abort())
+    if (abort.signal.aborted) return void res.destroy()
+    const { file, allowed } = film
     try {
       const total = await file.size(abort.signal)
       const range = parseRange(req.headers.range ? String(req.headers.range) : undefined, total)
@@ -435,8 +481,9 @@ export class Relay {
         res.writeHead(416, { ...headers, 'content-range': `bytes */${total}` }).end()
         return
       }
-      // Taken over by another screen: what is on disk still plays, the rest does not.
-      if (this.vodBlocked && !file.has(range.start)) return taken(this.lost.get(key)?.by ?? '')
+      // What is on disk still plays; the rest needs the connection, which a refused request does not
+      // get, nor any request for a film that another screen took over.
+      if ((!allowed || (this.vodBlocked && this.vodFile === file)) && !file.has(range.start)) return taken(this.holderFor(key))
       headers['content-length'] = String(range.end - range.start + 1)
       if (range.partial) headers['content-range'] = `bytes ${range.start}-${range.end}/${total}`
       res.writeHead(range.partial ? 206 : 200, headers)
@@ -445,47 +492,109 @@ export class Relay {
       if (!abort.signal.aborted) res.end()
     } catch (e) {
       if (abort.signal.aborted) return void res.destroy()
-      if (e instanceof VodError && e.status === 409) return taken(this.lost.get(key)?.by ?? '')
+      // Taken over, or closed because another film replaced it: the screen learns who has the connection.
+      if (e instanceof VodError && (e.status === 409 || (e.status === 410 && this.vodFile !== null && this.vodFile !== file))) return taken(this.holderFor(key))
+      if (e instanceof VodError && e.status === 507) return fail(507, 'Film bu sunucunun diskine yazılamıyor')
       fail(e instanceof VodError && e.status === 404 ? 404 : 502, 'Sağlayıcıdan içerik alınamadı')
     }
   }
 
+  /** Runs `work` after every film switch before it, so that each sees what the ones before it did. */
+  private vodTurn<T>(work: () => T | Promise<T>): Promise<T> {
+    const turn = this.vodSwitch.then(work)
+    this.vodSwitch = turn.catch(() => {})
+    return turn
+  }
+
+  /**
+   * One turn of the film switch: joins the film that is loaded, or replaces it when this request may.
+   * `allowed: false` means the request may play what is on disk of the loaded film and nothing more.
+   */
+  private async switchVod(kind: 'movie' | 'episode', id: string, ext: string, key: string, who: Who, signal: AbortSignal): Promise<{ file: VodFile; allowed: boolean }> {
+    // A player that left while waiting for its turn changes nothing.
+    if (signal.aborted) throw new VodError('The request was cancelled', 499)
+    if (this.stopped) throw new VodError('The server is stopping', 503)
+    const cur = this.vodFile
+    let allowed = true
+    try {
+      this.admit(key, who)
+    } catch (e) {
+      if (!(e instanceof TakenError) || cur?.key !== key) throw e
+      allowed = false
+    }
+    if (cur?.key === key) {
+      // A deliberate request (a new token, or nothing else is playing any more) takes the film up again.
+      if (this.vodBlocked && allowed) this.vodBlocked = false
+      cur.lastUsed = Date.now()
+      return { file: cur, allowed }
+    }
+    const url = this.deps.vodUrl(kind, id, ext)
+    if (!url) throw new VodError('This film is not in the catalog', 404)
+    // Made before anything is dropped: when it cannot be made, the film that plays keeps playing.
+    const file = this.newVodFile(key, url, ext)
+    // Replacing a film is a takeover like any other: its screens are told and their automatic retries
+    // refused, or the two screens would throw each other out for ever.
+    if (cur && !this.vodBlocked) this.markTaken(cur.key, key)
+    // Current before the old one is closed: a channel started meanwhile must take the connection from this one.
+    this.vodFile = file
+    this.vodBlocked = false
+    if (cur) {
+      this.watching.delete(cur.key)
+      await cur.close()
+    }
+    return { file, allowed }
+  }
+
   private newVodFile(key: string, url: string, ext: string): VodFile {
     const dir = this.deps.vodDir ?? join(tmpdir(), 'bam-vod')
+    // A name of its own for every copy, so closing an old copy can never delete a newer one's file; and
+    // a short one whatever the id, so an odd id cannot make a name the file system refuses.
+    const name = `${++this.vodCopies}-${key.replace(/[^a-z0-9]+/gi, '-').slice(0, 60)}.part`
     let release: (() => void) | null = null
-    const file: VodFile = new VodFile(key, url, ext, join(dir, `${key.replace(/[^a-z0-9]+/gi, '-')}.part`), {
+    const file: VodFile = new VodFile(key, url, ext, join(dir, name), {
       userAgent: this.deps.userAgent,
       log: this.log,
       ...this.deps.vod,
       // The provider connection of a film takes the slot like a live channel does, and gives it back when it closes.
-      beforeOpen: async () => {
-        if (this.vodBlocked && this.vodFile === file) throw new VodError('Another screen is using the connection', 409)
-        if (!release) {
-          release = await this.gate.acquire({
-            key,
-            preempt: (_reason, by) => {
-              if (this.vodFile === file && !this.vodBlocked) {
-                this.vodBlocked = true
-                this.markTaken(key, by)
-              }
-              return file.pause()
-            },
-          })
+      beforeOpen: async (signal) => {
+        // A copy that is no longer the current one never opens the provider, nor does a film taken over.
+        const refusal = () =>
+          this.vodFile !== file ? new VodError('The film was closed', 410)
+            : this.vodBlocked ? new VodError('Another screen is using the connection', 409) : null
+        const before = refusal()
+        if (before) throw before
+        if (release) return
+        const slot = await this.gate.acquire({
+          key,
+          signal,
+          preempt: (_reason, by) => {
+            if (this.vodFile === file && !this.vodBlocked) {
+              this.vodBlocked = true
+              this.markTaken(key, by)
+            }
+            return file.pause()
+          },
+        })
+        // The wait for the slot can be long: what happened meanwhile decides.
+        const after = refusal()
+        if (after) {
+          slot()
+          throw after
         }
+        release = slot
       },
       afterClose: () => {
         release?.()
         release = null
       },
     })
-    this.vodFile = file
-    this.vodBlocked = false
-    if (!this.vodTimer) {
+    if (!this.vodTimer && !this.stopped) {
       this.vodTimer = setInterval(() => {
         const f = this.vodFile
         if (!f || f.busy) return
         const idle = Date.now() - f.lastUsed
-        if (idle > 30 * 60_000) void this.dropVod()
+        // Dropped in turn with the switches, and only if still nobody has asked for it by then.
+        if (idle > 30 * 60_000) void this.vodTurn(() => (this.vodFile === f && !f.busy && Date.now() - f.lastUsed > 30 * 60_000 ? this.dropVod() : undefined))
         else if (idle > 60_000 && f.connected) void f.pause()
       }, 15_000)
       this.vodTimer.unref?.()
@@ -496,6 +605,7 @@ export class Relay {
   private async dropVod(): Promise<void> {
     const file = this.vodFile
     this.vodFile = null
+    this.vodBlocked = false
     if (file) this.watching.delete(file.key)
     await file?.close()
   }
