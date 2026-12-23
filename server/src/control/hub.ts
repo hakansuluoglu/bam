@@ -58,6 +58,19 @@ export interface Device {
   state: PlaybackState | null
 }
 
+/**
+ * Where a command goes. `device` is the screen it is written to when that screen is connected. `kind` is
+ * set when the caller named a kind ("tv") rather than one screen: the command is then for whichever
+ * screen of that kind starts first, which need not be `device` (a second "tv" record, such as the /tv
+ * page opened on a laptop, must not capture what was meant for the television).
+ */
+export interface Target {
+  device: Device | null
+  kind: DeviceKind | null
+}
+
+const KINDS: readonly DeviceKind[] = ['tv', 'phone', 'desktop']
+
 // Long enough for a television to be switched on and the app to start; short enough that an old
 // request does not change the channel on someone who opens the app much later.
 const PENDING_TTL_MS = 3 * 60_000
@@ -66,11 +79,13 @@ export class Hub {
   private readonly state: State
   private streams = new Map<string, Set<ServerResponse>>()
   private playback = new Map<string, PlaybackState>()
-  private pending = new Map<string, Command>()
-  /** A command for "the TV" before any TV has ever connected. */
-  private pendingForKind = new Map<DeviceKind, Command>()
-  /** Play commands written to a screen's event stream that the screen has not confirmed yet. */
-  private unconfirmed = new Map<string, { command: Command; deviceId: string; waiters: Array<(ok: boolean) => void> }>()
+  /**
+   * Play commands no screen has started yet, under `device:<id>` for one screen or `kind:<kind>` for
+   * whichever screen of that kind starts first. Each is handed over once, then forgotten everywhere.
+   */
+  private waiting = new Map<string, Command>()
+  /** Play commands written to a screen (event stream or hello) that no screen has confirmed yet. */
+  private unconfirmed = new Map<string, { command: Command; devices: Set<string>; waiters: Array<(ok: boolean) => void> }>()
   private heartbeat: NodeJS.Timeout
 
   constructor(state: State) {
@@ -87,17 +102,22 @@ export class Hub {
     this.streams.clear()
   }
 
-  register(input: { id?: string; name?: string; kind?: string }): Device {
-    const kind: DeviceKind = input.kind === 'tv' || input.kind === 'phone' ? input.kind : 'desktop'
-    const id = input.id && /^[A-Za-z0-9_-]{4,64}$/.test(input.id) ? input.id : `${kind}-${randomUUID().slice(0, 8)}`
+  /** The body of a registration as a screen sent it: anything that is not text is ignored. */
+  register(input: { id?: unknown; name?: unknown; kind?: unknown }): Device {
+    const asked = typeof input.kind === 'string' ? input.kind.toLowerCase() : ''
+    const kind: DeviceKind = asked === 'tv' || asked === 'phone' ? asked : 'desktop'
+    const id = typeof input.id === 'string' && /^[A-Za-z0-9_-]{4,64}$/.test(input.id) ? input.id : `${kind}-${randomUUID().slice(0, 8)}`
     const known = this.state.data.devices[id]
     const fallback = kind === 'tv' ? 'Televizyon' : kind === 'phone' ? 'Telefon' : 'Bilgisayar'
-    this.state.data.devices[id] = { name: (input.name || known?.name || fallback).slice(0, 40), kind, seenAt: Date.now() }
+    const name = typeof input.name === 'string' && input.name.trim() ? input.name.trim() : known?.name || fallback
+    this.state.data.devices[id] = { name: name.slice(0, 40), kind, seenAt: Date.now() }
     this.state.save()
     return this.device(id)!
   }
 
   device(id: string): Device | undefined {
+    // Only the household's own records: "constructor" or "__proto__" are not devices.
+    if (!Object.hasOwn(this.state.data.devices, id)) return undefined
     const known = this.state.data.devices[id]
     if (!known) return undefined
     return {
@@ -116,15 +136,21 @@ export class Hub {
       .sort((a, b) => Number(b.online) - Number(a.online) || b.seenAt - a.seenAt)
   }
 
-  /** "tv" means the household's television: the connected one, else the one seen last. */
-  target(name: string | undefined): Device | undefined {
-    const wanted = (name || 'tv').trim()
+  /**
+   * What a caller's `device` names: a device id, a kind ("tv", "TV": the household's television, the
+   * connected one or else the one seen last) or a device name. Nothing given means "tv". Undefined when
+   * it names nothing known, so that the caller can say so before anything is sent.
+   */
+  target(name: string | undefined): Target | undefined {
+    const wanted = (name ?? '').trim() || 'tv'
     const all = this.devices()
-    return (
-      all.find((d) => d.id === wanted) ??
-      all.find((d) => d.kind === wanted) ??
-      all.find((d) => d.name.toLocaleLowerCase('tr') === wanted.toLocaleLowerCase('tr'))
-    )
+    const byId = all.find((d) => d.id === wanted)
+    if (byId) return { device: byId, kind: null }
+    const kind = KINDS.find((k) => k === wanted.toLowerCase())
+    if (kind) return { device: all.find((d) => d.kind === kind) ?? null, kind }
+    const folded = wanted.toLocaleLowerCase('tr')
+    const byName = all.find((d) => String(d.name).toLocaleLowerCase('tr') === folded)
+    return byName ? { device: byName, kind: null } : undefined
   }
 
   /** Opens the event stream of a device and hands over anything that was waiting for it. */
@@ -155,59 +181,82 @@ export class Hub {
     this.publishDevices()
   }
 
+  /**
+   * The play command a screen that just connected should start: the newest one still fresh among those
+   * kept for this screen and for its kind. Every one of them is forgotten, so a command for "the TV" is
+   * handed over in one hello only, and an older one cannot come back at the next reconnect. (The screen
+   * it was first written to may start it too, when that one is alive but had not confirmed it yet;
+   * keeping it from the next screen instead would leave a television that was really off without it.)
+   */
   private takePending(id: string): Command | null {
+    const kind = this.state.data.devices[id]?.kind
     const now = Date.now()
-    let command = this.pending.get(id) ?? null
-    this.pending.delete(id)
-    if (command) this.unconfirmed.delete(command.id)
-    const kind = this.state.data.devices[id]?.kind as DeviceKind | undefined
-    if (!command && kind) {
-      command = this.pendingForKind.get(kind) ?? null
-      this.pendingForKind.delete(kind)
+    let command: Command | null = null
+    for (const key of [`device:${id}`, `kind:${kind}`]) {
+      const c = this.waiting.get(key)
+      this.waiting.delete(key)
+      if (c && now - c.at < PENDING_TTL_MS && (!command || c.at > command.at)) command = c
     }
-    return command && now - command.at < PENDING_TTL_MS ? command : null
+    // A caller may still be waiting for it to be confirmed: this screen's confirmation now counts too.
+    if (command) this.unconfirmed.get(command.id)?.devices.add(id)
+    return command
+  }
+
+  /** Drops a waiting play command wherever it is kept. */
+  private forget(commandId: string): void {
+    for (const [key, c] of this.waiting) if (c.id === commandId) this.waiting.delete(key)
+  }
+
+  /** "Stop": drops every play command that `target` would start when it connects. */
+  private cancel(target: Target): void {
+    const kind = target.kind ?? target.device?.kind
+    if (kind) this.waiting.delete(`kind:${kind}`)
+    if (target.device) this.waiting.delete(`device:${target.device.id}`)
+    // "Stop the TV" is meant for every television, whichever record it was sent to.
+    if (target.kind) for (const d of this.devices()) if (d.kind === target.kind) this.waiting.delete(`device:${d.id}`)
   }
 
   /**
-   * Sends a command to a device. If it is not connected the command waits for it.
-   * `target` may also be a kind ("tv") when no such device has registered yet.
+   * Sends a command. A play command that no screen has confirmed waits for the screen (or, for a kind,
+   * for any screen of that kind) to connect; "stop" drops such a waiting command.
    */
-  send(target: string, command: Omit<Command, 'id' | 'at'>): { command: Command; delivered: boolean; device: Device | null } {
+  send(target: Target, command: Omit<Command, 'id' | 'at'>): { command: Command; delivered: boolean; device: Device | null } {
     const full: Command = { ...command, id: randomUUID().slice(0, 12), at: Date.now() }
-    const device = this.target(target) ?? null
-    if (!device) {
-      if (target === 'tv' || target === 'phone' || target === 'desktop') this.pendingForKind.set(target, full)
-      return { command: full, delivered: false, device: null }
+    const device = target.device
+    if (full.type === 'play') {
+      // The newest request wins: a play for a kind replaces what waited for that kind and for the screen
+      // it goes to now. What was asked of another screen by name (the bedroom's television) stays.
+      if (target.kind) {
+        if (device) this.waiting.delete(`device:${device.id}`)
+        this.waiting.set(`kind:${target.kind}`, full)
+      } else if (device) this.waiting.set(`device:${device.id}`, full)
+    } else if (full.type === 'stop') {
+      this.cancel(target)
     }
-    const set = this.streams.get(device.id)
-    if (set && set.size > 0) {
-      for (const res of set) this.write(res, 'command', full)
-      if (full.type === 'play') {
-        // Kept until the screen confirms it; the screen ignores a command id it has already seen.
-        this.pending.set(device.id, full)
-        this.unconfirmed.set(full.id, { command: full, deviceId: device.id, waiters: [] })
-        if (this.unconfirmed.size > 50) this.unconfirmed.delete(this.unconfirmed.keys().next().value as string)
-      }
-      return { command: full, delivered: true, device }
+    const set = device ? this.streams.get(device.id) : undefined
+    if (!device || !set || set.size === 0) return { command: full, delivered: false, device }
+    for (const res of set) this.write(res, 'command', full)
+    if (full.type === 'play') {
+      // Kept until a screen confirms it; the screen ignores a command id it has already seen.
+      this.unconfirmed.set(full.id, { command: full, devices: new Set([device.id]), waiters: [] })
+      if (this.unconfirmed.size > 50) this.unconfirmed.delete(this.unconfirmed.keys().next().value as string)
     }
-    // Only a command that starts something is worth keeping for later.
-    if (full.type === 'play') this.pending.set(device.id, full)
-    return { command: full, delivered: false, device }
+    return { command: full, delivered: true, device }
   }
 
   report(id: string, playback: Omit<PlaybackState, 'at'>): void {
     this.playback.set(id, { ...playback, at: Date.now() })
     // A screen that reports anything after a command reached it is alive and has the command.
-    for (const [commandId, u] of this.unconfirmed) if (u.deviceId === id) this.confirm(id, commandId)
+    for (const [commandId, u] of this.unconfirmed) if (u.devices.has(id)) this.confirm(id, commandId)
     this.publishDevices()
   }
 
   /** The screen says it received a command. */
   confirm(deviceId: string, commandId: string): void {
     const u = this.unconfirmed.get(commandId)
-    if (!u || u.deviceId !== deviceId) return
+    if (!u || !u.devices.has(deviceId)) return
     this.unconfirmed.delete(commandId)
-    if (this.pending.get(deviceId)?.id === commandId) this.pending.delete(deviceId)
+    this.forget(commandId)
     for (const w of u.waiters) w(true)
   }
 
