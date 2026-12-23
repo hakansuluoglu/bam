@@ -121,8 +121,19 @@ export class LiveSession extends EventEmitter {
    * After a reconnect the provider replays the last seconds. The stream is rejoined at the exact packet
    * where it broke off (`skip` counts packets still to pass once the matching clock stamp is found).
    */
-  private splice: { base: number; after: number; packet: Buffer; since: number; skip: number | null } | null = null
+  private splice: {
+    base: number; after: number; packet: Buffer; since: number; skip: number | null
+    /** Last packet of the chunk before, while `skip` counts down: the one that must equal `packet` when skip reaches 0. */
+    prev: Buffer | null
+    /** The replay turned out not to be byte-identical: continue at a keyframe instead. */
+    inexact: boolean
+  } | null = null
   private waitingForKeyframe = true
+  /** The stream has no pictures (a radio channel) or none whose start can be recognised: any packet is a starting point. */
+  private keyless = false
+  /** Ends the pause between two connection attempts early. */
+  private wake: (() => void) | null = null
+  private holdUntil = 0
   private noKeyframeBytes = 0
   private lastDataAt = 0
   private startedAt = 0
@@ -184,6 +195,7 @@ export class LiveSession extends EventEmitter {
     if (this.lingerTimer) clearTimeout(this.lingerTimer)
     if (this.stallTimer) clearTimeout(this.stallTimer)
     this.abort?.abort()
+    this.wake?.()
     for (const viewer of [...this.viewers]) this.dropViewer(viewer, true)
     const error = this.error ?? new LiveError(reason)
     for (const w of this.readyWaiters.splice(0)) w.reject(error)
@@ -267,8 +279,13 @@ export class LiveSession extends EventEmitter {
         gotData = await this.readOnce()
       } catch (e) {
         if (!this.active) return
-        // An answer such as 404 or 403 before any data ever arrived is final: retrying will not help.
-        if (e instanceof LiveError && e.status !== null && this.totalBytes === 0 && e.status >= 400 && e.status < 500) throw e
+        // An answer such as 404 before any data ever arrived is final: retrying will not help. "Forbidden"
+        // and "too many" are also what a panel says while it still counts the connection that was just
+        // closed, so those get a few tries first.
+        if (e instanceof LiveError && e.status !== null && this.totalBytes === 0 && e.status >= 400 && e.status < 500) {
+          const limit = e.status === 403 || e.status === 429 || e.status === 423
+          if (!limit || attempt >= 3) throw e
+        }
         this.emit('upstream-error', e)
       }
       if (!this.active) return
@@ -283,12 +300,20 @@ export class LiveSession extends EventEmitter {
       }
       this.state = 'reconnecting'
       this.reconnects++
-      if (this.tail) this.splice = { ...this.tail, since: this.now(), skip: null }
+      if (this.tail) this.splice = { ...this.tail, since: this.now(), skip: null, prev: null, inexact: false }
       this.waitingForKeyframe = true
       this.noKeyframeBytes = 0
       this.aligner = new TsAligner()
       const delay = Math.min(4000, 250 * 2 ** attempt++)
-      await new Promise((r) => setTimeout(r, delay))
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, delay)
+        // close() must not wait this pause out: the next channel is waiting for the connection.
+        this.wake = () => {
+          clearTimeout(timer)
+          resolve()
+        }
+      })
+      this.wake = null
     }
   }
 
@@ -357,9 +382,12 @@ export class LiveSession extends EventEmitter {
       this.waitingForKeyframe = false
     } else if (this.waitingForKeyframe) {
       if (scan.keyframes.length === 0) {
-        // A stream whose keyframes cannot be recognised still has to play: start at a table instead.
         this.noKeyframeBytes += data.length
-        if (this.noKeyframeBytes < 4 * 1024 * 1024 || !this.inspector.pmt) return
+        // A radio channel has no pictures at all and may start anywhere, at once. A stream whose
+        // keyframes cannot be recognised still has to play: after a while it starts at a table instead.
+        const soundOnly = this.inspector.pmt && this.inspector.videoPid === -1
+        if (!soundOnly && (this.noKeyframeBytes < 4 * 1024 * 1024 || !this.inspector.pmt)) return
+        this.keyless = true
       } else {
         from = scan.keyframes[0]
       }
@@ -372,7 +400,7 @@ export class LiveSession extends EventEmitter {
     const firstCut = cuts.length ? cuts[0] : data.length
     // Data before the first keyframe continues the previous entry; in an empty buffer it can only be
     // the no-keyframe fallback above, where it has to serve as a starting point.
-    if (firstCut > from) this.append(data.subarray(from, firstCut), !exactRejoin && this.ringCount() === 0, scan.pcr, now)
+    if (firstCut > from) this.append(data.subarray(from, firstCut), this.keyless || (!exactRejoin && this.ringCount() === 0), scan.pcr, now)
     for (let i = 0; i < cuts.length; i++) this.append(data.subarray(cuts[i], cuts[i + 1] ?? data.length), true, scan.pcr, now)
 
     if (this.state !== 'live' && this.hasJoinPoint()) {
@@ -391,37 +419,46 @@ export class LiveSession extends EventEmitter {
    */
   private rejoin(data: Buffer, scan: ReturnType<TsInspector['scan']>, now: number): { from: number; exact: boolean } | null {
     const splice = this.splice!
+    const last = () => Buffer.from(data.subarray(data.length - PACKET))
     if (splice.skip !== null) {
       const packets = data.length / PACKET
       if (splice.skip >= packets) {
         splice.skip -= packets
+        splice.prev = last()
         return null
       }
-      return { from: splice.skip * PACKET, exact: true }
+      // The packet just before the resume point must be the last one that was relayed.
+      const before = splice.skip > 0 ? data.subarray((splice.skip - 1) * PACKET, splice.skip * PACKET) : splice.prev
+      if (before && before.equals(splice.packet)) return { from: splice.skip * PACKET, exact: true }
+      splice.skip = null
+      splice.inexact = true
     }
     const breakClock = splice.base / 90000
-    const match = scan.clocks.find((c) => c.base === splice.base)
+    const match = splice.inexact ? undefined : scan.clocks.find((c) => c.base === splice.base)
     if (match) {
       const resume = match.off + PACKET * (1 + splice.after)
-      // The packet just before the resume point must be the last one that was relayed.
-      const checkable = resume - PACKET >= 0 && resume <= data.length
-      if (!checkable || data.subarray(resume - PACKET, resume).equals(splice.packet)) {
-        if (resume > data.length) {
-          splice.skip = (resume - data.length) / PACKET
-          return null
-        }
-        return { from: resume, exact: true }
+      if (resume > data.length) {
+        // The resume point lies in a later chunk: count down to it and compare the packet there.
+        splice.skip = (resume - data.length) / PACKET
+        splice.prev = last()
+        return null
       }
+      if (data.subarray(resume - PACKET, resume).equals(splice.packet)) return { from: resume, exact: true }
+      splice.inexact = true
     }
     const newest = scan.pcr
-    const sameTimeline = newest !== null && newest > breakClock - 180 && newest < breakClock + 600
     const expired = now - splice.since > 20_000
+    // A chunk without a clock stamp says nothing about where in the replay it is: wait for the next one.
+    if (newest === null && !expired) return null
+    const sameTimeline = newest !== null && newest > breakClock - 180 && newest < breakClock + 600
     if (sameTimeline && !expired) {
       if (newest! <= breakClock) return null
+      if (this.keyless) return { from: 0, exact: false }
       const i = scan.keyframeClock.findIndex((clock) => clock !== null && clock >= breakClock)
       return i === -1 ? null : { from: scan.keyframes[i], exact: false }
     }
     // A different clock (the source restarted) or nothing usable for too long: take the next keyframe.
+    if (this.keyless) return { from: 0, exact: false }
     return scan.keyframes.length ? { from: scan.keyframes[0], exact: false } : null
   }
 
@@ -468,7 +505,8 @@ export class LiveSession extends EventEmitter {
       this.ringSize -= first.data.length
       this.ringStart++
     }
-    if (this.ringStart > 4096) {
+    // Dropped entries are let go of soon: their data would otherwise stay in memory far past the limit.
+    if (this.ringStart > 64 && this.ringStart * 2 > this.ring.length) {
       this.ring = this.ring.slice(this.ringStart)
       this.ringStart = 0
     }
@@ -534,18 +572,24 @@ export class LiveSession extends EventEmitter {
     viewer.out.off('drain', viewer.onDrain)
     if (end) viewer.out.end()
     this.emit('viewers', this.viewers.size)
-    if (this.viewers.size === 0 && this.active) this.armLinger()
+    if (this.viewers.size === 0 && this.active) this.armLinger(Math.max(this.opt.lingerMs, this.holdUntil - this.now()))
   }
 
   /** Keeps the provider connection for `ms` even with no viewer, for a screen that is about to start. */
   hold(ms: number): void {
-    if (this.active && this.viewers.size === 0) this.armLinger(ms)
+    if (!this.active) return
+    this.holdUntil = Math.max(this.holdUntil, this.now() + ms)
+    if (this.viewers.size === 0) this.armLinger(ms)
   }
 
   private armLinger(ms = this.opt.lingerMs): void {
     if (this.lingerTimer) clearTimeout(this.lingerTimer)
     this.lingerTimer = setTimeout(() => {
-      if (this.viewers.size === 0) void this.close('nobody is watching')
+      if (this.viewers.size > 0) return
+      // A request still waiting for the first picture is a viewer in the making: the connection is
+      // kept for it, and the run loop gives up by itself when the provider sends nothing.
+      if (this.readyWaiters.length > 0 && this.active) return this.armLinger()
+      void this.close('nobody is watching')
     }, ms)
     this.lingerTimer.unref?.()
   }
@@ -557,6 +601,8 @@ export class LiveSession extends EventEmitter {
     for (const w of this.readyWaiters.splice(0)) w.reject(error)
     for (const viewer of [...this.viewers]) this.dropViewer(viewer, true)
     if (this.lingerTimer) clearTimeout(this.lingerTimer)
+    this.abort?.abort()
+    this.wake?.()
     this.emit('failed', error)
   }
 }

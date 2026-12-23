@@ -69,12 +69,14 @@ export class Hub {
   private pending = new Map<string, Command>()
   /** A command for "the TV" before any TV has ever connected. */
   private pendingForKind = new Map<DeviceKind, Command>()
+  /** Play commands written to a screen's event stream that the screen has not confirmed yet. */
+  private unconfirmed = new Map<string, { command: Command; deviceId: string; waiters: Array<(ok: boolean) => void> }>()
   private heartbeat: NodeJS.Timeout
 
   constructor(state: State) {
     this.state = state
     this.heartbeat = setInterval(() => {
-      for (const set of this.streams.values()) for (const res of set) res.write(': ping\n\n')
+      for (const set of this.streams.values()) for (const res of set) if (!res.destroyed) res.write(': ping\n\n')
     }, 15_000)
     this.heartbeat.unref?.()
   }
@@ -132,7 +134,6 @@ export class Hub {
       'cache-control': 'no-store',
       connection: 'keep-alive',
       'x-accel-buffering': 'no',
-      'access-control-allow-origin': '*',
     })
     res.write('retry: 2000\n\n')
     let set = this.streams.get(id)
@@ -158,6 +159,7 @@ export class Hub {
     const now = Date.now()
     let command = this.pending.get(id) ?? null
     this.pending.delete(id)
+    if (command) this.unconfirmed.delete(command.id)
     const kind = this.state.data.devices[id]?.kind as DeviceKind | undefined
     if (!command && kind) {
       command = this.pendingForKind.get(kind) ?? null
@@ -180,6 +182,12 @@ export class Hub {
     const set = this.streams.get(device.id)
     if (set && set.size > 0) {
       for (const res of set) this.write(res, 'command', full)
+      if (full.type === 'play') {
+        // Kept until the screen confirms it; the screen ignores a command id it has already seen.
+        this.pending.set(device.id, full)
+        this.unconfirmed.set(full.id, { command: full, deviceId: device.id, waiters: [] })
+        if (this.unconfirmed.size > 50) this.unconfirmed.delete(this.unconfirmed.keys().next().value as string)
+      }
       return { command: full, delivered: true, device }
     }
     // Only a command that starts something is worth keeping for later.
@@ -189,7 +197,39 @@ export class Hub {
 
   report(id: string, playback: Omit<PlaybackState, 'at'>): void {
     this.playback.set(id, { ...playback, at: Date.now() })
+    // A screen that reports anything after a command reached it is alive and has the command.
+    for (const [commandId, u] of this.unconfirmed) if (u.deviceId === id) this.confirm(id, commandId)
     this.publishDevices()
+  }
+
+  /** The screen says it received a command. */
+  confirm(deviceId: string, commandId: string): void {
+    const u = this.unconfirmed.get(commandId)
+    if (!u || u.deviceId !== deviceId) return
+    this.unconfirmed.delete(commandId)
+    if (this.pending.get(deviceId)?.id === commandId) this.pending.delete(deviceId)
+    for (const w of u.waiters) w(true)
+  }
+
+  /**
+   * Whether the screen confirmed a play command within `ms`. An open event stream proves little: a
+   * television that was switched off at the wall keeps its connection "open" for many minutes. A
+   * command that is not confirmed stays waiting for the screen, as if it had not been connected.
+   */
+  confirmed(commandId: string, ms: number): Promise<boolean> {
+    const u = this.unconfirmed.get(commandId)
+    if (!u) return Promise.resolve(true)
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        u.waiters = u.waiters.filter((w) => w !== done)
+        resolve(false)
+      }, ms)
+      const done = (ok: boolean) => {
+        clearTimeout(timer)
+        resolve(ok)
+      }
+      u.waiters.push(done)
+    })
   }
 
   /** Tells every connected screen something changed (the catalog, favourites, ...). */
@@ -202,6 +242,9 @@ export class Hub {
   }
 
   private write(res: ServerResponse, event: string, data: unknown): void {
+    if (res.destroyed || res.writableEnded) return
     res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+    // A screen that stopped reading long ago (switched off without closing) is cut loose.
+    if (res.writableLength > 1024 * 1024) res.destroy()
   }
 }

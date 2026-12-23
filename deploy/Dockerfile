@@ -16,4 +16,4 @@ EXPOSE 8780
 USER node
 # The Pi's kernel has no memory limit for containers, so the limit is set here: the server
 # normally uses about 100 MB of heap (stream buffers are outside it and capped separately).
-CMD ["node", "--max-old-space-size=512", "server/src/main.ts"]
+CMD ["node", "--max-old-space-size=1024", "server/src/main.ts"]

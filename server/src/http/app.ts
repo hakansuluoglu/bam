@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from 'node:http'
 import { extname, join, normalize, sep } from 'node:path'
+import { pipeline } from 'node:stream'
 import type { Catalog, Channel, Movie, Series, Variant } from '../catalog/store.ts'
 import { DEFAULT_VARIANT_ORDER, variantRank } from '../catalog/resolve.ts'
 import type { Hub, PlayItem } from '../control/hub.ts'
@@ -30,6 +31,8 @@ export interface AppDeps {
   tv: WebosInstaller
   /** How devices at home reach this server (`http://192.168.1.31:8780`), when the operator set it. */
   addresses: string[]
+  /** Extra host names this server may be asked for (a private domain in front of it). */
+  allowedHosts?: string[]
   /** Name of the TV app, as the voice assistant must say it to the TV. */
   appName: string
   version: string
@@ -58,11 +61,17 @@ function send(res: ServerResponse, status: number, body: unknown, headers: Recor
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
-    'access-control-allow-origin': '*',
     ...headers,
   })
   res.end(text)
 }
+
+/** Sends a file; the file is closed when the receiver goes away early (a plain pipe would leave it open). */
+function sendFile(path: string, res: ServerResponse): void {
+  pipeline(createReadStream(path), res, () => {})
+}
+
+const IMAGE_MAX = 8 * 1024 * 1024
 
 async function readJson(req: IncomingMessage): Promise<Record<string, any>> {
   const chunks: Buffer[] = []
@@ -89,10 +98,35 @@ async function readJson(req: IncomingMessage): Promise<Record<string, any>> {
 export function createApp(deps: AppDeps): Server {
   const { state, catalog, hub, relay, provider, log } = deps
   const imgDir = deps.imgDir ?? join(deps.dataDir, 'img')
-  const seriesCache = new Map<number, { at: number; value: unknown }>()
+  const seriesCache = new Map<number, { at: number; info: any; failed?: string }>()
   const epgCache = new Map<number, { at: number; value: unknown }>()
+
+  // Guide and episode lookups are calls to the provider with the household's account. However many
+  // screens ask, at most two run at a time and one lookup serves everyone asking for the same thing:
+  // accounts get suspended for hammering the panel.
+  const lookups = new Map<string, Promise<unknown>>()
+  let lookupsRunning = 0
+  const lookupWaiters: Array<() => void> = []
+  const lookup = <T>(key: string, job: () => Promise<T>): Promise<T> => {
+    const running = lookups.get(key)
+    if (running) return running as Promise<T>
+    const run = (async () => {
+      if (lookupsRunning >= 2) await new Promise<void>((resolve) => lookupWaiters.push(resolve))
+      lookupsRunning++
+      try {
+        return await job()
+      } finally {
+        lookupsRunning--
+        lookups.delete(key)
+        lookupWaiters.shift()?.()
+      }
+    })()
+    lookups.set(key, run)
+    return run
+  }
   let imageHosts: Set<string> | null = null
   let imageHostsFor = 0
+  const imageMisses = new Map<string, number>()
 
   // --- views: what the screens receive -----------------------------------------------
 
@@ -160,20 +194,47 @@ export function createApp(deps: AppDeps): Server {
 
   /**
    * A page of some other website, open in a browser at home, must not be able to change things here
-   * (replace the playlist, start an install). Browsers name the page a request comes from; our own pages
-   * come from this server, and programs such as the voice assistant name no page at all.
+   * (replace the playlist, start an install) or take the single provider connection by asking for a
+   * stream. Browsers name the page a request comes from; our own pages come from this server, and
+   * programs such as the voice assistant or a media player name no page at all.
    */
   const foreignPage = (req: IncomingMessage): boolean => {
-    const origin = req.headers.origin
-    if (!origin || origin === 'null' || origin.startsWith('file:')) return false
-    try {
-      const from = new URL(String(origin))
-      // A page served from this very computer (a development server) is the owner's own.
-      if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(from.hostname)) return false
-      return from.host !== String(req.headers.host ?? '')
-    } catch {
-      return true
+    const host = String(req.headers.host ?? '')
+    const ours = (value: string): boolean => {
+      try {
+        const from = new URL(value)
+        // A page served from this very computer (a development server) is the owner's own.
+        return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(from.hostname) || from.host === host
+      } catch {
+        return false // "null": a sandboxed frame or a local file, which could be anybody's
+      }
     }
+    if (req.headers.origin !== undefined) return !ours(String(req.headers.origin))
+    if (req.headers['sec-fetch-site'] === 'cross-site') return true
+    if (req.headers.referer) return !ours(String(req.headers.referer))
+    return false
+  }
+
+  /**
+   * The name this server was asked for must be one a home device would use. A hostile site can point
+   * its own name at this server's address to make a browser treat the two as one site; such a request
+   * arrives with that site's name.
+   */
+  const allowedHosts = new Set<string>(deps.allowedHosts ?? [])
+  for (const a of deps.addresses) {
+    try {
+      allowedHosts.add(new URL(a).hostname.toLowerCase())
+    } catch {
+      // not an address
+    }
+  }
+  const knownHost = (req: IncomingMessage): boolean => {
+    const raw = String(req.headers.host ?? '').toLowerCase()
+    if (!raw) return true
+    const name = raw.startsWith('[') ? raw.slice(0, raw.indexOf(']') + 1) : raw.replace(/:\d+$/, '')
+    if (name.startsWith('[') || /^\d{1,3}(\.\d{1,3}){3}$/.test(name)) return true
+    if (!name.includes('.')) return true // a bare machine name on the home network
+    return /\.(local|lan|home|home\.arpa|internal|ts\.net)$/.test(name) || allowedHosts.has(name)
   }
 
   type Handler = (req: IncomingMessage, res: ServerResponse, url: URL, params: string[]) => Promise<void> | void
@@ -208,10 +269,20 @@ export function createApp(deps: AppDeps): Server {
     const body = await readJson(req)
     const link = String(body.url ?? '').trim()
     if (!link) throw new HttpError(400, 'Liste bağlantısını yapıştır')
+    const before = provider.identity()
     try {
       await provider.configure(link)
     } catch (e) {
       throw new HttpError(422, turkish(e))
+    }
+    if (provider.identity() !== before) {
+      // Another provider numbers its channels and films its own way: nothing keyed by the old numbers may survive.
+      seriesCache.clear()
+      epgCache.clear()
+      state.data.measured = {}
+      state.data.preferred = {}
+      state.save()
+      await relay.reset()
     }
     hub.broadcast('catalog', catalog.counts())
     send(res, 200, { ok: true, source: provider.describe(), account: provider.account, counts: catalog.counts() })
@@ -289,14 +360,25 @@ export function createApp(deps: AppDeps): Server {
     const series = catalog.seriesOne(Number(id))
     if (!series) throw new HttpError(404, 'Bu dizi listede yok')
     if (!provider.client) throw new HttpError(404, 'Bu kaynakta bölüm bilgisi yok')
-    const cached = seriesCache.get(series.id)
-    if (cached && Date.now() - cached.at < 3600_000) return send(res, 200, cached.value)
-    let info
-    try {
-      info = await provider.client.seriesInfo(series.id)
-    } catch (e) {
-      throw new HttpError(502, turkish(e))
+    const client = provider.client
+    let cached = seriesCache.get(series.id)
+    if (cached && Date.now() - cached.at > (cached.failed ? 2 * 60_000 : 3600_000)) cached = undefined
+    if (!cached) {
+      cached = await lookup(`series:${series.id}`, async () => {
+        let entry: { at: number; info: any; failed?: string }
+        try {
+          entry = { at: Date.now(), info: await client.seriesInfo(series.id) }
+        } catch (e) {
+          // A failure is remembered for a short while too, so a screen that keeps asking does not keep calling.
+          entry = { at: Date.now(), info: null, failed: turkish(e) }
+        }
+        if (seriesCache.size > 500) seriesCache.clear()
+        seriesCache.set(series.id, entry)
+        return entry
+      })
     }
+    if (cached.failed) throw new HttpError(502, cached.failed)
+    const info = cached.info ?? {}
     const resume = (episodeId: string) => state.data.recents.find((r) => r.kind === 'episode' && r.id === episodeId)
     const seasons = Object.entries(info.episodes ?? {})
       .map(([season, episodes]) => ({
@@ -314,9 +396,7 @@ export function createApp(deps: AppDeps): Server {
         })),
       }))
       .sort((a, b) => a.season - b.season)
-    const value = { ...seriesView(series), seasons }
-    seriesCache.set(series.id, { at: Date.now(), value })
-    send(res, 200, value)
+    send(res, 200, { ...seriesView(series), seasons })
   })
 
   on('GET', /^\/api\/search$/, (_req, res, url) => {
@@ -375,14 +455,19 @@ export function createApp(deps: AppDeps): Server {
     if (!entry || !entry.epgId || !provider.client) return send(res, 200, { programmes: [] })
     const cached = epgCache.get(entry.id)
     if (cached && Date.now() - cached.at < 5 * 60_000) return send(res, 200, cached.value)
-    let programmes: unknown[] = []
-    try {
-      programmes = await provider.client.shortEpg(entry.id, 4)
-    } catch {
-      // guide data is a bonus; a failure here must never show as an error
-    }
-    const value = { programmes }
-    epgCache.set(entry.id, { at: Date.now(), value })
+    const client = provider.client
+    const value = await lookup(`epg:${entry.id}`, async () => {
+      let programmes: unknown[] = []
+      try {
+        programmes = await client.shortEpg(entry.id, 4)
+      } catch {
+        // guide data is a bonus; a failure here must never show as an error
+      }
+      const fresh = { programmes }
+      if (epgCache.size > 3000) epgCache.clear()
+      epgCache.set(entry.id, { at: Date.now(), value: fresh })
+      return fresh
+    })
     send(res, 200, value)
   })
 
@@ -400,6 +485,13 @@ export function createApp(deps: AppDeps): Server {
     if (!hub.device(id)) throw new HttpError(404, 'Önce cihaz kaydı gerekli')
     req.socket.setNoDelay(true)
     hub.connect(id, res)
+  })
+
+  on('POST', /^\/api\/devices\/([^/]+)\/ack$/, async (req, res, _url, [id]) => {
+    if (!hub.device(id)) throw new HttpError(404, 'Bu cihaz kayıtlı değil')
+    const body = await readJson(req)
+    hub.confirm(id, String(body.command ?? ''))
+    send(res, 200, { ok: true })
   })
 
   on('POST', /^\/api\/devices\/([^/]+)\/state$/, async (req, res, _url, [id]) => {
@@ -477,6 +569,9 @@ export function createApp(deps: AppDeps): Server {
     const sent = hub.send(target, { type: 'play', item, from: String(body.from ?? 'voice') })
     // Start fetching now: by the time the screen asks, the picture is already in hand.
     if (warm.length && body.warm !== false) void relay.warm(warm)
+    // An open connection is not proof that the screen is there (a television switched off at the wall
+    // looks connected for minutes): the screen has to say it got the command.
+    if (sent.delivered) sent.delivered = await hub.confirmed(sent.command.id, 1500)
     // The television's app is closed: when the television itself is on, start the app from here.
     let launched = false
     if (!sent.delivered && body.launch !== false && (target === 'tv' || sent.device?.kind === 'tv')) {
@@ -574,7 +669,7 @@ export function createApp(deps: AppDeps): Server {
     send(res, 409, { error: 'Bağlantı şu an başka bir ekranda', code: 'taken', by: describeKey(e.by) })
 
   const streamLive = async (req: IncomingMessage, res: ServerResponse, entryIds: number[], by: Who, endOnJump = false) => {
-    const headers = { 'content-type': 'video/mp2t', 'cache-control': 'no-store', 'access-control-allow-origin': '*', 'access-control-expose-headers': 'x-bam-entry' }
+    const headers = { 'content-type': 'video/mp2t', 'cache-control': 'no-store', 'access-control-expose-headers': 'x-bam-entry' }
     if (req.method === 'HEAD') return void res.writeHead(200, headers).end()
     let closed = false
     req.on('close', () => { closed = true })
@@ -618,7 +713,7 @@ export function createApp(deps: AppDeps): Server {
     const s = who(url).token
     res.writeHead(302, {
       location: `/hls/e/${opened.entryId}/index.m3u8${s ? `?s=${encodeURIComponent(s)}` : ''}`,
-      'cache-control': 'no-store', 'access-control-allow-origin': '*',
+      'cache-control': 'no-store',
     }).end()
   })
 
@@ -644,9 +739,8 @@ export function createApp(deps: AppDeps): Server {
     res.writeHead(200, {
       'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
       'cache-control': file === 'index.m3u8' ? 'no-store' : 'public, max-age=60',
-      'access-control-allow-origin': '*',
     })
-    createReadStream(path).pipe(res)
+    sendFile(path, res)
   })
 
   const vod: Handler = (req, res, url, [kind, id, ext]) => relay.serveVod(kind === 'movie' ? 'movie' : 'episode', id, ext.toLowerCase(), req, res, who(url))
@@ -657,7 +751,7 @@ export function createApp(deps: AppDeps): Server {
   // (an installed TV app may load pictures from anywhere, but not much else).
   const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64')
   on('GET', /^\/ping\.png$/, (_req, res) => {
-    res.writeHead(200, { 'content-type': 'image/png', 'content-length': PIXEL.length, 'cache-control': 'no-store', 'access-control-allow-origin': '*' })
+    res.writeHead(200, { 'content-type': 'image/png', 'content-length': PIXEL.length, 'cache-control': 'no-store' })
     res.end(PIXEL)
   })
 
@@ -683,28 +777,42 @@ export function createApp(deps: AppDeps): Server {
     if (!/^https?:$/.test(parsed.protocol) || !imageHosts.has(parsed.host)) throw new HttpError(403, 'Bu resim listede yok')
     const name = createHash('sha1').update(target).digest('hex')
     const file = join(imgDir, name)
-    const headers = { 'cache-control': 'public, max-age=2592000', 'access-control-allow-origin': '*' }
+    const headers = { 'cache-control': 'public, max-age=2592000' }
+    // A picture that could not be fetched is tried again after a while, and the miss is never kept by browsers.
+    const missing = () => void res.writeHead(404, { 'cache-control': 'no-store' }).end()
     if (existsSync(file) && existsSync(`${file}.type`)) {
       const type = readFileSync(`${file}.type`, 'utf8')
-      if (type === 'missing') return void res.writeHead(404, headers).end()
-      res.writeHead(200, { ...headers, 'content-type': type })
-      return void createReadStream(file).pipe(res)
+      if (type.startsWith('image/')) {
+        res.writeHead(200, { ...headers, 'content-type': type })
+        return void sendFile(file, res)
+      }
     }
+    const failedAt = imageMisses.get(name)
+    if (failedAt && Date.now() - failedAt < 5 * 60_000) return missing()
     mkdirSync(imgDir, { recursive: true })
     try {
       const upstream = await fetch(target, { headers: { 'user-agent': USER_AGENT }, signal: AbortSignal.timeout(15_000) })
-      const type = upstream.headers.get('content-type') ?? ''
-      if (!upstream.ok || !type.startsWith('image/')) throw new Error('not an image')
-      const data = Buffer.from(await upstream.arrayBuffer())
-      if (data.length > 8 * 1024 * 1024) throw new Error('too large')
+      const type = (upstream.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
+      // Only real picture types are stored and served back; SVG can carry script.
+      if (!upstream.ok || !/^image\/(png|jpeg|webp|gif|avif|x-icon|vnd\.microsoft\.icon)$/.test(type)) throw new Error('not an image')
+      if (Number(upstream.headers.get('content-length') ?? 0) > IMAGE_MAX) throw new Error('too large')
+      const parts: Buffer[] = []
+      let size = 0
+      for await (const chunk of upstream.body as unknown as AsyncIterable<Uint8Array>) {
+        size += chunk.length
+        if (size > IMAGE_MAX) throw new Error('too large')
+        parts.push(Buffer.from(chunk))
+      }
+      const data = Buffer.concat(parts)
       writeFileSync(file, data)
       writeFileSync(`${file}.type`, type)
-      res.writeHead(200, { ...headers, 'content-type': type })
+      imageMisses.delete(name)
+      res.writeHead(200, { ...headers, 'content-type': type, 'x-content-type-options': 'nosniff' })
       res.end(data)
     } catch {
-      writeFileSync(file, '')
-      writeFileSync(`${file}.type`, 'missing')
-      res.writeHead(404, headers).end()
+      imageMisses.set(name, Date.now())
+      if (imageMisses.size > 5000) imageMisses.clear()
+      missing()
     }
   })
 
@@ -719,7 +827,7 @@ export function createApp(deps: AppDeps): Server {
         'content-length': stat.size,
         'cache-control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
       })
-      createReadStream(path).pipe(res)
+      sendFile(path, res)
       return true
     } catch {
       return false
@@ -728,7 +836,14 @@ export function createApp(deps: AppDeps): Server {
 
   const serveWeb = (res: ServerResponse, pathname: string): void => {
     const root = deps.webDir
-    const clean = normalize(decodeURIComponent(pathname)).replace(/^([/\\])+/, '')
+    let decoded: string
+    try {
+      decoded = decodeURIComponent(pathname)
+    } catch {
+      throw new HttpError(400, 'İstek anlaşılamadı')
+    }
+    if (decoded.includes('\0')) throw new HttpError(400, 'İstek anlaşılamadı')
+    const clean = normalize(decoded).replace(/^([/\\])+/, '')
     const path = join(root, clean)
     if (path !== root && !path.startsWith(root + sep)) throw new HttpError(403, 'Yasak')
     if (clean && serveFile(res, path, /\/assets\//.test(pathname))) return
@@ -740,31 +855,59 @@ export function createApp(deps: AppDeps): Server {
   }
 
   return createServer(async (req, res) => {
-    const url = new URL(req.url ?? '/', 'http://bam')
     const method = req.method ?? 'GET'
+    let path = req.url ?? '/'
     try {
+      // Parsed in here: a request line such as "//" is not an address and must only cost its sender an error.
+      let url: URL
+      try {
+        url = new URL(path.replace(/^\/+/, '/'), 'http://bam')
+      } catch {
+        throw new HttpError(400, 'İstek anlaşılamadı')
+      }
+      path = url.pathname
+      // The television app's reachability check comes from the app's own local page.
+      const open = method === 'GET' && path === '/ping.png'
+      if (!open && !knownHost(req)) throw new HttpError(403, 'Bu sunucu bu adla tanınmıyor')
+      const origin = String(req.headers.origin ?? '')
+      if (/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin)) {
+        res.setHeader('access-control-allow-origin', origin)
+        res.setHeader('vary', 'origin')
+      }
       if (method === 'OPTIONS') {
         return void res.writeHead(204, {
-          'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,HEAD,OPTIONS',
-          'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400',
+          'access-control-allow-methods': 'GET,POST,HEAD,OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400',
         }).end()
       }
-      if (method === 'POST' && foreignPage(req)) throw new HttpError(403, 'Bu istek başka bir sitenin sayfasından geliyor')
+      // Pages and their files may be opened from anywhere (a link, the QR code, the television app);
+      // everything that reads the household's data or touches a stream only from our own pages.
+      const guarded = method === 'POST' || /^\/(api|live|hls|vod|img)(\/|$)/.test(path)
+      if (guarded && foreignPage(req)) throw new HttpError(403, 'Bu istek başka bir sitenin sayfasından geliyor')
       for (const route of routes) {
         if (route.method !== method) continue
-        const m = route.pattern.exec(url.pathname)
+        const m = route.pattern.exec(path)
         if (!m) continue
-        await route.handler(req, res, url, m.slice(1).map(decodeURIComponent))
+        let params: string[]
+        try {
+          params = m.slice(1).map(decodeURIComponent)
+        } catch {
+          throw new HttpError(400, 'İstek anlaşılamadı')
+        }
+        await route.handler(req, res, url, params)
         return
       }
-      if (/^\/(api|live|hls|vod|img)(\/|$)/.test(url.pathname)) throw new HttpError(404, 'Böyle bir adres yok')
+      if (/^\/(api|live|hls|vod|img)(\/|$)/.test(path)) throw new HttpError(404, 'Böyle bir adres yok')
       if (method !== 'GET' && method !== 'HEAD') throw new HttpError(405, 'Bu adres yalnızca okunur')
-      serveWeb(res, url.pathname)
+      serveWeb(res, path)
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 500
-      if (status === 500) log(`error ${method} ${url.pathname}: ${e instanceof Error ? e.stack ?? e.message : e}`)
+      if (status === 500) log(`error ${method} ${path.split('?')[0]}: ${e instanceof Error ? e.stack ?? e.message : e}`)
       if (res.headersSent) return void res.destroy()
-      send(res, status, { error: e instanceof HttpError ? e.message : 'Beklenmeyen bir hata oldu' })
+      try {
+        send(res, status, { error: e instanceof HttpError ? e.message : 'Beklenmeyen bir hata oldu' })
+      } catch {
+        res.destroy()
+      }
     }
   })
 }
@@ -783,6 +926,13 @@ function turkish(e: unknown): string {
     [/fetch failed|ENOTFOUND|ECONNREFUSED/, 'Sağlayıcıya ulaşılamadı.'],
     [/stopped sending/, 'Sağlayıcı bu kanalı göndermeyi bıraktı.'],
     [/Another stream took over/, 'Başka bir yayın açıldı.'],
+    [/user name in front of the host/, 'Bu bağlantı biçimi desteklenmiyor: adresin başında kullanıcı adı olmamalı.'],
+    [/not a playlist/, 'Bu bağlantı bir oynatma listesi değil. Sağlayıcının verdiği liste bağlantısını yapıştır.'],
+    [/too large/, 'Bu liste çok büyük.'],
+    [/unexpected answer/, 'Sağlayıcı beklenmeyen bir cevap verdi. Biraz sonra yeniden dene.'],
+    [/did not answer with JSON/, 'Sağlayıcı beklenmeyen bir cevap verdi. Biraz sonra yeniden dene.'],
+    [/not send a picture|nobody is watching/, 'Sağlayıcı bu kanalı zamanında göndermedi.'],
+    [/Another screen is using/, 'Bağlantı şu an başka bir ekranda.'],
   ]
   for (const [pattern, message] of map) {
     const m = pattern.exec(text)

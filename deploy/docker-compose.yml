@@ -19,7 +19,15 @@ services:
       TZ: Europe/Istanbul
       # How devices at home reach this server; written by deploy/pi.sh into .env.
       ADDRESSES: ${BAM_ADDRESSES:-}
+      # Only when the server is also reached under a name of its own (a private domain in front of it).
+      ALLOWED_HOSTS: ${BAM_ALLOWED_HOSTS:-}
     # A ceiling, so a fault here can never starve the other services of this machine
     # (ignored by kernels without the memory controller, like the Pi's default; see the Dockerfile).
     mem_limit: 1536m
     stop_grace_period: 5s
+    # The log must not grow for months on the memory card.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

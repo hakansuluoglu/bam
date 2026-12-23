@@ -7,6 +7,20 @@ export interface Holder {
   key: string
   /** Must close the provider connection and resolve once it is really closed. `by` is the key that takes over. */
   preempt: (reason: string, by: string) => Promise<void> | void
+  /**
+   * This request is not worth serving when a newer one for something else is already waiting behind it:
+   * acquire() then rejects with Superseded instead of opening and closing a connection for nothing.
+   */
+  supersedable?: boolean
+}
+
+/** A newer request for another stream was already waiting when this one's turn came. */
+export class Superseded extends Error {
+  readonly by: string
+  constructor(by: string) {
+    super(`superseded by ${by}`)
+    this.by = by
+  }
 }
 
 export class UpstreamGate {
@@ -47,17 +61,24 @@ export class UpstreamGate {
       }
     }
     const take = async () => {
-      this.holders = this.holders.filter((h) => h.key !== holder.key)
+      // Everything behind the first entry of the waiting list arrived after this request.
+      const newer = this.pending.slice(1).filter((k) => k !== holder.key)
+      if (holder.supersedable && newer.length > 0) throw new Superseded(newer[newer.length - 1])
       let pushedOut = false
-      while (this.holders.length >= this.maxConnections) {
-        const oldest = this.holders.shift()!
+      const push = async (old: Holder) => {
         pushedOut = true
         try {
-          await oldest.preempt(`replaced by ${holder.key}`, holder.key)
+          await old.preempt(`replaced by ${holder.key}`, holder.key)
         } catch {
           // A holder that fails to close cleanly has still lost its slot.
         }
       }
+      // An earlier holder of the same key is replaced too: its connection must be gone before the new one opens.
+      for (const same of this.holders.filter((h) => h.key === holder.key)) {
+        this.holders = this.holders.filter((h) => h !== same)
+        await push(same)
+      }
+      while (this.holders.length >= this.maxConnections) await push(this.holders.shift()!)
       if (pushedOut && this.settleMs > 0) await new Promise((r) => setTimeout(r, this.settleMs))
       this.holders.push(holder)
       return () => this.release(holder)

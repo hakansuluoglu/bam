@@ -34,6 +34,8 @@ export interface BamOptions {
   ffmpeg?: string
   /** How devices at home reach this server, e.g. `http://192.168.1.31:8780`; packed into the television app. */
   addresses?: string[]
+  /** Extra host names this server may be asked for, besides addresses on the home network. */
+  allowedHosts?: string[]
   /** The television app's files (default: tv/webos/shell of this repository). */
   shellDir?: string
   /** Folder with LG's `ares-*` tools when they are not on the PATH. */
@@ -67,7 +69,7 @@ export async function startBam(options: BamOptions): Promise<Bam> {
   })()
   let port = options.port
 
-  const state = new State(join(options.dataDir, 'state.json'))
+  const state = new State(join(options.dataDir, 'state.json'), options.log ?? (() => {}))
   const catalog = new Catalog()
   const hub = new Hub(state)
   const provider = new ProviderHolder(state, catalog, join(options.dataDir, 'catalog.json'), () => {
@@ -129,6 +131,7 @@ export async function startBam(options: BamOptions): Promise<Bam> {
   const server = createApp({
     state, catalog, hub, relay, provider, webDir: options.webDir, dataDir: options.dataDir, imgDir: options.imgDir,
     tv, addresses: (options.addresses ?? []).map((a) => a.trim().replace(/\/+$/, '')).filter(Boolean),
+    allowedHosts: (options.allowedHosts ?? []).map((h) => h.trim().toLowerCase()).filter(Boolean),
     appName: options.appName ?? 'Bam', version, log,
   })
   // A stream is one endless response: the default timeouts for ordinary requests must not cut it.

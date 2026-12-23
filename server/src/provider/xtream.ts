@@ -117,9 +117,9 @@ export class XtreamClient {
 
   async account(): Promise<XtreamAccount> {
     const data = await this.call<{ user_info?: Record<string, any>; server_info?: Record<string, any> }>()
-    const user = data.user_info
+    const user = data && typeof data === 'object' ? data.user_info : undefined
     if (!user || user.auth === 0) throw new Error('The provider rejected the account name or password')
-    const server = data.server_info ?? {}
+    const server = data?.server_info ?? {}
     return {
       status: String(user.status ?? 'unknown'),
       expiresAt: user.exp_date ? Number(user.exp_date) * 1000 : null,

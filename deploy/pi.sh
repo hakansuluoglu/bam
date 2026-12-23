@@ -16,6 +16,18 @@ rsync -az --delete \
   --include='/deploy/' --include='/deploy/***' \
   --exclude='*' ./ "$HOST":bam/app/
 # The address televisions and phones at home use: the server's first private-network address.
-ssh "$HOST" 'ip=$(hostname -I | tr " " "\n" | grep -E "^(192\.168|10\.|172\.(1[6-9]|2[0-9]|3[01]))\." | grep -v "^172\.1[7-9]\." | head -1); echo "BAM_ADDRESSES=http://$ip:8780" > ~/bam/.env; cat ~/bam/.env'
-ssh "$HOST" 'cp ~/bam/app/deploy/docker-compose.yml ~/bam/docker-compose.yml && cd ~/bam && docker compose up -d --build 2>&1 | tail -4 && sleep 3 && docker compose ps --format "{{.Name}} {{.Status}}" && curl -s -m 5 localhost:8780/api/status | head -c 300'
+ssh "$HOST" 'set -eo pipefail
+  ip=$(hostname -I | tr " " "\n" | grep -E "^(192\.168|10\.|172\.(1[6-9]|2[0-9]|3[01]))\." | grep -v "^172\.1[7-9]\." | head -1)
+  [ -n "$ip" ] || { echo "no home-network address found on this machine" >&2; exit 1; }
+  touch ~/bam/.env
+  { grep -v "^BAM_ADDRESSES=" ~/bam/.env || true; echo "BAM_ADDRESSES=http://$ip:8780"; } > ~/bam/.env.new && mv ~/bam/.env.new ~/bam/.env
+  grep "^BAM_ADDRESSES=" ~/bam/.env'
+# A failed build must stop here: otherwise the old container keeps running and looks like a success.
+ssh "$HOST" 'set -eo pipefail
+  cp ~/bam/app/deploy/docker-compose.yml ~/bam/docker-compose.yml
+  cd ~/bam
+  docker compose up -d --build 2>&1 | tail -4
+  sleep 3
+  docker compose ps --format "{{.Name}} {{.Status}}"
+  curl -fsS -m 5 localhost:8780/api/status | head -c 200'
 echo

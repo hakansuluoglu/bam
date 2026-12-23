@@ -17,28 +17,53 @@ function num(value: unknown): number {
   return Number.isFinite(n) ? n : 0
 }
 
-export async function syncFromXtream(client: XtreamClient): Promise<CatalogData> {
+const PLOT_MAX = 600
+
+/**
+ * Fetches the whole catalogue. Channels must arrive or the sync fails. Films and series are a second
+ * and third download that panels fail more often: when one fails, that part is carried over from
+ * `previous` (the catalogue of the same source that is already loaded) instead of vanishing.
+ */
+export async function syncFromXtream(client: XtreamClient, previous?: CatalogData): Promise<CatalogData> {
+  const list = <T>(value: unknown, what: string): T[] => {
+    if (!Array.isArray(value)) throw new Error(`The provider returned an unexpected answer for ${what}`)
+    return value.filter((row) => row && typeof row === 'object') as T[]
+  }
+  const optional = async <T>(call: () => Promise<unknown>): Promise<T[] | null> => {
+    try {
+      const value = await call()
+      return Array.isArray(value) ? (value.filter((row) => row && typeof row === 'object') as T[]) : null
+    } catch {
+      return null
+    }
+  }
+  type Cat = { category_id: string; category_name: string }
   // One request at a time: some panels answer slowly or refuse parallel calls from one account.
-  const liveCats = await client.liveCategories()
-  const live = await client.liveStreams()
-  const movieCats = await client.movieCategories().catch(() => [])
-  const movies = await client.movies().catch(() => [])
-  const seriesCats = await client.seriesCategories().catch(() => [])
-  const series = await client.series().catch(() => [])
+  const liveCats = (await optional<Cat>(() => client.liveCategories())) ?? []
+  const live = list<Awaited<ReturnType<XtreamClient['liveStreams']>>[number]>(await client.liveStreams(), 'the channel list')
+  const movieCats = await optional<Cat>(() => client.movieCategories())
+  const movies = await optional<Awaited<ReturnType<XtreamClient['movies']>>[number]>(() => client.movies())
+  const seriesCats = await optional<Cat>(() => client.seriesCategories())
+  const series = await optional<Awaited<ReturnType<XtreamClient['series']>>[number]>(() => client.series())
 
   const groups: CatalogData['groups'] = []
-  const add = (kind: Kind, cats: Array<{ category_id: string; category_name: string }>) => {
-    for (const c of cats ?? []) groups.push({ id: String(c.category_id), kind, name: String(c.category_name ?? '').trim() })
+  const add = (kind: Kind, cats: Cat[] | null) => {
+    for (const c of cats ?? []) if (c && c.category_id != null) groups.push({ id: String(c.category_id), kind, name: String(c.category_name ?? '').trim() })
   }
+  const keep = (kind: Kind) => groups.push(...(previous?.groups ?? []).filter((g) => g.kind === kind))
   add('live', liveCats)
-  add('movie', movieCats)
-  add('series', seriesCats)
+  // A failed film or series download keeps what was there, lists and categories together.
+  if (movies && movieCats) add('movie', movieCats)
+  else keep('movie')
+  if (series && seriesCats) add('series', seriesCats)
+  else keep('series')
   const liveNames = new Map(groups.filter((g) => g.kind === 'live').map((g) => [g.id, g.name]))
+  const plot = (value: unknown) => String(value ?? '').slice(0, PLOT_MAX)
 
   return {
     syncedAt: Date.now(),
     groups,
-    live: (Array.isArray(live) ? live : []).map((s): LiveEntry => ({
+    live: live.map((s): LiveEntry => ({
       id: num(s.stream_id),
       name: String(s.name ?? '').trim(),
       groupId: String(s.category_id ?? ''),
@@ -46,21 +71,21 @@ export async function syncFromXtream(client: XtreamClient): Promise<CatalogData>
       logo: String(s.stream_icon ?? ''),
       epgId: s.epg_channel_id || null,
     })).filter((e) => e.id && e.name),
-    movies: (Array.isArray(movies) ? movies : []).map((m): Movie => {
+    movies: !(movies && movieCats) ? (previous?.movies ?? []) : movies.map((m): Movie => {
       const t = titleAndYear(String(m.name ?? ''), m.year)
       return {
         id: num(m.stream_id), name: t.name, year: t.year, poster: String(m.stream_icon ?? ''),
         groupId: String(m.category_id ?? ''), ext: String(m.container_extension || 'mp4').toLowerCase(),
-        rating: num(m.rating), plot: String(m.plot ?? ''), genre: String(m.genre ?? ''), added: num(m.added),
+        rating: num(m.rating), plot: plot(m.plot), genre: String(m.genre ?? '').slice(0, 120), added: num(m.added),
       }
     }).filter((m) => m.id && m.name),
-    series: (Array.isArray(series) ? series : []).map((s): Series => {
+    series: !(series && seriesCats) ? (previous?.series ?? []) : series.map((s): Series => {
       const t = titleAndYear(String(s.name ?? ''), s.year)
       return {
         id: num(s.series_id), name: t.name, year: t.year, poster: String(s.cover ?? ''),
         backdrop: Array.isArray(s.backdrop_path) && s.backdrop_path[0] ? String(s.backdrop_path[0]) : '',
-        groupId: String(s.category_id ?? ''), rating: num(s.rating), plot: String(s.plot ?? ''),
-        genre: String(s.genre ?? ''), added: num(s.last_modified),
+        groupId: String(s.category_id ?? ''), rating: num(s.rating), plot: plot(s.plot),
+        genre: String(s.genre ?? '').slice(0, 120), added: num(s.last_modified),
       }
     }).filter((s) => s.id && s.name),
   }

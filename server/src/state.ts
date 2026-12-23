@@ -1,6 +1,6 @@
 // Everything the household has told Bam, kept in one small JSON file: the playlist
 // link, favourites, what was watched, per-channel choices. Written atomically.
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, writeSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { Measured } from './relay/probe.ts'
 
@@ -17,7 +17,7 @@ export interface Recent {
 }
 
 export interface StateData {
-  /** The playlist link exactly as the owner entered it. Contains the account password. */
+  /** The playlist link the owner entered, tidied. Contains the account password. */
   source: string
   favorites: { live: string[]; movie: number[]; series: number[] }
   recents: Recent[]
@@ -50,37 +50,68 @@ export class State {
   data: StateData
   private readonly file: string
   private timer: NodeJS.Timeout | null = null
+  private readonly log: (message: string) => void
+  private failing = false
 
-  constructor(file: string) {
+  constructor(file: string, log: (message: string) => void = () => {}) {
     this.file = file
+    this.log = log
     let loaded: Partial<StateData> = {}
     try {
-      loaded = JSON.parse(readFileSync(file, 'utf8'))
+      const value = JSON.parse(readFileSync(file, 'utf8'))
+      if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('not an object')
+      loaded = value
     } catch {
-      // first run, or an unreadable file: start clean
+      // First run, or a damaged file. A damaged one is kept aside: it may still hold the playlist link.
+      if (existsSync(file)) {
+        try {
+          renameSync(file, `${file}.broken-${Date.now()}`)
+          log('the saved settings could not be read; the file was kept aside and Bam starts clean')
+        } catch {
+          // cannot even rename: the next save will say so
+        }
+      }
     }
+    const object = <T extends object>(value: unknown, fallback: T): T => (value && typeof value === 'object' && !Array.isArray(value) ? (value as T) : fallback)
+    const list = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : [])
+    const favorites = object<Partial<StateData['favorites']>>(loaded.favorites, {})
     this.data = {
       ...structuredClone(EMPTY),
-      ...loaded,
-      favorites: { ...EMPTY.favorites, ...(loaded.favorites ?? {}) },
-      settings: { ...EMPTY.settings, ...(loaded.settings ?? {}) },
+      source: typeof loaded.source === 'string' ? loaded.source : '',
+      showHidden: loaded.showHidden === true,
+      favorites: { live: list(favorites.live), movie: list(favorites.movie), series: list(favorites.series) },
+      recents: list(loaded.recents),
+      preferred: object(loaded.preferred, {}),
+      measured: object(loaded.measured, {}),
+      devices: object(loaded.devices, {}),
+      settings: { ...EMPTY.settings, ...object(loaded.settings, {}) },
     }
   }
 
   /** Schedules a write; several changes in a row become one write. */
   save(): void {
     if (this.timer) return
-    this.timer = setTimeout(() => this.flush(), 300)
+    this.timer = setTimeout(() => {
+      this.timer = null
+      try {
+        this.flush()
+        this.failing = false
+      } catch (e) {
+        // A full or read-only disk must not stop the server: what the household set stays in memory
+        // and is written at a later change.
+        if (!this.failing) this.log(`could not save settings: ${e instanceof Error ? e.message : e}`)
+        this.failing = true
+      }
+    }, 300)
     this.timer.unref?.()
   }
 
+  /** Writes now. Throws when the file cannot be written. */
   flush(): void {
     if (this.timer) clearTimeout(this.timer)
     this.timer = null
     mkdirSync(dirname(this.file), { recursive: true })
-    const tmp = `${this.file}.tmp`
-    writeFileSync(tmp, JSON.stringify(this.data, null, 1), { mode: 0o600 })
-    renameSync(tmp, this.file)
+    writeFileSafely(this.file, JSON.stringify(this.data, null, 1))
   }
 
   toggleFavorite(kind: 'live' | 'movie' | 'series', id: string | number, on?: boolean): boolean {
@@ -97,4 +128,17 @@ export class State {
     this.data.recents = [recent, ...this.data.recents.filter((r) => !(r.kind === recent.kind && r.id === recent.id))].slice(0, 60)
     this.save()
   }
+}
+
+/** Writes a private file so that a power cut leaves either the old content or the new, never half of it. */
+export function writeFileSafely(file: string, text: string): void {
+  const tmp = `${file}.tmp`
+  const fd = openSync(tmp, 'w', 0o600)
+  try {
+    writeSync(fd, text)
+    fsyncSync(fd)
+  } finally {
+    closeSync(fd)
+  }
+  renameSync(tmp, file)
 }

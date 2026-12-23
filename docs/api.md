@@ -3,8 +3,17 @@
 Everything a screen (TV, phone, desktop) or the voice assistant needs. The server
 listens on port 8780 by default. All bodies are JSON. Errors are
 `{ "error": "<Turkish sentence for the screen>" }` with a 4xx/5xx status.
-There is no sign-in: the server is meant for the home network and the tailnet. A `POST` that
-comes from a page of another website is refused (403); our own pages and programs are not affected.
+There is no sign-in: the server is meant for the home network and the tailnet. What protects it
+from the web pages people at home merely visit:
+
+* Requests to `/api`, `/live`, `/hls`, `/vod`, `/img` and every `POST` are refused (403) when the
+  browser says they come from a page of another site (`Origin`, `Referer`, `Sec-Fetch-Site`).
+  Our own pages, pages on `localhost` (development) and programs that name no page (the voice
+  assistant, curl, a media player) are not affected. No cross-origin reading is allowed.
+* The server answers only to names a home device would use: an IP address, `localhost`, a bare
+  machine name, names ending in `.local`, `.lan`, `.home.arpa`, `.ts.net`, the hosts in `ADDRESSES`,
+  and those listed in the `ALLOWED_HOSTS` setting. Anything else gets 403.
+* `GET /ping.png` (the television app's reachability check) is open to everyone.
 
 Paths that return pictures or streams are **relative** (`/img?...`, `/live/...`);
 prefix them with the server's address.
@@ -15,7 +24,7 @@ prefix them with the server's address.
 ```json
 { "app": "Bam", "version": "0.1.0", "configured": true,
   "addresses": ["http://192.168.1.31:8780"],
-  "source": "http://host (account name)",
+  "source": "http://host (account na…)",   // the account name is never shown in full
   "account": { "status": "Active", "expiresAt": 1819565862000, "maxConnections": 1,
                "activeConnections": 0, "outputFormats": ["m3u8","ts"], "timezone": "Europe/Istanbul", "panel": "XUI 1.5.13" },
   "sync": { "running": false, "lastAt": 1798017544911, "error": null },
@@ -170,8 +179,12 @@ person wins, and an automatic retry never does.** The server enforces it; a scre
    `taken: true` means: do not retry, show the state above. (A `<video>` element cannot read the
    409 of its own request, so use this or the `taken` event.)
 
-A stream address without `s` works (for VLC and the like) and may take the connection, but is
-refused for 30 seconds after it was itself taken over.
+A stream address without `s` works (for VLC and the like) while the connection is free or the
+same stream is already running, and never pushes another stream out (409 instead). A player that
+should be able to take the connection sends a token like everybody else.
+
+A request that is overtaken before its stream even opened (someone stepping quickly through
+channels) is answered 409 as well, and that version is not treated as broken.
 
 ### `POST /api/play`
 "Play this on that screen." Used by the phone, by any screen for itself or another, and by the voice assistant.
@@ -212,9 +225,15 @@ Give exactly one of: `query` (free text, live channels), `channelId` (+ optional
 1. `POST /api/devices/register` `{ "id"?: "<saved id>", "kind": "tv"|"phone"|"desktop", "name"?: "Salon TV" }`
    → `{ device: Device, devices: Device[] }`. Save `device.id` (localStorage) and send it next time.
 2. `GET /api/events?device=<id>`: a `text/event-stream` (EventSource). Keep it open; reconnect if it drops.
-3. `POST /api/devices/<id>/state`: report what the screen is doing, on every change and every 10 s while playing:
+3. `POST /api/devices/<id>/ack` `{ "command": "<command id>" }`: say that a `play` command arrived,
+   as soon as it does (before loading anything). An open event stream proves little (a television
+   switched off at the wall looks connected for minutes), so `POST /api/play` waits up to 1.5 s for
+   this before it answers "delivered"; without it the command is kept for the screen's next
+   connection and the server tries to start the television app. Any state report also counts.
+   **Ignore a command whose `id` you have already acted on**: an unconfirmed one is handed over again in the next `hello`.
+4. `POST /api/devices/<id>/state`: report what the screen is doing, on every change and every 10 s while playing:
    `{ "status": "idle"|"loading"|"playing"|"buffering"|"paused"|"error", "item": PlayItem|null, "position"?: s, "duration"?: s, "info"?: { "width": 1920, "height": 1080 }, "error"?: "..." }`
-4. `GET /api/devices` → `{ devices: Device[] }`.
+5. `GET /api/devices` → `{ devices: Device[] }`.
 
 ```ts
 type Device = { id: string; name: string; kind: "tv"|"phone"|"desktop"; online: boolean; seenAt: number;
