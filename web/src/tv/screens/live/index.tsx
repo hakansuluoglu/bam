@@ -355,6 +355,19 @@ export function LiveScreen({ params }: ScreenProps<'live'>) {
   const acted = () => {
     landing.current = false
   }
+
+  // An empty Favoriler or Son izlenenler is no dead end: Tamam or Sağ goes on to the first group that
+  // has channels (Son izlenenler from Favoriler when it has some, else the first home group).
+  const emptyPinned = !!entry && (entry.kind === 'favorites' || entry.kind === 'recent') && loaded && total === 0
+  let fullEntry: string | null = null
+  if (emptyPinned && entry && !(entry.kind === 'favorites' && recent.total < 0 && !recent.error)) {
+    const group = groups ? groups.filter((g) => !g.abroad && !g.hidden && g.count > 0)[0] : undefined
+    fullEntry = entry.kind === 'favorites' && recent.total > 0 ? RECENT : group ? group.id : null
+  }
+  useEffect(() => {
+    if (emptyPinned && listKey === FAVORITES) recent.ensure(0)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [emptyPinned, listKey])
   useEffect(() => {
     if (!landing.current) return
     document.addEventListener('click', acted, true)
@@ -533,6 +546,12 @@ export function LiveScreen({ params }: ScreenProps<'live'>) {
     if (at === 'group') {
       if (entry && entry.kind === 'abroad') openCountries()
       else if (channel || (list && !list.error && !(loaded && total === 0))) setColumn('channel')
+      else if (fullEntry) {
+        // An empty Favoriler or Son izlenenler leads on to the first group that has channels.
+        const position = positionOf(fullEntry)
+        setColumn('channel')
+        moveTo({ entry: fullEntry, countries: false, channel: position ? position.index : 0 }, true)
+      }
     } else if (at === 'channel') {
       if (!channel) return
       setVersionIndex(preferredIndex)
@@ -687,7 +706,7 @@ export function LiveScreen({ params }: ScreenProps<'live'>) {
   if (col === 'group') {
     if (entry && entry.kind === 'abroad') hints = [{ cap: 'Tamam', text: liveCopy.countriesHint }]
     else if ((list && list.error && !channel) || groupsRetry) hints = [{ cap: 'Tamam', text: copy.retryHint }]
-    else if (channel) hints = [{ cap: 'Tamam', text: liveCopy.channels }]
+    else if (channel || fullEntry) hints = [{ cap: 'Tamam', text: liveCopy.channels }]
     if (place.countries) hints = hints.concat([{ cap: 'Geri', text: liveCopy.groups }])
   } else if (col === 'channel' && channel) {
     hints = [

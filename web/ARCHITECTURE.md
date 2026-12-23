@@ -212,13 +212,15 @@ export function LiveScreen({ params }: ScreenProps<'live'>) {
 - **Pointer mode** (DESIGN 5.3): the shell enters it on webOS `cursorStateChange` (visible) or a
   real mousemove, and leaves it on the next arrow key or when the pointer hides. The arrow is
   consumed only while a row plate is up (it then only brings the plate back); otherwise it acts.
+  A nav item the pointer moved focus to (`focusNav(item, true)`) is let go the same way
+  (`releasePointerNav()` in `app/shell.ts`): focus returns to the screen and the arrow is consumed.
   In pointer mode a drum draws a row plate under the pointer (`useRowPlate()` tells the
   screen one is up; the band plate hides meanwhile), a click picks the row (`onPick`; Tamam while
   a row plate is up is that click), the wheel turns by three rows per notch (`onTurn`), and
   leaving pointer mode puts the pointed row (`onPoint`) on the band. `onPoint(null)` (the pointer
   left the drum, or the rows moved under it) means there is no pointed row any more: forget it.
   Synthetic mousemoves (same position, fired by scrolling content) are ignored. On the player a
-  click on the picture is Tamam and the wheel Yukarı / Aşağı.
+  click on the picture is Tamam (also on the taken and failed screens) and the wheel Yukarı / Aşağı.
 - **Picture window** (live, DESIGN 6.6): the card is the build that ships (DESIGN 12), so the
   settings row for it is shown only where `localSettings.pictureWindow` is already on (set by
   hand for trying); that setting switches to the window build, where the live screen calls `setPictureWindow({ left, top, width,

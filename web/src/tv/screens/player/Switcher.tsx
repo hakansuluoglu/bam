@@ -10,7 +10,7 @@ import type { PlayerSnapshot } from '../../../shared/player'
 import type { Channel, Variant } from '../../../shared/types'
 import { player, useFontsReady, useKeys, type DrumRow, type Hint, type TvKeyEvent } from '../../app'
 import { FAVORITES, RECENT, cachedGroups, groupRing, listFor, loadGroups, staleLists, updateChannelEverywhere, type RingEntry } from '../../player/lists'
-import { Band, Drum, HintRow, Plate, toast } from '../../ui'
+import { Band, Drum, HintRow, Plate, toast, wheelNotches } from '../../ui'
 import { playerCopy } from './copy'
 import { versionFigures, versionOrder, versionRow } from './versions'
 
@@ -232,6 +232,26 @@ export function Switcher({ snapshot, onClose, active, onDigit, onKey }: Switcher
     } else if (focused) pickChannel(focused)
   }
 
+  /** A click on the plate: Tamam, and the viewer is still there. */
+  const clickPlate = () => {
+    stillThere()
+    ok()
+  }
+
+  /**
+   * The wheel anywhere on the panel turns the drum (DESIGN.md 5.4) and keeps the switcher open. Over
+   * the drum's rows the drum turns itself; this takes the rest (the plate on the band, the header).
+   */
+  const onPanelWheel = (event: { target: EventTarget; deltaX: number; deltaY: number; deltaMode: number }) => {
+    const target = event.target as Element
+    if (target.closest && target.closest('[data-drum]')) return
+    const notches = wheelNotches(event)
+    if (!notches) return
+    stillThere()
+    if (view === 'versions') moveVersion(versionIndex + notches * 3, { repeat: 9 })
+    else move(index + notches * 3, { repeat: 9 })
+  }
+
   const handle = (event: TvKeyEvent): boolean => {
     restartIdle()
     onKey()
@@ -311,7 +331,7 @@ export function Switcher({ snapshot, onClose, active, onDigit, onKey }: Switcher
         counter={figures.right || undefined}
         still={still}
         pressed={pressed}
-        onClick={ok}
+        onClick={clickPlate}
       />
     )
   } else if (view === 'channels' && focused) {
@@ -326,7 +346,7 @@ export function Switcher({ snapshot, onClose, active, onDigit, onKey }: Switcher
         counter={counter || undefined}
         still={still}
         pressed={pressed}
-        onClick={ok}
+        onClick={clickPlate}
       />
     )
   }
@@ -351,7 +371,7 @@ export function Switcher({ snapshot, onClose, active, onDigit, onKey }: Switcher
   const emptyText = key === FAVORITES ? playerCopy.favoritesEmpty : key === RECENT ? playerCopy.recentEmpty : playerCopy.groupEmpty
 
   return (
-    <div className={active ? 'player-sw' : 'player-sw player-sw--out'} data-switcher={view} data-group={key} onMouseMove={onPanelMove}>
+    <div className={active ? 'player-sw' : 'player-sw player-sw--out'} data-switcher={view} data-group={key} onMouseMove={onPanelMove} onWheel={onPanelWheel}>
       <div className="player-sw-in">
         <div className="player-sw-panel" />
         <Band left={1376} width={544} />

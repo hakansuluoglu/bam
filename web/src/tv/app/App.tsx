@@ -22,7 +22,7 @@ import { isBrowse } from './router'
 import { bootStore, player, router, session, shellStore } from './runtime'
 import { SCREENS } from './screens'
 import { readStatus } from './status'
-import { focusNav, focusScreen } from './shell'
+import { focusNav, focusScreen, releasePointerNav } from './shell'
 
 // --- keys nobody on the screen used --------------------------------------------------------------
 
@@ -67,9 +67,10 @@ function start(): void {
   started = true
 
   // Pointer mode (DESIGN.md 5.3) ends on any arrow key. With a row plate up, that key only ends it:
-  // the screen puts the pointed item on the band, and the next arrow moves from there. Without one
-  // (the pointer was off the lists, or on the player) the plate already shows where the arrow acts,
-  // so the arrow acts. Tamam with a row plate up is a click on that row. Registered before the key
+  // the screen puts the pointed item on the band, and the next arrow moves from there. A nav plate
+  // the pointer put on the header goes the same way, back to the screen. Without either (the pointer
+  // was off the lists, or on the player) the plate already shows where the arrow acts, so the arrow
+  // acts. Tamam with a row plate up is a click on that row. Registered before the key
   // module, on the same capturing phase, so the key module never sees a press used here.
   // One press of the remote's OK may come as a click and an Enter: whichever comes second within
   // SAME_PRESS_MS is dropped, so it acts once.
@@ -89,7 +90,7 @@ function start(): void {
     const plateUp = rowPlateStore.get().owner !== null
     if (code >= 37 && code <= 40) {
       shellStore.patch({ pointer: false })
-      if (plateUp) drop(event)
+      if (releasePointerNav() || plateUp) drop(event)
     } else if (code === 13 && plateUp) {
       drop(event)
       const row = document.querySelector('[data-plate="row"]') as HTMLElement | null
@@ -104,28 +105,33 @@ function start(): void {
   installKeys(shellKeys)
 
   // Pointer mode starts when the Magic Remote's pointer shows or a mouse really moves, and also ends
-  // when the pointer hides (the remote was put down): the row plate goes, its row comes onto the band.
+  // when the pointer hides (the remote was put down): the row plate goes, its row comes onto the band,
+  // and a nav plate the pointer put on the header goes back to the screen.
   let lastX = -1
   let lastY = -1
   document.addEventListener('cursorStateChange', (event) => {
     const detail = (event as CustomEvent<{ visibility?: boolean }>).detail
     if (!detail) return
     if (detail.visibility) shellStore.patch({ pointer: true })
-    else if (shellStore.get().pointer) shellStore.patch({ pointer: false })
+    else {
+      if (shellStore.get().pointer) shellStore.patch({ pointer: false })
+      releasePointerNav()
+    }
   })
   // On the player nothing is drawn to point at: a click on the picture is Tamam and the wheel is
   // Yukarı / Aşağı (DESIGN.md 5.3, 5.4: they open the switcher, or show the film's banner). While
   // the switcher is up it takes its own clicks and wheel, and the picture beside it does nothing.
-  const onPicture = () => {
+  // A click is also Tamam on the taken and failed screens ("burada devam et", "yeniden dene").
+  const onPicture = (click: boolean) => {
     if (router.current().name !== 'player' || document.querySelector('[data-switcher]')) return false
     const state = player.getSnapshot().state
-    return state === 'playing' || state === 'buffering' || state === 'starting'
+    return state === 'playing' || state === 'buffering' || state === 'starting' || (click && (state === 'taken' || state === 'failed'))
   }
   document.addEventListener('click', () => {
-    if (onPicture()) sendKey('ok')
+    if (onPicture(true)) sendKey('ok')
   })
   document.addEventListener('wheel', (event) => {
-    if (!onPicture()) return
+    if (!onPicture(false)) return
     const notches = wheelNotches(event)
     if (notches) sendKey(notches > 0 ? 'down' : 'up')
   })

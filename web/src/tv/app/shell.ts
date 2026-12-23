@@ -6,17 +6,35 @@ import { platformBack } from './platform'
 import { BROWSE_SCREENS, isBrowse } from './router'
 import { router, shellStore } from './runtime'
 
-/** Focus goes up to the nav row: the header draws the plate on `item` (default: the screen showing). */
-export function focusNav(item?: BrowseScreen): void {
+/** The nav row has focus because the pointer moved onto it, not because of Geri. */
+let navByPointer = false
+
+/**
+ * Focus goes up to the nav row: the header draws the plate on `item` (default: the screen showing).
+ * `byPointer`: the pointer put it there (DESIGN.md 5.3), so it is let go when pointer mode ends.
+ */
+export function focusNav(item?: BrowseScreen, byPointer = false): void {
   const showing = router.current().name
+  navByPointer = byPointer
   shellStore.patch({ focus: 'nav', navItem: item ?? (isBrowse(showing) ? showing : BROWSE_SCREENS[0]) })
   captureKeys(navKeys)
 }
 
 /** Focus goes back down into the screen. */
 export function focusScreen(): void {
+  navByPointer = false
   shellStore.patch({ focus: 'screen' })
   captureKeys(null)
+}
+
+/**
+ * Pointer mode ended (an arrow, or the pointer hid): a nav plate the pointer put there goes, like a
+ * row plate, and focus is back in the screen. true when there was one.
+ */
+export function releasePointerNav(): boolean {
+  if (!navByPointer || shellStore.get().focus !== 'nav') return false
+  focusScreen()
+  return true
 }
 
 /** Opens a browse screen from the nav row and hands focus to it. */

@@ -258,7 +258,8 @@ socket with a 16 px disc centred in it, followed by "Açık" (26 / 700). Phone: 
 
 Entered on `cursorStateChange` visible or the first `mousemove` with changed coordinates; left
 on any arrow key or when the pointer hides (`cursorStateChange` not visible). The arrow only ends
-it while a row plate is up; otherwise it acts from the plate on the line.
+it while a row plate is up; otherwise it acts from the plate on the line. A nav item the pointer
+moved the plate onto counts as a row plate: when pointer mode ends the plate goes back to the screen.
 
 - Drums stop turning under hover. The plate leaves the line and sits on the row under the
   pointer, as a **row plate**: same fill, radius and ink text, centred on the row.
@@ -313,6 +314,8 @@ Held arrow: after the third repeat event, steps happen every 90 ms with no trans
 - Group drum order: Favoriler, Son izlenenler, then provider groups (10.2). Opening the app
   lands on Favoriler with the plate on its first channel; while Favoriler is empty, on the first
   group that has channels (Son izlenenler, then the provider groups) with the plate on that group.
+  On an empty Favoriler or Son izlenenler, Tamam or Sağ goes on to the first group that has
+  channels, with the plate on its channels; hint "[Tamam] kanallar".
 - Yurt dışı: Tamam or Sağ on it swaps the group drum for the country list; Geri returns.
 
 ### 6.2 Channel row
@@ -568,6 +571,7 @@ Sentence case. `{}` marks a value. `[ ]` marks a key cap (6.10); the brackets ar
 | Star `aria-label` | Favorilerde değil / Favorilerde |
 | Favoriler empty | Henüz favori yok. Bir kanalın üstünde Tamam'a uzun bas. |
 | Son izlenenler empty | Henüz bir şey izlenmedi. |
+| Hints, Favoriler or Son izlenenler empty | [Tamam] kanallar |
 | Folded foreign groups | Yurt dışı |
 
 ### TV player
