@@ -4,6 +4,7 @@ import { env } from '../../shared/env'
 import { copy } from '../../shared/copy'
 import { playbackReport, reportPlayback } from '../../shared/player'
 import { isSameStream } from '../../shared/stream'
+import { takerName, takerReported, vagueName } from '../ui/onAirWords'
 import { watchConnection } from './connection'
 import { followFavorites } from './favorites'
 import { addInstallTags } from './install'
@@ -77,9 +78,30 @@ export function startApp(): void {
     const item = snapshot.item
     if (item && item.kind === 'live' && event.by && event.by.entryId !== undefined && event.by.entryId === item.variantId) return
     if (router.current().name === 'player') return
-    const tv = tvDeviceOf(session.state.get().devices)
-    const toTv = !!tv && tv.online && !!tv.state && !!event.by && itemKey(tv.state.item) === itemKey(event.by)
-    toast(toTv || !event.by ? copy.takenByTv : copy.takenElsewhere(event.by.name), { lamp: true })
+    const by = event.by
+    const selfId = () => session.deviceId()
+    const say = () => {
+      if (router.current().name === 'player') return
+      const devices = session.state.get().devices
+      const tv = tvDeviceOf(devices)
+      const toTv = !!tv && tv.online && !!tv.state && !!by && itemKey(tv.state.item) === itemKey(by)
+      toast(toTv || !by ? copy.takenByTv : copy.takenElsewhere(takerName(by, devices, selfId())), { lamp: true })
+    }
+    // The server names an episode only "Bölüm" before it has played: give the screen that took it a
+    // moment to report what it started (it reports "loading" at once), then name that.
+    if (!by || !vagueName(by) || takerReported(by, session.state.get().devices, selfId())) return say()
+    let done = false
+    const finish = () => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      unsubscribe()
+      say()
+    }
+    const timer = setTimeout(finish, 1500)
+    const unsubscribe = session.state.subscribe(() => {
+      if (takerReported(by, session.state.get().devices, selfId())) finish()
+    })
   })
   // A command that was sent or is waiting for the television is settled once the television plays
   // it, or once the server would have dropped it.

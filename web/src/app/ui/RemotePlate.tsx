@@ -2,20 +2,39 @@
 // where it is on, what it really is, the one-connection rule and the two actions. With nothing on
 // air the band carries a sentence instead, and so it does while the server is out of reach or a
 // command waits for the television to wake.
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type KeyboardEvent } from 'react'
 import { bitrate, measuredRate, playhead, resolution, runningTime } from '../../shared/format'
+import { playableHere } from '../../shared/playable'
 import type { OnAir } from '../../shared/session'
 import type { ChannelDetail, Variant } from '../../shared/types'
 import {
-  openOnTv, player, positionNow, retryConnection, reloadStatus, sendHereToTv, session, takeHere, useChannelDetail, useOffline,
-  useOnAir, useTvSend, words,
+  itemKey, nav, openOnTv, placeOf, player, positionNow, retryConnection, reloadStatus, sendHereToTv, session, takeHere, useChannelDetail,
+  useOffline, useOnAir, useTvSend, video, words,
 } from '../core'
 import { Button, Lamp } from './Button'
 import { ChannelMark } from './ChannelMark'
 import { useFitStep } from './fit'
+import { notHere, showPicture } from './onAirWords'
 import { VersionFacts } from './Rows'
 import { Sheet } from './Sheet'
 import './ui.css'
+
+/**
+ * "Telefona al": plays here what another screen has on, then stops that screen. The same channel on
+ * two screens shares the one connection, so without the stop the television would go on playing
+ * although the plate's rule said it closes there. The start comes first and stays inside the tap
+ * (an iPhone starts video only within a touch); the stop is sent only when this device really
+ * plays it now (not for a film it cannot open, and not when it waits for a confirming tap).
+ */
+function takeFromThere(onAir: OnAir): void {
+  takeHere(onAir)
+  const now = player.getSnapshot()
+  const playsHere = now.state === 'starting' || now.state === 'playing' || now.state === 'buffering'
+  if (!playsHere || !now.item || itemKey(now.item) !== itemKey(onAir.item)) return
+  const there = onAir.device
+  if (there.id === session.deviceId()) return
+  session.control('stop', { device: there.id }).catch(() => {})
+}
 
 /** The band with one sentence on it (and at most one action). */
 export function BandSentence({ text, action }: { text: string; action?: { label: string; onClick: () => void } }) {
@@ -96,6 +115,22 @@ function Plate({ onAir }: { onAir: OnAir }) {
   }
   const label = variant ? variant.label : item.label
   const sending = onAir.here && sent.phase === 'sending' && sent.key === `${item.kind}:${item.id}`
+  // A film on another screen that this device cannot open (MKV and the like): nothing to take here.
+  const stays = !onAir.here && !live && !playableHere(item.src, video)
+  // While the picture is on this device, its mark and name lead back to it (the player screen).
+  const back = onAir.here
+    ? {
+        role: 'button',
+        tabIndex: 0,
+        'aria-label': showPicture,
+        onClick: () => nav.go('player'),
+        onKeyDown: (event: KeyboardEvent) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return
+          event.preventDefault()
+          nav.go('player')
+        },
+      }
+    : {}
 
   return (
     <div className="ui-remote">
@@ -105,7 +140,7 @@ function Plate({ onAir }: { onAir: OnAir }) {
           <Lamp socket />
           {words.whereOnAir(onAir.device, onAir.here, selfKind, onAir.status)}
         </p>
-        <div className="ui-what">
+        <div className={onAir.here ? 'ui-what ui-what--back' : 'ui-what'} {...back}>
           <ChannelMark name={item.name} logo={item.logo} />
           <div className="ui-what-text">
             <PlateName name={item.name} />
@@ -116,14 +151,14 @@ function Plate({ onAir }: { onAir: OnAir }) {
             </p>
           </div>
         </div>
-        <p className="ui-rule">{words.rule(onAir.device, onAir.here, selfKind)}</p>
+        <p className="ui-rule">{stays ? notHere(item.kind, selfKind, placeOf(onAir.device)) : words.rule(onAir.device, onAir.here, selfKind)}</p>
         <div className="ui-acts">
           {onAir.here ? (
             <Button kind="solid" busy={sending} onClick={() => void sendHereToTv()}>
               {sending ? words.opening : words.sendToTv}
             </Button>
-          ) : (
-            <Button kind="solid" onClick={() => takeHere(onAir)}>
+          ) : stays ? null : (
+            <Button kind="solid" onClick={() => takeFromThere(onAir)}>
               {words.takeHere(selfKind)}
             </Button>
           )}

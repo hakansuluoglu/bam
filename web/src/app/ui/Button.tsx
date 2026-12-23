@@ -1,6 +1,6 @@
 // Buttons of the phone and desktop app (DESIGN.md 6.11) and the lamp (5.2).
 import { useEffect, useState, type ReactNode } from 'react'
-import { itemKey, openOnTv, targetKey, targetVariant, useTvItem, useTvSend, words, type TvTarget } from '../core'
+import { itemKey, openOnTv, targetKey, targetVariant, useOffline, useTvItem, useTvSend, words, type TvTarget } from '../core'
 import './ui.css'
 
 export interface ButtonProps {
@@ -64,14 +64,25 @@ function useUntil(until: number): void {
  *
  * `exact`: a button for one version of a channel; it is "TV'de açık" only when the television has
  * that very version on. Without it a channel counts as on the television in any version.
+ *
+ * While the server is out of reach nobody knows what the television shows: no lamp (it means "on
+ * air now" only), and a plain "TV'de aç" that does nothing until the server answers again.
  */
 export function TvButton({ target, exact = false, className }: { target: TvTarget; exact?: boolean; className?: string }) {
   const key = targetKey(target)
   const variant = targetVariant(target)
   const tvItem = useTvItem()
   const sent = useTvSend()
+  const offline = useOffline()
   const mine = sent.key === key && (!exact || sent.variantId === variant)
   useUntil(mine && sent.phase === 'sent' ? sent.until : 0)
+  if (offline) {
+    return (
+      <button type="button" className={`ui-btn ui-btn--line ui-tvbtn${className ? ` ${className}` : ''}`} disabled>
+        {words.tvOpen}
+      </button>
+    )
+  }
   if (tvItem && itemKey(tvItem) === key && (!exact || tvItem.variantId === variant)) return <OnTv />
   const opening = mine && (sent.phase === 'sending' || (sent.phase === 'sent' && Date.now() < sent.until))
   return (

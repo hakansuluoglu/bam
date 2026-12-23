@@ -9,6 +9,7 @@ export { RemotePlate, BandSentence } from './RemotePlate'
 export { RemoteTop } from './RemoteTop'
 export { Transport } from './Transport'
 export { useFitStep } from './fit'
+export { takerName } from './onAirWords'
 export {
   SearchGlyph, ClearGlyph, PrevGlyph, NextGlyph, StopGlyph, PauseGlyph, PlayGlyph, ReloadGlyph, ChevronDownGlyph, ChevronRightGlyph,
   ChevronLeftGlyph, StarGlyph,
