@@ -13,6 +13,7 @@ import type { LiveOptions } from './relay/live.ts'
 import { Relay } from './relay/manager.ts'
 import type { VodOptions } from './relay/vod.ts'
 import { State } from './state.ts'
+import { WebosInstaller } from './tv/webos.ts'
 
 export interface BamOptions {
   /** 0 picks a free port. */
@@ -30,6 +31,12 @@ export interface BamOptions {
   /** Cached pictures; may be shared between servers. */
   imgDir?: string
   ffmpeg?: string
+  /** How devices at home reach this server, e.g. `http://192.168.1.31:8780`; packed into the television app. */
+  addresses?: string[]
+  /** The television app's files (default: tv/webos/shell of this repository). */
+  shellDir?: string
+  /** Folder with LG's `ares-*` tools when they are not on the PATH. */
+  webosToolsDir?: string
   live?: LiveOptions
   vod?: Partial<VodOptions>
   log?: (message: string) => void
@@ -44,6 +51,7 @@ export interface Bam {
   hub: Hub
   relay: Relay
   provider: ProviderHolder
+  tv: WebosInstaller
   stop(): Promise<void>
 }
 
@@ -84,8 +92,17 @@ export async function startBam(options: BamOptions): Promise<Bam> {
   }
   provider.boot()
 
+  const tv = new WebosInstaller({
+    dataDir: options.dataDir,
+    shellDir: options.shellDir ?? join(import.meta.dirname, '..', '..', 'tv', 'webos', 'shell'),
+    toolsDir: options.webosToolsDir,
+    log,
+  })
+  tv.start()
+
   const server = createApp({
     state, catalog, hub, relay, provider, webDir: options.webDir, dataDir: options.dataDir, imgDir: options.imgDir,
+    tv, addresses: (options.addresses ?? []).map((a) => a.trim().replace(/\/+$/, '')).filter(Boolean),
     appName: options.appName ?? 'Bam', version, log,
   })
   // A stream is one endless response: the default timeouts for ordinary requests must not cut it.
@@ -102,6 +119,7 @@ export async function startBam(options: BamOptions): Promise<Bam> {
   const stop = () =>
     (stopping ??= (async () => {
       provider.stop()
+      tv.stop()
       hub.close()
       await relay.closeAll()
       state.flush()
@@ -109,5 +127,5 @@ export async function startBam(options: BamOptions): Promise<Bam> {
       await new Promise<void>((resolve) => server.close(() => resolve()))
     })())
 
-  return { port, base: `http://127.0.0.1:${port}`, server, state, catalog, hub, relay, provider, stop }
+  return { port, base: `http://127.0.0.1:${port}`, server, state, catalog, hub, relay, provider, tv, stop }
 }

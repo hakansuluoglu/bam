@@ -7,3 +7,10 @@ data/
 *.ipk
 .DS_Store
 test-results/
+
+# demo server cache (real catalog copy, generated film, pictures)
+server/dev/.cache/
+
+# television app build output
+tv/webos/build/
+tv/webos/out/

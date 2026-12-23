@@ -11,6 +11,7 @@ import type { ProviderHolder } from '../provider/holder.ts'
 import { USER_AGENT } from '../provider/xtream.ts'
 import { LiveError } from '../relay/live.ts'
 import { TakenError, type Who } from '../relay/manager.ts'
+import type { WebosInstaller } from '../tv/webos.ts'
 import type { Relay } from '../relay/manager.ts'
 import type { State } from '../state.ts'
 
@@ -25,6 +26,10 @@ export interface AppDeps {
   dataDir: string
   /** Cached pictures (default: inside dataDir). */
   imgDir?: string
+  /** Installs the app on an LG television. */
+  tv: WebosInstaller
+  /** How devices at home reach this server (`http://192.168.1.31:8780`), when the operator set it. */
+  addresses: string[]
   /** Name of the TV app, as the voice assistant must say it to the TV. */
   appName: string
   version: string
@@ -153,9 +158,20 @@ export function createApp(deps: AppDeps): Server {
   const routes: Array<{ method: string; pattern: RegExp; handler: Handler }> = []
   const on = (method: string, pattern: RegExp, handler: Handler) => routes.push({ method, pattern, handler })
 
-  on('GET', /^\/api\/status$/, (_req, res) => {
+  /**
+   * Addresses a television or a phone at home can use for this server, best first. The ones the
+   * operator set come first; the address this very request used is added unless it is this machine itself.
+   */
+  const addressesFor = (req: IncomingMessage): string[] => {
+    const host = String(req.headers.host ?? '')
+    const own = host && !/^(localhost|127\.|\[::1\])/.test(host) ? [`http://${host}`] : []
+    return [...new Set([...deps.addresses, ...own])]
+  }
+
+  on('GET', /^\/api\/status$/, (req, res) => {
     send(res, 200, {
       app: deps.appName,
+      addresses: addressesFor(req),
       version: deps.version,
       configured: !!provider.source,
       source: provider.describe(),
@@ -463,6 +479,32 @@ export function createApp(deps: AppDeps): Server {
     send(res, 200, { ok: true, delivered: sent.delivered, device: sent.device ? { id: sent.device.id, name: sent.device.name } : null })
   })
 
+  // --- the television app ------------------------------------------------------------
+
+  on('GET', /^\/api\/tv$/, (req, res) => send(res, 200, { ...deps.tv.view(), addresses: addressesFor(req) }))
+
+  on('POST', /^\/api\/tv\/scan$/, async (req, res) => {
+    const first = addressesFor(req).map((a) => new URL(a).hostname).find((h) => /^\d+\.\d+\.\d+\.\d+$/.test(h) && !h.startsWith('100.'))
+    send(res, 200, { found: first ? await deps.tv.scan(first) : [] })
+  })
+
+  on('POST', /^\/api\/tv\/install$/, async (req, res) => {
+    const body = await readJson(req)
+    const host = String(body.host ?? '').trim()
+    const passphrase = String(body.passphrase ?? '').trim()
+    if (!host) throw new HttpError(400, 'Televizyonun adresini yaz')
+    if (!passphrase) throw new HttpError(400, 'Televizyonda yazan şifreyi gir')
+    // A television cannot reach addresses of the private overlay network (100.x), only the home network.
+    const addresses = addressesFor(req).filter((a) => !/^http:\/\/100\./.test(a))
+    if (!addresses.length) throw new HttpError(409, 'Sunucunun ev ağındaki adresi bilinmiyor. Bu sayfayı evdeki ağ adresiyle aç (örnek: http://192.168.1.31:8780).')
+    send(res, 202, { job: deps.tv.install(host, passphrase, addresses) })
+  })
+
+  on('POST', /^\/api\/tv\/renew$/, async (_req, res) => {
+    await deps.tv.renew()
+    send(res, 200, deps.tv.view())
+  })
+
   // "Was my stream taken over by another screen?" A screen asks this before any automatic retry.
   on('GET', /^\/api\/stream\/check$/, (_req, res, url) => {
     const state = relay.taken((url.searchParams.get('s') ?? '').slice(0, 64))
@@ -582,6 +624,14 @@ export function createApp(deps: AppDeps): Server {
   const vod: Handler = (req, res, url, [kind, id, ext]) => relay.serveVod(kind === 'movie' ? 'movie' : 'episode', id, ext.toLowerCase(), req, res, who(url))
   on('GET', /^\/vod\/(movie|episode)\/(\d+)\.([A-Za-z0-9]{2,5})$/, vod)
   on('HEAD', /^\/vod\/(movie|episode)\/(\d+)\.([A-Za-z0-9]{2,5})$/, vod)
+
+  // The television app asks for this picture to find out whether the server is reachable
+  // (an installed TV app may load pictures from anywhere, but not much else).
+  const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64')
+  on('GET', /^\/ping\.png$/, (_req, res) => {
+    res.writeHead(200, { 'content-type': 'image/png', 'content-length': PIXEL.length, 'cache-control': 'no-store', 'access-control-allow-origin': '*' })
+    res.end(PIXEL)
+  })
 
   // --- pictures --------------------------------------------------------------------
 

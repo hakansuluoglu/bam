@@ -13,6 +13,7 @@ prefix them with the server's address.
 ### `GET /api/status`
 ```json
 { "app": "Bam", "version": "0.1.0", "configured": true,
+  "addresses": ["http://192.168.1.31:8780"],
   "source": "http://host (account name)",
   "account": { "status": "Active", "expiresAt": 1819565862000, "maxConnections": 1,
                "activeConnections": 0, "outputFormats": ["m3u8","ts"], "timezone": "Europe/Istanbul", "panel": "XUI 1.5.13" },
@@ -21,6 +22,8 @@ prefix them with the server's address.
   "settings": { "showHidden": false, "cushionSeconds": 10 } }
 ```
 `configured: false` means no playlist link has been entered: show the setup screen.
+`addresses` is how a phone at home reaches this server, best first: use the first one for the QR
+code a television shows (it may be empty when the page was opened on the server machine itself).
 `account` is null for a plain playlist file.
 
 ### `POST /api/source` `{ "url": "<playlist link>" }`
@@ -200,6 +203,45 @@ Events on the stream (`event:` name, JSON `data:`):
 type Command = { id: string; type: "play"|"stop"|"pause"|"resume"|"toggle"|"seek"|"next"|"prev"|"reload";
                  item?: PlayItem; value?: number; at: number; from: string }
 ```
+
+## Putting the app on an LG television
+
+The owner does three things at the television once (LG's rule, nothing can do it for them):
+install the "Developer Mode" app from LG's store and sign in with an LG developer account, switch
+"Dev Mode Status" on (the television restarts), then switch "Key Server" on. The Developer Mode
+app then shows the television's address and a six-character passphrase. The setup page asks for
+those two and the server does the rest.
+
+### `GET /api/tv`
+```json
+{ "appId": "tv.bam.app", "toolsAvailable": true, "shellVersion": "0.1.0",
+  "addresses": ["http://192.168.1.31:8780"],
+  "installed": { "host": "192.168.1.26", "installedAt": 1798020000000, "addresses": ["http://192.168.1.31:8780"],
+                 "shellVersion": "0.1.0", "renewal": { "at": 1798020003000, "hoursLeft": 999, "error": null } },
+  "job": null }
+```
+`installed` is null until an install succeeded. `renewal` is null when the daily renewal of the
+1000-hour Developer Mode session could not be set up (the app then stops working when the session
+runs out, and the install has to be repeated). `toolsAvailable: false`: this server cannot install
+(say so; nothing the owner can fix from the page). `job` is the running or last install (below).
+
+### `POST /api/tv/scan`
+Looks for LG televisions on the home network (takes about a second).
+`{ "found": [ { "host": "192.168.1.26", "developerMode": true } ] }`. `developerMode: false` means a
+television is there but Developer Mode / Key Server is not on yet. Empty when the television is off.
+
+### `POST /api/tv/install` `{ "host": "192.168.1.26", "passphrase": "AB12CD" }`
+202 `{ job }`. The install runs for 20-60 s; poll `GET /api/tv` every second and show `job.steps`:
+```ts
+type TvJob = { id: string; host: string; state: "running" | "done" | "failed"; error: string | null /* Turkish, what to do */;
+               startedAt: number; endedAt: number | null;
+               steps: Array<{ id: "reach"|"key"|"package"|"install"|"session"|"launch"; label: string /* Turkish */;
+                              state: "waiting"|"running"|"done"|"failed"|"skipped"; detail?: string }> }
+```
+409 when the server's home-network address is unknown (the page was opened through another network).
+
+### `POST /api/tv/renew`
+Renews the Developer Mode session now; answers like `GET /api/tv`.
 
 ## Stream health
 

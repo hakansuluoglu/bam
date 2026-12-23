@@ -14,7 +14,11 @@ services:
       - ./data:/data
     # HLS segments for phones live in memory and are gone when nobody watches.
     tmpfs:
-      - /tmp:size=768m,mode=1777
+      - /tmp:size=512m,mode=1777
     environment:
       TZ: Europe/Istanbul
+      # How devices at home reach this server; written by deploy/pi.sh into .env.
+      ADDRESSES: ${BAM_ADDRESSES:-}
+    # A ceiling, so a fault here can never starve the other services of this machine.
+    mem_limit: 1536m
     stop_grace_period: 5s

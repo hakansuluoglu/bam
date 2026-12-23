@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Bam</title>
+<!--
+  The whole app the television installs. It only finds the home server and hands the
+  screen over to the pages that server sends, so the app never needs reinstalling when
+  the screens change. Written for the oldest webOS browser engine (2018 sets): no
+  modules, no arrow functions, no fetch.
+-->
+<style>
+  html, body { margin: 0; height: 100%; background: #101014; color: #f4efe6; overflow: hidden;
+    font-family: "LG Smart UI", "Museo Sans", Arial, sans-serif; }
+  #wrap { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  #mark { position: absolute; left: 96px; top: 84px; font-size: 64px; font-weight: bold; letter-spacing: -1px; }
+  #box { position: absolute; left: 96px; top: 420px; width: 1400px; }
+  #line { font-size: 56px; line-height: 68px; font-weight: bold; }
+  #more { margin-top: 28px; font-size: 32px; line-height: 44px; color: #b9b3a8; }
+  #addr { margin-top: 44px; font-size: 28px; color: #8c877e; }
+  #hint { position: absolute; left: 96px; bottom: 84px; font-size: 28px; color: #8c877e; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="mark">Bam</div>
+  <div id="box">
+    <div id="line">Açılıyor</div>
+    <div id="more"></div>
+    <div id="addr"></div>
+  </div>
+  <div id="hint"></div>
+</div>
+<script src="server.js"></script>
+<script>
+(function () {
+  // Where the home server may be: written into server.js when the app is packaged.
+  var servers = (window.BAM_SERVERS || []).slice();
+  var line = document.getElementById('line');
+  var more = document.getElementById('more');
+  var addr = document.getElementById('addr');
+  var hint = document.getElementById('hint');
+  var started = new Date().getTime();
+  var round = 0;
+  var done = false;
+
+  function launchQuery() {
+    // Whatever the television was told when it started the app is passed on to the page.
+    var raw = '';
+    try { raw = window.launchParams || (window.PalmSystem && window.PalmSystem.launchParams) || ''; } catch (e) {}
+    if (raw && typeof raw !== 'string') { try { raw = JSON.stringify(raw); } catch (e) { raw = ''; } }
+    return raw && raw !== '{}' ? '&launch=' + encodeURIComponent(raw) : '';
+  }
+
+  function go(base) {
+    if (done) return;
+    done = true;
+    line.innerHTML = 'Bağlandı';
+    window.location.replace(base + '/tv?shell=0.1.0' + launchQuery());
+  }
+
+  // A picture is the one kind of request an installed app may always make to another machine.
+  function probe(base, timeout, next) {
+    var img = new Image();
+    var settled = false;
+    var timer = setTimeout(function () { finish(false); }, timeout);
+    function finish(ok) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      img.onload = img.onerror = null;
+      if (ok) go(base); else next();
+    }
+    img.onload = function () { finish(true); };
+    img.onerror = function () { finish(false); };
+    img.src = base + '/ping.png?t=' + new Date().getTime();
+  }
+
+  function tryAll() {
+    if (done) return;
+    round++;
+    var i = 0;
+    function next() {
+      if (done) return;
+      if (i >= servers.length) return failed();
+      probe(servers[i++], round === 1 ? 2500 : 4000, next);
+    }
+    next();
+  }
+
+  function failed() {
+    var waited = Math.round((new Date().getTime() - started) / 1000);
+    // A television that has just been switched on needs a few seconds to rejoin the network:
+    // keep the calm "opening" text for that long before calling it a problem.
+    if (waited >= 12) {
+      line.innerHTML = 'Ev sunucusuna ulaşılamıyor';
+      more.innerHTML = 'Televizyon ağa bağlı mı, sunucu açık mı? Kendiliğinden yeniden deniyor.';
+      addr.innerHTML = servers.join('  ·  ');
+      hint.innerHTML = 'Tamam: şimdi dene   ·   Geri: çık';
+    }
+    setTimeout(tryAll, waited < 30 ? 1500 : 4000);
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var code = e.keyCode;
+    if (code === 13) { tryAll(); }
+    if (code === 461 || code === 8 || code === 27) {
+      try { (window.webOSSystem || window.PalmSystem).platformBack(); } catch (err) { try { window.close(); } catch (err2) {} }
+    }
+  });
+
+  if (!servers.length) {
+    line.innerHTML = 'Sunucu adresi yok';
+    more.innerHTML = 'Bu paket bir sunucu adresi olmadan hazırlanmış. Yeniden kurulması gerekiyor.';
+  } else {
+    tryAll();
+  }
+})();
+</script>
+</body>
+</html>

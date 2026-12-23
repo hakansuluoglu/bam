@@ -151,7 +151,7 @@ export async function startFakeProvider(options: FakeOptions = {}): Promise<Fake
     if (url.pathname.startsWith('/live/')) {
       // Like the real panel: the public address only redirects to an edge server.
       const name = url.pathname.split('/').pop() ?? ''
-      if (name.startsWith('dead')) return void res.writeHead(404).end('not found')
+      if (name.startsWith('dead') || /404\.\w+$/.test(name)) return void res.writeHead(404).end('not found')
       return void res.writeHead(302, { location: `/edge/${name}?token=${Date.now()}` }).end()
     }
     if (url.pathname.startsWith('/edge/')) {

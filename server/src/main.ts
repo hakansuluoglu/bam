@@ -4,6 +4,9 @@
 //   DATA_DIR   where the playlist link, catalog and cached pictures are kept (default ./data)
 //   WEB_DIR    built web interface (default ../web/dist)
 //   SOURCE     optional playlist link, used on first start when none is saved yet
+//   ADDRESSES  how devices at home reach this server, comma separated (http://192.168.1.31:8780);
+//              shown as the QR code and packed into the television app
+//   WEBOS_TOOLS  folder with LG's ares-* commands, when not on the PATH
 //   HLS_DIR, VOD_DIR, FFMPEG, APP_NAME   see server.ts
 import { networkInterfaces } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -22,6 +25,8 @@ const bam = await startBam({
   hlsDir: process.env.HLS_DIR,
   vodDir: process.env.VOD_DIR,
   ffmpeg: process.env.FFMPEG,
+  addresses: (process.env.ADDRESSES ?? '').split(',').filter(Boolean),
+  webosToolsDir: process.env.WEBOS_TOOLS,
   log,
 })
 
