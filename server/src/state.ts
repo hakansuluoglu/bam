@@ -2,6 +2,7 @@
 // link, favourites, what was watched, per-channel choices. Written atomically.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import type { Measured } from './relay/probe.ts'
 
 export interface Recent {
   kind: 'live' | 'movie' | 'episode'
@@ -23,6 +24,8 @@ export interface StateData {
   /** The version last chosen for a channel: channel id -> entry id. */
   preferred: Record<string, number>
   showHidden: boolean
+  /** What each version of a channel turned out to be when it was last played: entry id -> numbers. */
+  measured: Record<string, Measured>
   devices: Record<string, { name: string; kind: string; seenAt: number }>
   settings: {
     /** How far behind the newest data a viewer starts, in seconds. */
@@ -38,6 +41,7 @@ const EMPTY: StateData = {
   recents: [],
   preferred: {},
   showHidden: false,
+  measured: {},
   devices: {},
   settings: { cushionSeconds: 10, variantOrder: null },
 }

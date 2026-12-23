@@ -52,10 +52,14 @@ type Channel = {
   groups: string[]      // group ids this channel appears in
   favorite: boolean
   preferred: number     // version id that plays by default (household's last choice, else best working)
-  variants: Array<{ id: number; label: string; tags: string[]; resting: boolean }>
+  variants: Array<{ id: number; label: string; tags: string[]; resting: boolean; measured: Measured | null }>
   // label: "UHD", "RAW KUTU", "HD -2", or "" for a plain entry. Sorted, default first.
   // resting: this version failed a moment ago and is skipped for a few minutes.
+  // measured: what this version really is, learned the first time it played (labels lie:
+  //   "UHD" is often 1080p). null until it has been played once: show "Henüz ölçülmedi".
 }
+type Measured = { width: number; height: number; fps: number; codec: string /* "h264", "hevc" */;
+                  audio: string /* "aac", "ac3", "" */; mbps: number; at: number }
 type Movie  = { id: number; name: string; year: string; poster: string; group: string; ext: string;
                 rating: number; plot: string; genre: string; favorite: boolean; resume: number /* seconds */ }
 type Series = { id: number; name: string; year: string; poster: string; backdrop: string; group: string;
@@ -167,13 +171,18 @@ Give exactly one of: `query` (free text, live channels), `channelId` (+ optional
 ```json
 { "ok": true, "playing": PlayItem,
   "device": { "id": "tv-1a2b", "name": "Televizyon", "kind": "tv", "online": true },
-  "delivered": true, "needsLaunch": false, "app": "Bam",
+  "delivered": true, "needsLaunch": false, "launched": false, "app": "Bam",
   "alternatives": ["BeIN Spor MAX 1"], "ambiguous": false,
   "say": "BeIN Spor 1 RAW KUTU, Televizyon ekranında açılıyor." }
 ```
-* `delivered: false` / `needsLaunch: true`: the screen's app is not running. The command waits
-  (3 minutes); the app picks it up the moment it starts. The voice assistant then launches the
-  TV app named in `app`.
+* `delivered: false`: the screen's app is not running. The command waits (3 minutes); the app
+  picks it up the moment it starts.
+  * When the television is on and the app was installed from the setup page, the server starts the
+    app itself (the answer then takes 2-4 s): `launched: true`, `needsLaunch: false`.
+  * Otherwise `needsLaunch: true`: the television is off or cannot be started from here. The voice
+    assistant then switches it on and launches the TV app named in `app`. A phone shows
+    "Televizyon kapalı görünüyor; açılınca başlayacak".
+  * Send `"launch": false` to never start the app from the server.
 * `say` is a ready Turkish sentence for the assistant to speak.
 * 404 `{ ok: false, error, say, alternatives }` when no channel matches the text.
 * The server starts fetching the channel immediately, so the picture is ready when the screen asks.

@@ -297,6 +297,30 @@ export class WebosInstaller {
     job.endedAt = Date.now()
   }
 
+  private launching: Promise<boolean> | null = null
+
+  /**
+   * Starts the app on the television, when the television is on. Used when someone asks for a channel
+   * while the app is closed. False when there is no installed television or it cannot be reached (off).
+   */
+  launch(): Promise<boolean> {
+    const r = this.record
+    if (!r) return Promise.resolve(false)
+    this.launching ??= (async () => {
+      try {
+        if (!(await (this.opt.probe ?? tcpOpen)(r.host, 9922, 500))) return false
+        const result = await this.ares('ares-launch', ['--device', DEVICE, APP_ID], 15_000)
+        this.log(`tv: launch -> ${result.code}`)
+        return result.code === 0
+      } catch {
+        return false
+      } finally {
+        this.launching = null
+      }
+    })()
+    return this.launching
+  }
+
   /** Asks LG's server to restart the 1000 hours of the Developer Mode session. */
   async renew(): Promise<void> {
     const r = this.record

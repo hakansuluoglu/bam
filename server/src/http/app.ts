@@ -120,7 +120,9 @@ export function createApp(deps: AppDeps): Server {
       groups: channel.groups,
       favorite: state.data.favorites.live.includes(channel.id),
       preferred: preferredOf(channel),
-      variants: ranked(channel).map((v) => ({ id: v.id, label: v.label, tags: v.tags, resting: resting.has(v.id) })),
+      variants: ranked(channel).map((v) => ({
+        id: v.id, label: v.label, tags: v.tags, resting: resting.has(v.id), measured: state.data.measured[String(v.id)] ?? null,
+      })),
     }
   }
 
@@ -473,6 +475,11 @@ export function createApp(deps: AppDeps): Server {
     const sent = hub.send(target, { type: 'play', item, from: String(body.from ?? 'api') })
     // Start fetching now: by the time the screen asks, the picture is already in hand.
     if (warm.length && body.warm !== false) void relay.warm(warm)
+    // The television's app is closed: when the television itself is on, start the app from here.
+    let launched = false
+    if (!sent.delivered && body.launch !== false && (target === 'tv' || sent.device?.kind === 'tv')) {
+      launched = await Promise.race([deps.tv.launch(), new Promise<boolean>((r) => setTimeout(() => r(false), 7000))])
+    }
     const where = sent.device?.name ?? 'Televizyon'
     const what = item.label && item.kind === 'live' ? `${item.name} ${item.label}` : item.name
     send(res, 200, {
@@ -481,11 +488,12 @@ export function createApp(deps: AppDeps): Server {
       device: sent.device ? { id: sent.device.id, name: sent.device.name, kind: sent.device.kind, online: sent.device.online } : null,
       delivered: sent.delivered,
       // When the screen is not connected the app has to be started; it picks the command up on its own.
-      needsLaunch: !sent.delivered,
+      needsLaunch: !sent.delivered && !launched,
+      launched,
       app: deps.appName,
       alternatives,
       ambiguous,
-      say: sent.delivered ? `${what}, ${where} ekranında açılıyor.` : `${what} hazır. ${deps.appName} uygulaması açılınca başlayacak.`,
+      say: sent.delivered || launched ? `${what}, ${where} ekranında açılıyor.` : `${what} hazır. ${deps.appName} uygulaması açılınca başlayacak.`,
     })
   })
 

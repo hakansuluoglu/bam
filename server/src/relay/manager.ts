@@ -81,6 +81,8 @@ export class Relay {
   private readonly log: (message: string) => void
   /** Called when one stream loses the provider connection to another. */
   onTaken?: (lost: string, by: string) => void
+  /** Called when a channel has started arriving. */
+  onLive?: (entryId: number, session: LiveSession) => void
 
   constructor(deps: RelayDeps) {
     this.deps = deps
@@ -198,6 +200,7 @@ export class Relay {
       throw session.error ?? new TakenError(this.lost.get(key)?.by ?? '')
     }
     this.releases.set(entryId, release)
+    void session.ready().then(() => this.onLive?.(entryId, session), () => {})
     // A film that was only paused holds no slot, but its player would ask for more bytes later.
     if (this.vodFile && !this.vodBlocked) {
       this.vodBlocked = true

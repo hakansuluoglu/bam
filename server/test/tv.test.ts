@@ -107,3 +107,20 @@ test('finding televisions looks at the three ports LG sets answer on', async () 
   })
   assert.deepEqual(await tv.scan('192.168.1.31'), [{ host: '192.168.1.26', developerMode: true }, { host: '192.168.1.40', developerMode: false }])
 })
+
+test('starting the app from the server: only when the television is installed and on', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'bam-tv-test-'))
+  const tools = fakeTools()
+  let on = true
+  const tv = new WebosInstaller({ dataDir, shellDir, run: tools.run, probe: async () => on })
+  assert.equal(await tv.launch(), false) // nothing installed yet
+  await finished(tv.install('192.168.1.26', 'AB12CD', ['http://192.168.1.31:8780']))
+  tools.calls.length = 0
+  assert.equal(await tv.launch(), true)
+  assert.deepEqual(tools.calls.map((c) => `${c.command} ${c.args.join(' ')}`), ['ares-launch --device bamtv tv.bam.app'])
+  on = false
+  tools.calls.length = 0
+  assert.equal(await tv.launch(), false)
+  assert.equal(tools.calls.length, 0)
+  rmSync(dataDir, { recursive: true, force: true })
+})

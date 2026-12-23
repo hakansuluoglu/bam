@@ -11,6 +11,7 @@ import { ProviderHolder } from './provider/holder.ts'
 import { USER_AGENT } from './provider/xtream.ts'
 import type { LiveOptions } from './relay/live.ts'
 import { Relay } from './relay/manager.ts'
+import { probeStream } from './relay/probe.ts'
 import type { VodOptions } from './relay/vod.ts'
 import { State } from './state.ts'
 import { WebosInstaller } from './tv/webos.ts'
@@ -85,6 +86,31 @@ export async function startBam(options: BamOptions): Promise<Bam> {
     vod: options.vod,
     log,
   })
+
+  // The first time a version of a channel plays (and again when the numbers are a week old), look at
+  // it once through our own relay and remember what it is.
+  const measuring = new Set<number>()
+  relay.onLive = (entryId, session) => {
+    const known = state.data.measured[String(entryId)]
+    if (measuring.has(entryId) || (known && Date.now() - known.at < 7 * 86400_000)) return
+    measuring.add(entryId)
+    const ffprobe = (options.ffmpeg ?? 'ffmpeg').replace(/ffmpeg(?!.*ffmpeg)/, 'ffprobe')
+    setTimeout(async () => {
+      try {
+        if (!session.active) return
+        const seen = await probeStream(`http://127.0.0.1:${port}/live/e/${entryId}.ts`, ffprobe)
+        if (!seen) return
+        // The bit rate settles after the opening burst.
+        await new Promise((r) => setTimeout(r, 6000))
+        const mbps = session.active ? session.stats().mbps : 0
+        state.data.measured[String(entryId)] = { ...seen, mbps: mbps > 0 ? Math.round(mbps * 10) / 10 : (known?.mbps ?? 0), at: Date.now() }
+        state.save()
+        log(`measured ${entryId}: ${seen.width}x${seen.height} ${seen.fps} fps ${seen.codec}/${seen.audio} ${mbps} Mbit/s`)
+      } finally {
+        measuring.delete(entryId)
+      }
+    }, 2500).unref?.()
+  }
 
   if (!state.data.source && options.source) {
     state.data.source = options.source
