@@ -257,7 +257,9 @@ socket with a 16 px disc centred in it, followed by "Açık" (26 / 700). Phone: 
 ### 5.3 Pointer mode (Magic Remote, mouse)
 
 Entered on `cursorStateChange` visible or the first `mousemove` with changed coordinates; left
-on any arrow key.
+on any arrow key or when the pointer hides (`cursorStateChange` not visible). The arrow only ends
+it while a row plate is up; otherwise it acts from the plate on the line. A nav item the pointer
+moved the plate onto counts as a row plate: when pointer mode ends the plate goes back to the screen.
 
 - Drums stop turning under hover. The plate leaves the line and sits on the row under the
   pointer, as a **row plate**: same fill, radius and ink text, centred on the row.
@@ -268,7 +270,7 @@ on any arrow key.
 - The item that was on the band stays there as "selected". There is still exactly one plate.
 - Click = Tamam on the row under the pointer: a channel, version or film plays with one click.
   A click on a group or category selects it: that drum jumps so the item is on the band and the
-  list next to it reloads. Wheel turns the drum under the pointer by 3 rows, no animation.
+  list next to it reloads. Tamam while a row plate is up is that click. Wheel turns the drum under the pointer by 3 rows, no animation.
 - Focus follows `mousemove` only, never `mouseenter`, so content sliding under a still pointer
   does not take focus.
 - On leaving pointer mode the drum jumps (no animation) so the last pointed item is on the
@@ -310,7 +312,10 @@ Held arrow: after the third repeat event, steps happen every 90 ms with no trans
   alpha 0 to .6 of kadran toward the edge (0 to .45 of bant inside the versions block). Its `opacity` is 1 when rows continue past that edge, 0 when
   the list ends there. Rows are never recoloured by distance.
 - Group drum order: Favoriler, Son izlenenler, then provider groups (10.2). Opening the app
-  lands on Favoriler with the plate on its first channel.
+  lands on Favoriler with the plate on its first channel; while Favoriler is empty, on the first
+  group that has channels (Son izlenenler, then the provider groups) with the plate on that group.
+  On an empty Favoriler or Son izlenenler, Tamam or Sağ goes on to the first group that has
+  channels, with the plate on its channels; hint "[Tamam] kanallar".
 - Yurt dışı: Tamam or Sağ on it swaps the group drum for the country list; Geri returns.
 
 ### 6.2 Channel row
@@ -412,12 +417,13 @@ it is the same in both.
   under the last row: left 1376, top 844, 544 x 96.
 - Plate: left 1288, 536 x 152. Sub-line "Açık" with the lamp when the focused channel is the
   one on air.
-- Hints, left 1424, top 964: "Tamam sürümler" on the on-air channel, "Tamam aç" on any other,
-  then "Geri kapat".
+- Hints, left 1424, top 964: "Tamam sürümler" on the on-air channel (only "Geri kapat" when it
+  has one version), "Tamam aç" on any other, then "Geri kapat".
 - Versions view (Tamam on the on-air channel): the same drum shows that channel's versions,
   highest bitrate first; header shows the channel name alone; each row has resolution at left
   150 and bitrate right-aligned (24, sis); hints "Tamam aç", "Geri kanallar".
-- Opens on Tamam, Yukarı or Aşağı. Closes on Geri or after 6 s without a key.
+- Opens on Tamam, Yukarı or Aşağı. Closes on Geri or after 6 s without a key, wheel, click or
+  pointer movement over it.
 
 ### 6.9 Poster tile and film plate
 
@@ -565,6 +571,7 @@ Sentence case. `{}` marks a value. `[ ]` marks a key cap (6.10); the brackets ar
 | Star `aria-label` | Favorilerde değil / Favorilerde |
 | Favoriler empty | Henüz favori yok. Bir kanalın üstünde Tamam'a uzun bas. |
 | Son izlenenler empty | Henüz bir şey izlenmedi. |
+| Hints, Favoriler or Son izlenenler empty | [Tamam] kanallar |
 | Folded foreign groups | Yurt dışı |
 
 ### TV player
@@ -578,7 +585,7 @@ Sentence case. `{}` marks a value. `[ ]` marks a key cap (6.10); the brackets ar
 | Buffer | {n} sn tampon |
 | Buffer refilling | Tampon doluyor |
 | Plate sub-line | Açık |
-| Hints, on-air channel | [Tamam] sürümler, [Geri] kapat |
+| Hints, on-air channel | [Tamam] sürümler, [Geri] kapat (one version: [Geri] kapat) |
 | Hints, other channel | [Tamam] aç, [Geri] kapat |
 | Hints, versions view | [Tamam] aç, [Geri] kanallar |
 

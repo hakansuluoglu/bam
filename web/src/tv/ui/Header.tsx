@@ -80,7 +80,7 @@ export function Header({ current, focused }: HeaderProps) {
               data-nav={item.screen}
               style={{ left: item.x - 455 }}
               onMouseMove={(event) => {
-                if (pointerMoved(event) && pointer && item.screen !== focused) focusNav(item.screen)
+                if (pointerMoved(event) && pointer && item.screen !== focused) focusNav(item.screen, true)
               }}
               onClick={() => openFromNav(item.screen)}
             >

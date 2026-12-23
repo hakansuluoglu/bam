@@ -105,10 +105,17 @@ run('live screen: group -> channel -> version -> Tamam, Back, countries, a held 
   const { page } = tv
   await waitFor(() => drum(page, 'group'), (d) => !!d && d.count === entries.length, { what: 'the group drum to fill', timeout: 15000 })
 
-  // Groups: the drum starts on Favoriler; each step down shows the next group on the plate.
+  // Groups: the drum opens on Favoriler, or while Favoriler is empty on the first group with channels
+  // (Son izlenenler, then the provider groups); from the top each step down shows the next group.
+  const favorites = (await api(base, '/api/channels?favorites=true')).body.total
+  const recent = (await api(base, '/api/home')).body.recentChannels.length
+  const opens = favorites ? entries[0] : recent ? entries[1] : home.filter((g) => g.count > 0)[0].name
+  await waitFor(() => plate(page), (x) => !!x && (favorites ? x.kind === 'channel' : x.kind === 'group' && x.name === opens), { what: `the screen to open on "${opens}"`, timeout: 10000 })
   await press(page, 'ArrowLeft')
   let p = await plateIs(page, 'group', undefined, 'a group plate')
-  expect(p.name === entries[0], `the group plate starts on "${entries[0]}" (got "${p.name}")`)
+  expect(p.name === opens, `the group plate starts on "${opens}" (got "${p.name}")`)
+  for (let i = entries.indexOf(opens); i > 0; i--) await press(page, 'ArrowUp', { delay: 60 })
+  p = await plateIs(page, 'group', entries[0], `group plate "${entries[0]}"`)
   const groupAt = entries.indexOf(target.group.name)
   for (let i = 1; i <= groupAt; i++) {
     await press(page, 'ArrowDown', { delay: 60 })

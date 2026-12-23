@@ -6,6 +6,9 @@
 
 /* The favourite star at the end of the band. */
 .live-star { position: absolute; left: 1784px; top: 540px; width: 40px; height: 40px; }
+/* While the star plate (from x 1432) is up, the figures of the version on the band would show half
+   under it: they step aside. The wrapper itself is not positioned, so the drum keeps stage coordinates. */
+.live-versions--star .drum-on .drum-fig { opacity: 0; }
 
 /* A list with nothing in it, or a list that could not be loaded: a sentence on the band where the
    channel would be. Never a toast: the plate stays on the group, where Tamam acts. */

@@ -1,7 +1,8 @@
 // The quick switcher (DESIGN.md 6.8): an opaque panel on the right with the channel drum of the
 // list the channel came from, while the picture keeps playing beside it. Sol / Sağ change the
-// group, Tamam on another channel plays it (the switcher stays), Tamam on the channel that is on
-// air turns the same drum into its versions. Closes on Geri or after 6 s without a key.
+// group, Tamam (or a click) on another channel plays it (the switcher stays), Tamam on the channel
+// that is on air turns the same drum into its versions. Closes on Geri or after 6 s without a key,
+// the wheel, a click or the pointer moving over it.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { api } from '../../../shared/api'
 import { copy } from '../../../shared/copy'
@@ -9,7 +10,7 @@ import type { PlayerSnapshot } from '../../../shared/player'
 import type { Channel, Variant } from '../../../shared/types'
 import { player, useFontsReady, useKeys, type DrumRow, type Hint, type TvKeyEvent } from '../../app'
 import { FAVORITES, RECENT, cachedGroups, groupRing, listFor, loadGroups, staleLists, updateChannelEverywhere, type RingEntry } from '../../player/lists'
-import { Band, Drum, HintRow, Plate, toast } from '../../ui'
+import { Band, Drum, HintRow, Plate, toast, wheelNotches } from '../../ui'
 import { playerCopy } from './copy'
 import { versionFigures, versionOrder, versionRow } from './versions'
 
@@ -35,8 +36,10 @@ const HEAD_WIDTH = 400
 const HEAD_GAP = 12
 /** A neighbour's name narrower than this (with its triangle) is left out rather than cut to nothing. */
 const SIDE_MIN = 64
-/** DESIGN.md 6.8: a neighbour's name is at most 118 wide, triangle included. */
-const SIDE_MAX = 118
+/** The 9 px triangle and its gap, inside the name's box (padding). */
+const SIDE_TRIANGLE = 24
+/** DESIGN.md 6.8: a neighbour's name is at most 118 wide; its box adds the triangle. */
+const SIDE_MAX = 118 + SIDE_TRIANGLE
 
 let measureCanvas: HTMLCanvasElement | null = null
 
@@ -93,6 +96,19 @@ export function Switcher({ snapshot, onClose, active, onDigit, onKey }: Switcher
       idle.current = null
       onClose()
     }, IDLE_CLOSE_MS)
+  }
+  /** The viewer is still there: a key, the wheel, a click or the pointer moving over the panel. */
+  const stillThere = () => {
+    if (!active) return
+    restartIdle()
+    onKey()
+  }
+  // Only real pointer moves count: Chrome also sends mousemove when rows slide under a still pointer.
+  const lastMove = useRef({ x: -1, y: -1 })
+  const onPanelMove = (event: { screenX: number; screenY: number }) => {
+    if (event.screenX === lastMove.current.x && event.screenY === lastMove.current.y) return
+    lastMove.current = { x: event.screenX, y: event.screenY }
+    stillThere()
   }
   useEffect(() => {
     if (active) restartIdle()
@@ -189,20 +205,51 @@ export function Switcher({ snapshot, onClose, active, onDigit, onKey }: Switcher
     setKey(target.key)
   }
 
-  const ok = () => {
-    if (view === 'versions') {
-      if (!versionsOf || !focusedVersion) return
-      setPressed((n) => n + 1)
-      player.playChannel(versionsOf, { variantId: focusedVersion.id, remember: true, groupId: key })
-      return
-    }
-    if (!focused) return
-    if (focusedOnAir) {
-      openVersions(focused)
+  /** Tamam or a click on a version. The one already on air returns to the picture: a new start would only make it begin again. */
+  const pickVersion = (channel: Channel, version: Variant) => {
+    if (item && item.kind === 'live' && item.id === channel.id && item.variantId === version.id) {
+      onClose()
       return
     }
     setPressed((n) => n + 1)
-    player.playChannel(focused, { groupId: key })
+    player.playChannel(channel, { variantId: version.id, remember: true, groupId: key })
+  }
+
+  /** Tamam or a click on a channel: another one plays; the one on air shows its versions, or with only one returns to the picture. */
+  const pickChannel = (channel: Channel) => {
+    if (channel.id === onAirId) {
+      if (channel.variants.length > 1) openVersions(channel)
+      else onClose()
+      return
+    }
+    setPressed((n) => n + 1)
+    player.playChannel(channel, { groupId: key })
+  }
+
+  const ok = () => {
+    if (view === 'versions') {
+      if (versionsOf && focusedVersion) pickVersion(versionsOf, focusedVersion)
+    } else if (focused) pickChannel(focused)
+  }
+
+  /** A click on the plate: Tamam, and the viewer is still there. */
+  const clickPlate = () => {
+    stillThere()
+    ok()
+  }
+
+  /**
+   * The wheel anywhere on the panel turns the drum (DESIGN.md 5.4) and keeps the switcher open. Over
+   * the drum's rows the drum turns itself; this takes the rest (the plate on the band, the header).
+   */
+  const onPanelWheel = (event: { target: EventTarget; deltaX: number; deltaY: number; deltaMode: number }) => {
+    const target = event.target as Element
+    if (target.closest && target.closest('[data-drum]')) return
+    const notches = wheelNotches(event)
+    if (!notches) return
+    stillThere()
+    if (view === 'versions') moveVersion(versionIndex + notches * 3, { repeat: 9 })
+    else move(index + notches * 3, { repeat: 9 })
   }
 
   const handle = (event: TvKeyEvent): boolean => {
@@ -284,7 +331,7 @@ export function Switcher({ snapshot, onClose, active, onDigit, onKey }: Switcher
         counter={figures.right || undefined}
         still={still}
         pressed={pressed}
-        onClick={ok}
+        onClick={clickPlate}
       />
     )
   } else if (view === 'channels' && focused) {
@@ -299,7 +346,7 @@ export function Switcher({ snapshot, onClose, active, onDigit, onKey }: Switcher
         counter={counter || undefined}
         still={still}
         pressed={pressed}
-        onClick={ok}
+        onClick={clickPlate}
       />
     )
   }
@@ -315,13 +362,16 @@ export function Switcher({ snapshot, onClose, active, onDigit, onKey }: Switcher
   const hints: Hint[] =
     view === 'versions'
       ? [{ cap: 'Tamam', text: playerCopy.open }, { cap: 'Geri', text: playerCopy.channels }]
-      : [{ cap: 'Tamam', text: focusedOnAir ? playerCopy.versions : playerCopy.open }, { cap: 'Geri', text: playerCopy.close }]
+      : focusedOnAir && focused && focused.variants.length < 2
+        // One version: nothing to choose (DESIGN.md 6.4), so no "sürümler".
+        ? [{ cap: 'Geri', text: playerCopy.close }]
+        : [{ cap: 'Tamam', text: focusedOnAir ? playerCopy.versions : playerCopy.open }, { cap: 'Geri', text: playerCopy.close }]
 
   const empty = view === 'channels' && list.total === 0
   const emptyText = key === FAVORITES ? playerCopy.favoritesEmpty : key === RECENT ? playerCopy.recentEmpty : playerCopy.groupEmpty
 
   return (
-    <div className={active ? 'player-sw' : 'player-sw player-sw--out'} data-switcher={view} data-group={key}>
+    <div className={active ? 'player-sw' : 'player-sw player-sw--out'} data-switcher={view} data-group={key} onMouseMove={onPanelMove} onWheel={onPanelWheel}>
       <div className="player-sw-in">
         <div className="player-sw-panel" />
         <Band left={1376} width={544} />
@@ -342,8 +392,16 @@ export function Switcher({ snapshot, onClose, active, onDigit, onKey }: Switcher
               plateHere
               still={still}
               listKey={`v:${versionsOf ? versionsOf.id : ''}`}
-              onPick={(i) => (i === versionIndex ? ok() : moveVersion(i, null))}
-              onTurn={(rows) => moveVersion(versionIndex + rows, { repeat: 9 })}
+              onPick={(i) => {
+                stillThere()
+                if (!versionsOf || !versions[i]) return
+                moveVersion(i, null)
+                pickVersion(versionsOf, versions[i])
+              }}
+              onTurn={(rows) => {
+                stillThere()
+                moveVersion(versionIndex + rows, { repeat: 9 })
+              }}
             />
           </div>
         ) : index >= 0 ? (
@@ -355,8 +413,17 @@ export function Switcher({ snapshot, onClose, active, onDigit, onKey }: Switcher
             plateHere
             still={still}
             listKey={key}
-            onPick={(i) => (i === index ? ok() : move(i, null))}
-            onTurn={(rows) => move(index + rows, { repeat: 9 })}
+            onPick={(i) => {
+              stillThere()
+              const channel = list.items[i]
+              if (!channel) return
+              move(i, null)
+              pickChannel(channel)
+            }}
+            onTurn={(rows) => {
+              stillThere()
+              move(index + rows, { repeat: 9 })
+            }}
           />
         ) : null}
         {empty ? <div className="player-sw-empty">{emptyText}</div> : null}

@@ -69,6 +69,28 @@ export type LadderName = keyof typeof LADDERS
 const cache: Record<string, number> = {}
 let context: CanvasRenderingContext2D | null = null
 
+const widths: Record<string, number> = {}
+
+/** The width of `text` set in `font` (a canvas font string), measured once and cached; 0 when nothing can measure. */
+export function textWidth(text: string, font: string): number {
+  const key = `${font}|${text}`
+  if (widths[key] !== undefined) return widths[key]
+  if (!context) context = document.createElement('canvas').getContext('2d')
+  if (!context) return 0
+  context.font = font
+  widths[key] = context.measureText(text).width
+  return widths[key]
+}
+
+/**
+ * A list row's name in `max` px (DESIGN.md 3, "Rows"): 1 = 34 normal, 2 = 34 condensed, which the
+ * box cuts with an ellipsis if it still does not fit. Before the fonts are loaded: 1.
+ */
+export function rowStep(name: string, max: number, fontsReady: boolean): 1 | 2 {
+  if (!fontsReady) return 1
+  return textWidth(name, '500 34px "Archivo"') <= max ? 1 : 2
+}
+
 /**
  * The ladder step (1 to 4; the card has 3) for `name` on that plate. The last step may still
  * overflow: the box then cuts it with an ellipsis. Before the fonts are loaded nothing can be

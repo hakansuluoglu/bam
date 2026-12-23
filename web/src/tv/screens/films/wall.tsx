@@ -9,7 +9,7 @@ import { copy } from '../../../shared/copy'
 import { count } from '../../../shared/format'
 import type { Group } from '../../../shared/types'
 import { api, useFontsReady, useKeys, useScreenFocused, useServerEvent, useShell, type DrumRow, type Hint } from '../../app'
-import { Band, Drum, HintRow, Plate, toast, useRowPlate } from '../../ui'
+import { Band, Drum, HintRow, Plate, toast, useRowPlate, wheelNotches } from '../../ui'
 import { libraryCopy } from './copy'
 import { bandStep, plateStep } from './fit'
 import { wantPosters } from './images'
@@ -31,6 +31,8 @@ const ROW_MS = 160
 const POSTER_REST_MS = 180
 /** A list that takes longer than this to answer says so on the band. */
 const LOADING_NOTE_MS = 400
+/** How soon a category list that could not be fetched is asked again. */
+const GROUPS_RETRY_MS = 5000
 
 export interface Entry {
   key: string
@@ -139,6 +141,8 @@ export function Wall<T extends LibraryItem>({ library, startKey, startId, descri
   const start = useRef<Place | null>(null)
   if (!start.current) start.current = startingPlace(library, startKey, startId)
   const [groups, setGroups] = useState<Group[] | null>(library.cachedGroups())
+  /** The category list could not be fetched (none known from before): asked again, and Tamam retries. */
+  const [groupsFailed, setGroupsFailed] = useState(false)
   const [place, setPlace] = useState<Place>(start.current)
   const [still, setStill] = useState(false)
   const [pressed, setPressed] = useState(0)
@@ -169,6 +173,8 @@ export function Wall<T extends LibraryItem>({ library, startKey, startId, descri
   const col = index % COLS
   const rows = Math.ceil(total / COLS)
   const failed = !!list && !!list.error && !item
+  // Without the category list and with no film to show, the band says so and Tamam asks again.
+  const groupsRetry = groupsFailed && !groups && !item
 
   // The column the plate can really be on: an empty, failed or unanswered list keeps it on the category.
   let column = place.column
@@ -176,17 +182,35 @@ export function Wall<T extends LibraryItem>({ library, startKey, startId, descri
 
   // --- loading --------------------------------------------------------------------------------------
 
+  const fetchGroups = () => {
+    setGroupsFailed(false)
+    library.loadGroups().then(setGroups, () => setGroupsFailed(true))
+  }
+
   useEffect(() => {
     // Continue watching and the list change while the viewer is away; the long lists do not.
     library.list(CONTINUE).stale = true
     library.list(LIST).stale = true
     library.home(true).catch(() => {})
-    library.loadGroups().then(setGroups, () => {})
+    fetchGroups()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [library])
 
   useServerEvent('catalog', () => {
     library.dropAll()
-    library.loadGroups().then(setGroups, () => {})
+    fetchGroups()
+  })
+
+  // As on the live screen: a failed category list is asked again every few seconds, and at once when
+  // the event stream is back after a drop.
+  useEffect(() => {
+    if (!groupsFailed) return
+    const timer = setTimeout(fetchGroups, GROUPS_RETRY_MS)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groupsFailed])
+  useServerEvent('hello', () => {
+    if (groupsFailed) fetchGroups()
   })
 
   useServerEvent('favorites', (event) => {
@@ -371,8 +395,10 @@ export function Wall<T extends LibraryItem>({ library, startKey, startId, descri
         else if (col < COLS - 1 && index + 1 < total) moveTo({ key, index: index + 1, column: 'grid' }, isStill)
         return true
       case 'ok':
-        if (column === 'category') toGrid()
-        else if (item) open(item, index)
+        if (column === 'category') {
+          if (groupsRetry) fetchGroups()
+          toGrid()
+        } else if (item) open(item, index)
         return true
       case 'okLong':
         if (column === 'grid' && item) toggleList(item)
@@ -431,11 +457,10 @@ export function Wall<T extends LibraryItem>({ library, startKey, startId, descri
               if (pointerMoved(event) && pointer && onLine && (column !== 'grid' || i !== index)) moveTo({ key, index: i, column: 'grid' }, true)
             }}
             onClick={() => {
+              // One click plays the film under the pointer, on the line or not (DESIGN.md 5.3).
               const target = list.items[i]
-              if (onLine && target) {
-                moveTo({ key, index: i, column: 'grid' }, true)
-                open(target, i)
-              } else moveTo({ key, index: i, column: 'grid' }, true)
+              moveTo({ key, index: i, column: 'grid' }, true)
+              if (target) open(target, i)
             }}
           >
             <Poster item={list.items[i]} size="tile" />
@@ -452,6 +477,7 @@ export function Wall<T extends LibraryItem>({ library, startKey, startId, descri
 
   let note: string | null = null
   if (entry && failed) note = (list && list.error && list.error.message) || copy.serverUnreachable
+  else if (groupsRetry) note = copy.serverUnreachable
   else if (entry && list && list.ready && total === 0) {
     note = key === LIST ? libraryCopy.listEmpty(library.kind) : key === CONTINUE ? libraryCopy.continueEmpty(library.kind) : libraryCopy.empty(library.kind)
   } else if (loading && slow) note = libraryCopy.loading
@@ -463,7 +489,7 @@ export function Wall<T extends LibraryItem>({ library, startKey, startId, descri
       { cap: 'Uzun bas', text: item.favorite ? libraryCopy.removeFromList : libraryCopy.addToList },
     ]
   } else if (column === 'category') {
-    if (failed) hints = [{ cap: 'Tamam', text: copy.retryHint }]
+    if (failed || groupsRetry) hints = [{ cap: 'Tamam', text: copy.retryHint }]
     else if (total) hints = [{ cap: 'Tamam', text: categoryHint }]
   }
 
@@ -472,7 +498,10 @@ export function Wall<T extends LibraryItem>({ library, startKey, startId, descri
       <Band />
       <div
         className="films-clip"
-        onWheel={(event) => moveRow(event.deltaY > 0 ? 1 : -1, true)}
+        onWheel={(event) => {
+          const notches = wheelNotches(event)
+          if (notches) moveRow(notches, true)
+        }}
       >
         <div className="films-strip" ref={stripRef} data-row={row} data-rows={rows}>{tiles}</div>
       </div>
@@ -488,7 +517,7 @@ export function Wall<T extends LibraryItem>({ library, startKey, startId, descri
           still={still}
           listKey="categories"
           onPoint={(i) => {
-            if (i !== null) lastPointedCategory.current = i
+            lastPointedCategory.current = i
           }}
           onPick={(i) => {
             if (i === catIndex) moveTo({ key, index, column: 'category' }, true)
