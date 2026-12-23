@@ -62,9 +62,9 @@ run('G3 a phone takes the stream; the television never takes it back by itself',
   expect(true, `the phone plays ${channel.name} (${Date.now() - tookAt} ms after the tap)`)
 
   const taken = await until(() => playerState(tv.page), (s) => !!s && s.state === 'taken', { what: 'the television taken state', timeout: 15000, every: 100 })
-  expect(/ başka ekranda açıldı$/.test(taken.value.row || ''), `the television says "${taken.value.row}" (${Date.now() - tookAt} ms after the tap)`)
+  expect(/( başka ekranda açıldı|^Yayın telefona alındı)$/.test(taken.value.row || ''), `the television says "${taken.value.row}" (${Date.now() - tookAt} ms after the tap)`)
   const hint = await tv.page.evaluate(() => (document.querySelector('.hint') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim())
-  expect(/Tamam\s*burada devam et/.test(hint), `with one action: "${hint}"`)
+  expect(/Tamam\s*(.+ ile )?burada devam et/.test(hint), `with one action: "${hint}"`)
 
   const watch = watchRelay(base)
   const reloadsAtTaken = taken.value.reloads

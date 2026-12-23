@@ -7,8 +7,8 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../../../shared/api'
 import { copy } from '../../../shared/copy'
 import { playbackDiagnostics } from '../../../shared/playback-diagnostics'
-import type { ChannelDetail, Programme } from '../../../shared/types'
-import { nav, player, useKeys, usePlayer, useStore, type ScreenProps, type TvKeyEvent } from '../../app'
+import type { ChannelDetail, Device, PlayItem, Programme, StreamRef } from '../../../shared/types'
+import { nav, player, useKeys, usePlayer, useSession, useStore, type ScreenProps, type TvKeyEvent } from '../../app'
 import { FAVORITES, listFor } from '../../player/lists'
 import { Band, HintRow, toast } from '../../ui'
 import { Banner } from './Banner'
@@ -27,8 +27,35 @@ function seekStep(repeat: number): number {
   return 120
 }
 
-/** The fallback line is said once per start, even when the screen is re-created. */
-let toldFallbackFor = 0
+/** The fallback line is said once per start and version, even when the screen is re-created. */
+let toldFallbackFor = ''
+
+/** What an item is called in a sentence: an episode and a channel's version keep their label ("S01 B03", "RAW"). */
+function titleOf(item: PlayItem): string {
+  const labelled = !!item.label && (item.kind === 'episode' || (item.kind === 'live' && item.label !== 'Standart'))
+  return labelled ? `${item.name} ${item.label}` : item.name
+}
+
+/**
+ * Who has the stream now (DESIGN.md 9): "Yayın telefona alındı" when a phone took it; otherwise
+ * "{name} başka ekranda açıldı". The server knows an episode (or a film missing from the catalogue)
+ * only by a generic word: the taking screen's own report names it once it arrives.
+ */
+function takenLine(by: StreamRef | null, devices: Device[], selfId: string | null): string {
+  const onAir = devices.filter((d) => d.id !== selfId && !!d.state && !!d.state.item && d.state.status !== 'idle' && d.state.status !== 'error')
+  const same = (d: Device) => !!by && !!d.state && !!d.state.item && d.state.item.kind === by.kind && String(d.state.item.id) === String(by.id)
+  const taker = by ? onAir.filter(same)[0] : onAir.length === 1 ? onAir[0] : undefined
+  if (taker && taker.kind === 'phone') return copy.takenByPhone
+  const item = taker && taker.state ? taker.state.item : null
+  const generic = !by || !by.name || by.kind === 'episode' || by.name === 'Film' || /^\d+$/.test(by.name)
+  const name = item && generic ? titleOf(item) : by ? by.name : ''
+  return name ? copy.takenElsewhere(name) : playerCopy.takenSomewhere
+}
+
+function TakenRow({ by }: { by: StreamRef | null }) {
+  const session = useSession()
+  return <div className="tv-row player-row" data-row>{takenLine(by, session.devices, session.device ? session.device.id : null)}</div>
+}
 
 /** The catalogue entry of the channel on air (figures, measured rate) and its guide, refreshed while the banner shows. */
 function useChannelFacts(id: string | null, variantId: number | undefined, watching: boolean): { channel: ChannelDetail | null; programmes: Programme[] } {
@@ -113,8 +140,9 @@ export function PlayerScreen({ params }: ScreenProps<'player'>) {
 
   // "{istenen} açılmadı, {açılan} açıldı": once, as a toast at the player's place.
   useEffect(() => {
-    if (snapshot.fallback && toldFallbackFor !== snapshot.startedAt) {
-      toldFallbackFor = snapshot.startedAt
+    const told = snapshot.fallback ? `${snapshot.startedAt}:${snapshot.fallback.opened}` : ''
+    if (snapshot.fallback && toldFallbackFor !== told) {
+      toldFallbackFor = told
       toast(copy.versionFellBack(snapshot.fallback.wanted, snapshot.fallback.opened))
     }
   }, [snapshot.fallback, snapshot.startedAt])
@@ -222,14 +250,17 @@ export function PlayerScreen({ params }: ScreenProps<'player'>) {
   }
 
   if (state === 'taken' || state === 'failed') {
-    const text = state === 'taken' ? copy.takenElsewhere(snapshot.takenBy ? snapshot.takenBy.name : item ? item.name : '') : snapshot.error || copy.channelDead
+    // Tamam in `taken` starts this screen's own item again: the hint names it.
+    const action = state === 'taken' ? (item ? playerCopy.continueHereWith(item.name) : playerCopy.continueHere) : copy.retryHint
     return (
       <div className="player-screen" {...root}>
         <div className="tv-backdrop" />
         <div className="tv-wordmark">Bam</div>
         <Band />
-        <div className="tv-row player-row" data-row>{text}</div>
-        <HintRow hints={[{ cap: 'Tamam', text: state === 'taken' ? playerCopy.continueHere : copy.retryHint }]} left={132} top={964} />
+        {state === 'taken'
+          ? <TakenRow by={snapshot.takenBy} />
+          : <div className="tv-row player-row" data-row>{snapshot.error || copy.channelDead}</div>}
+        <HintRow hints={[{ cap: 'Tamam', text: action }]} left={132} top={964} />
       </div>
     )
   }

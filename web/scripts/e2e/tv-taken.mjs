@@ -33,7 +33,7 @@ run('television player: another screen takes the stream; the television never ta
   console.log(`  ..  the first television showed the taken state ${Date.now() - took} ms after the second was asked`)
   expect(/ başka ekranda açıldı$/.test(taken.value.row || ''), `the row says "${taken.value.row}"`)
   const hint = await one.page.evaluate(() => (document.querySelector('.hint') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim())
-  expect(hint === 'Tamamburada devam et' || hint === 'Tamam burada devam et', `the hint says "${hint}"`)
+  expect(/^Tamam\s*(.+ ile )?burada devam et$/.test(hint), `the hint says "${hint}"`)
   // Chrome keeps `currentSrc` after the source is removed; an empty element has no src attribute,
   // no <source> child and networkState NETWORK_EMPTY (0).
   const video = await one.page.evaluate(() => {

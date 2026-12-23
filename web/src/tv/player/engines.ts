@@ -77,6 +77,52 @@ export function attachFile(video: HTMLVideoElement, url: string): Attachment {
   }
 }
 
+/** What the server answered for a stream address: `status` 0 when it did not answer in time. */
+export interface ProbeAnswer {
+  status: number
+  /** The JSON error of a refusal ({ error, code, by }), else null. */
+  body: unknown
+}
+
+/**
+ * Asks for the first two bytes of a film with the same token, to read the answer a <video> element
+ * cannot: 404, 409, 502, 507 and their Turkish sentences. XMLHttpRequest, because it has a timeout
+ * on Chromium 53 (fetch cannot be cancelled there).
+ */
+export function probeFile(url: string, timeoutMs: number): Promise<ProbeAnswer> {
+  return new Promise((resolve) => {
+    let done = false
+    const finish = (status: number, body: unknown) => {
+      if (done) return
+      done = true
+      resolve({ status, body })
+    }
+    try {
+      const xhr = new XMLHttpRequest()
+      xhr.open('GET', url)
+      xhr.setRequestHeader('Range', 'bytes=0-1')
+      xhr.timeout = timeoutMs
+      xhr.onload = () => {
+        let body: unknown = null
+        if (xhr.status >= 400) {
+          try {
+            body = JSON.parse(xhr.responseText)
+          } catch {
+            body = null
+          }
+        }
+        finish(xhr.status, body)
+      }
+      xhr.onerror = () => finish(0, null)
+      xhr.ontimeout = () => finish(0, null)
+      xhr.onabort = () => finish(0, null)
+      xhr.send()
+    } catch {
+      finish(0, null)
+    }
+  })
+}
+
 // --- mpegts.js -------------------------------------------------------------------------------
 
 type MpegtsLib = typeof Mpegts

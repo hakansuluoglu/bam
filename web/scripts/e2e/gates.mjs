@@ -25,6 +25,8 @@ const GATES = [
   { id: 'g06', file: 'g06-recover.mjs', what: 'frozen then cut feed recovers by itself' },
   { id: 'g08', file: 'g08-film.mjs', what: 'film plays, seeks, resumes; starts after live' },
   { id: 'g09', file: 'g09-hidden.mjs', what: 'hiding frees the connection, showing resumes' },
+  { id: 'film-reload', file: 'g-film-reload.mjs', what: 'a film reloaded automatically keeps its place and resume entry' },
+  { id: 'cannot-open', file: 'g-cannot-open.mjs', what: 'a film or channel that cannot open ends in a message' },
   { id: 'g10', file: 'g10-budgets.mjs', what: 'budgets on every screen; no console errors in G1 to G9' },
 ]
 

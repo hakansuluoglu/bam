@@ -7,9 +7,13 @@
 //     MSE only when that cannot play, and on a television only from Chromium 68.
 //   * Watchdog (docs/research/webos-playback.md, with its verification): `currentTime` polled every
 //     2 s; frozen 10 s with readyState < 3, or 20 s otherwise, means reload; `ended`, `error` and a
-//     pause nobody asked for mean reload; `stalled` and `waiting` are ignored. Back-off 2 s to 15 s,
-//     unlimited, refilled after 10 s of forward playback. Every reload uses the same token; only a
-//     deliberate start makes a new one.
+//     pause nobody asked for mean reload; `stalled` and `waiting` are ignored. Back-off 2 s to 15 s
+//     for the first minute, then 30 s and 60 s, unlimited (a provider that is down is not asked
+//     every 15 s all night), refilled after 10 s of forward playback. Every reload uses the same
+//     token; only a deliberate start makes a new one. A film reloads where it was.
+//   * A start that never shows a picture ends in a sentence, not in "Açılıyor" for ever: a film
+//     after a few attempts (the server's own answer read with a two-byte request), a channel when
+//     every version is dead, or when this set cannot play any version the server delivers.
 //   * Taken: a `taken` event about this channel, or a check before a retry, that says this token
 //     lost the connection stops everything; nothing retries until the viewer asks (`restart`).
 //
@@ -25,10 +29,10 @@ import {
 import { nativeTransport, playbackDiagnostics, type PlaybackDiagnostics } from '../../shared/playback-diagnostics'
 import { rememberFile } from '../../shared/played-files'
 import type { Session } from '../../shared/session'
-import { episodeItem, isSameStream, liveItem, mayRetry, movieItem, newPlayToken, streamUrl } from '../../shared/stream'
-import type { Channel, Command, PlayItem, StreamRef } from '../../shared/types'
+import { episodeItem, isSameStream, liveItem, mayRetry, movieItem, newPlayToken, streamUrl, versionStreamUrl } from '../../shared/stream'
+import type { Channel, Command, DeviceStatus, PlayItem, StreamRef } from '../../shared/types'
 import { engineRequest, mseAllowed, nativeLiveType, plexApplies, type LiveEngine } from './caps'
-import { attachFile, attachMse, attachNativeLive, loadMpegts, preloadMpegts, type Attachment } from './engines'
+import { attachFile, attachMse, attachNativeLive, loadMpegts, preloadMpegts, probeFile, type Attachment } from './engines'
 import { installLaunchPull } from './launch'
 import { FAVORITES, RECENT, dropLists, listFor, loadGroups, staleLists, updateChannelEverywhere } from './lists'
 
@@ -47,8 +51,18 @@ const STARTUP_FILE_MS = 30000
 /** Watchdog ticks of a frozen `currentTime`: 5 x 2 s while readyState < 3, twice that when the element claims to have data. */
 const FROZEN_TICKS_EMPTY = 5
 const FROZEN_TICKS_FULL = 10
-const BACKOFF_MS = [2000, 4000, 8000, 15000]
+const BACKOFF_MS = [2000, 4000, 8000, 15000, 15000, 15000, 30000, 30000, 60000]
 const STABLE_MS = 10000
+/** The two-byte request after a film failed without a picture waits longer than the server waits for the provider (12 s). */
+const PROBE_MS = 20000
+/** Attempts of a film without a picture before the screen says it does not open (the phone player stops after as many). */
+const FILM_COLD_LIMIT = 3
+/** Live: failures without a picture on one version the server delivers before the next version is tried. */
+const VERSION_COLD_LIMIT = 2
+/** Live: failures without a picture while the server delivers no version of the channel. */
+const LIVE_COLD_LIMIT = 4
+/** A packager nobody fetched from this long has no phone behind it (a phone asks every 2 s). */
+const HLS_IDLE_S = 6
 /** Two native failures this soon after the first picture move the channel to mpegts.js (where it may run). */
 const NATIVE_EARLY_MS = 10000
 /** Starts closer together than RAPID_MS (stepping through channels) wait ZAP_SETTLE_MS before asking for the stream. */
@@ -67,9 +81,23 @@ const REPORT_WAIT_MS = 1500
 
 const UNPLAYABLE = 'Bu yayın bu ekranda açılamıyor'
 const DEAD = 'Bu kanal şu an açılmıyor'
+const filmDead = (item: PlayItem) => (item.kind === 'episode' ? 'Bu bölüm şu an açılmıyor' : 'Bu film şu an açılmıyor')
+const filmUnplayable = (item: PlayItem) => (item.kind === 'episode' ? 'Bu bölüm bu ekranda açılamıyor' : 'Bu film bu ekranda açılamıyor')
+/** Another screen with this status has something on air. A pause does not hold the television back for ever. */
+const onAirStatus = (status: DeviceStatus) => status === 'playing' || status === 'loading' || status === 'buffering'
 
 interface Play {
   item: PlayItem
+  /** The item as this start asked for it: `item` follows the version the server really opened. */
+  asked: PlayItem
+  /** Live: one version asked for by its own address (/live/e) after this set could not play another; null: the channel's address. */
+  entry: number | null
+  /** Failures without a picture since the last picture, on this version and engine (films: attempts and refused requests). */
+  coldFails: number
+  /** Films: attempts the server served while the element said it cannot decode them. */
+  undecodable: number
+  /** The element's error code (MEDIA_ERR_*) of the current attach; 0 when none. */
+  elementError: number
   token: string
   origin: PlayOrigin
   groupId: string | null
@@ -146,6 +174,8 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
   let nativeUnsupported = false
   /** Channels whose native playback failed twice right after the first picture: mpegts.js for the rest of the session. */
   const mseChannels: Record<string, boolean> = {}
+  /** Versions the server delivered and this set showed no picture of: skipped for the rest of the session. */
+  const badVersions: Record<number, boolean> = {}
 
   let attachTimer: ReturnType<typeof setTimeout> | null = null
   let retryTimer: ReturnType<typeof setTimeout> | null = null
@@ -268,7 +298,8 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     if (!live) rememberFile(item)
     const choice = live ? chooseEngine(item) : { engine: 'native' as LiveEngine, reason: 'auto' as Play['reason'] }
     const p: Play = {
-      item, token: newPlayToken(), origin, groupId, live, channel,
+      item, asked: item, entry: null, coldFails: 0, undecodable: 0, elementError: 0,
+      token: newPlayToken(), origin, groupId, live, channel,
       engine: choice.engine, reason: choice.reason, retries: 0, reloads: 0, everPlayed: false, firstFrameAt: 0,
       earlyNativeFails: 0, coldNativeFails: 0, failing: false, streamEnded: false,
       resumeAt: live ? 0 : item.position || 0, lastPosition: live ? 0 : item.position || 0, duration: 0,
@@ -330,6 +361,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     p.streamEnded = false
     p.pauseKicked = false
     p.deliberate = false
+    p.elementError = 0
     frozenTicks = 0
     stillTicks = 0
     lastWatchTime = -1
@@ -344,10 +376,13 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
       playVideo(id)
       return
     }
+    // The channel's address lets the server fall back to another version; after this set failed on
+    // the versions it delivered, one version by its own address (same token: a change of version after a failure).
+    const liveUrl = (form: 'ts-native' | 'ts') => (p.entry !== null ? versionStreamUrl(p.entry, p.token, form) : streamUrl(p.item, p.token, form))
     if (p.engine === 'native') {
       const type = nativeLiveType()
       diag({ nativeType: type, transportApplied: plexApplies() })
-      attachment = attachNativeLive(video, streamUrl(p.item, p.token, 'ts-native'), type, () => {
+      attachment = attachNativeLive(video, liveUrl('ts-native'), type, () => {
         // A source child fails on its <source>; the element's own `error` stays null. A desktop
         // browser skips a type its canPlayType rejects, so there an empty answer means "cannot
         // play here" rather than a broken stream. On webOS canPlayType is not believed (the
@@ -365,7 +400,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     loadMpegts().then(
       (lib) => {
         if (id !== attachId || play !== p) return
-        attachment = attachMse(lib, video, streamUrl(p.item, p.token, 'ts'), {
+        attachment = attachMse(lib, video, liveUrl('ts'), {
           onError: (kind, detail, status) => failure(id, `mse ${kind} ${detail}${status ? ` ${status}` : ''}`, status),
           onEnd: () => {
             if (id !== attachId) return
@@ -430,14 +465,17 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     startupTimer = null
     lastWatchTime = video.currentTime
     lastProgressTime = video.currentTime
+    p.coldFails = 0
+    p.undecodable = 0
     const engine = attachment.kind
     if (!p.everPlayed) {
       p.everPlayed = true
       set({ state: 'playing', engine, openedInMs: now - snapshot.startedAt, video: pictureSize() })
-      if (p.live) checkVersion(p)
     } else {
       set({ state: 'playing', engine, video: pictureSize() || snapshot.video })
     }
+    // After every attach: a reload may land on another version than the one before.
+    if (p.live) checkVersion(p)
     diag({ engine, reconnecting: false })
   }
 
@@ -455,7 +493,8 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
         }
         const apply = (label: string) => {
           if (play !== p || !label) return
-          const wanted = p.item.label || ''
+          // Compared with what the start asked for, so a second change (or the way back) is said right.
+          const wanted = p.asked.label || ''
           p.item = Object.assign({}, p.item, { variantId: opened, label })
           set({ item: p.item, fallback: wanted && wanted !== label ? { wanted, opened: label } : null })
         }
@@ -481,7 +520,11 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     if (snapshot.state === 'taken' || snapshot.state === 'failed' || snapshot.state === 'idle') return
     p.failing = true
     const shownAt = p.firstFrameAt
-    if (!p.live && shownAt) p.lastPosition = video.currentTime
+    if (!p.live) {
+      if (shownAt) p.lastPosition = currentPosition(p)
+      // The reload starts the film where it was, not at 0:00 (and the server keeps that position).
+      p.resumeAt = p.lastPosition
+    }
     teardown()
 
     if (p.live && p.engine === 'native') {
@@ -506,69 +549,143 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     }
     p.reloads += 1
     diag({ reloads: p.reloads, lastFailure: reason, reconnecting: p.everPlayed })
+    if (!shownAt) p.coldFails += 1
     if (p.live && p.engine === 'native') {
       if (shownAt && Date.now() - shownAt <= NATIVE_EARLY_MS) p.earlyNativeFails += 1
       if (!shownAt) p.coldNativeFails += 1
       if (p.earlyNativeFails >= 2) toMse(p, true)
     }
     if (snapshot.state === 'playing') set({ state: 'buffering' })
+    later(p, status, !shownAt)
+  }
+
+  /** The next automatic attempt, after the back-off. */
+  const later = (p: Play, status: number, cold: boolean) => {
     const delay = BACKOFF_MS[Math.min(p.retries, BACKOFF_MS.length - 1)]
     p.retries += 1
     retryTimer = setTimeout(() => {
       retryTimer = null
-      retry(p, status)
+      retry(p, status, cold)
     }, delay)
   }
 
   /**
    * The television's own player could not play this channel: mpegts.js from the next attempt (same
    * token), when it is allowed here and no engine was chosen by hand. `remember`: for the rest of the session.
+   * Returns whether the engine changed.
    */
-  const toMse = (p: Play, remember: boolean) => {
-    if (p.engine !== 'native' || p.reason !== 'auto' || !mseAllowed()) return
+  const toMse = (p: Play, remember: boolean): boolean => {
+    if (p.engine !== 'native' || p.reason !== 'auto' || !mseAllowed()) return false
     if (remember) mseChannels[p.item.id] = true
     p.engine = 'mse'
     p.reason = 'fallback'
     diag({ engine: 'mse', reason: 'fallback', nativeType: null, transportApplied: false })
+    return true
   }
 
-  /** Before any automatic retry: has another screen taken the connection, is the channel dead? */
-  const retry = (p: Play, status: number) => {
+  /**
+   * Before any automatic retry: has another screen taken the connection, is it dead? `cold`: the
+   * attempt before ended without a picture.
+   */
+  const retry = (p: Play, status: number, cold: boolean) => {
     if (play !== p) return
+    const mine = epoch
     mayRetry(p.token).then((check) => {
-      if (play !== p) return
+      if (play !== p || epoch !== mine) return
       if (!check.retry) {
         enterTaken(p, check.by)
         return
       }
-      if (p.live && !p.everPlayed) {
-        // Never showed a picture. The server answers 502/404 only after every version failed; a
-        // <video> cannot read that status, so the versions' resting marks tell instead.
-        if (status === 502 || status === 404) {
+      if (!p.live && cold) retryFilm(p, mine)
+      else if (p.live && !p.everPlayed) retryLiveStart(p, status, mine)
+      else attach(p)
+    })
+  }
+
+  /**
+   * A film failed without a picture. A <video> cannot read the server's answer, so the same address
+   * is asked for two bytes with the same token: taken, gone, the server's disk, the provider refusing,
+   * or served (then this set could not play what it got).
+   */
+  const retryFilm = (p: Play, mine: number) => {
+    probeFile(streamUrl(p.item, p.token, 'file'), PROBE_MS).then((answer) => {
+      if (play !== p || epoch !== mine) return
+      const body = (answer.body && typeof answer.body === 'object' ? answer.body : {}) as { error?: unknown; by?: unknown }
+      if (answer.status === 409) {
+        enterTaken(p, body.by && typeof body.by === 'object' ? (body.by as StreamRef) : null)
+        return
+      }
+      // Not in the catalogue, or the server cannot keep a copy: no retry changes that. The server's sentence.
+      if (answer.status === 404 || answer.status === 500 || answer.status === 507) {
+        enterFailed(p, typeof body.error === 'string' && body.error ? body.error : filmDead(p.item))
+        return
+      }
+      if (answer.status >= 200 && answer.status < 300) {
+        // The server has it. An element that said it cannot decode it, twice, before any picture.
+        if (p.elementError === 3 || p.elementError === 4) p.undecodable += 1
+        if (!p.everPlayed && p.undecodable >= 2) enterFailed(p, filmUnplayable(p.item))
+        else if (p.coldFails >= FILM_COLD_LIMIT) enterFailed(p, filmDead(p.item))
+        else attach(p)
+        return
+      }
+      // Refused (the provider has no working copy), or no answer: one more attempt without a picture.
+      p.coldFails += 1
+      if (p.coldFails >= FILM_COLD_LIMIT) {
+        enterFailed(p, filmDead(p.item))
+        return
+      }
+      later(p, 0, true)
+    })
+  }
+
+  /**
+   * A live start that never showed a picture failed. The server answers 502/404 only after every
+   * version failed; a <video> cannot read that status, so the versions' resting marks tell instead.
+   * When the server delivers a version and this set still shows nothing, the next version is tried
+   * by its own address; when none is left, this set cannot play the channel.
+   */
+  const retryLiveStart = (p: Play, status: number, mine: number) => {
+    if (status === 502 || status === 404) {
+      enterFailed(p, DEAD)
+      return
+    }
+    api.channel(p.item.id).then(
+      (channel) => {
+        if (play !== p || epoch !== mine) return
+        p.channel = channel
+        if (channel.variants.length && channel.variants.every((v) => v.resting)) {
           enterFailed(p, DEAD)
           return
         }
-        api.channel(p.item.id).then(
-          (channel) => {
-            if (play !== p) return
-            p.channel = channel
-            if (channel.variants.length && channel.variants.every((v) => v.resting)) {
-              enterFailed(p, DEAD)
-              return
-            }
-            // Twice no picture while the server holds the channel for us and a version works:
-            // this set's own player cannot play it.
-            if (p.coldNativeFails >= 2) toMse(p, false)
-            attach(p)
-          },
-          () => {
-            if (play === p) attach(p)
-          },
-        )
-        return
-      }
-      attach(p)
-    })
+        // Twice no picture from the television's own player: mpegts.js, where it may run, counts afresh.
+        if (p.coldNativeFails >= 2 && toMse(p, false)) p.coldFails = 0
+        // What the server delivers for this channel right now: the stream itself is fine there.
+        const held = channel.playing && channel.playing.state === 'live' ? Number(channel.playing.key) : null
+        const failedOn = p.entry !== null ? p.entry : held
+        if (held !== null && failedOn !== null && (p.coldFails >= VERSION_COLD_LIMIT || badVersions[failedOn])) {
+          badVersions[failedOn] = true
+          const next = channel.variants.filter((v) => !badVersions[v.id] && !v.resting)[0]
+          if (!next) {
+            // Tamam tries every version again.
+            for (const v of channel.variants) delete badVersions[v.id]
+            enterFailed(p, UNPLAYABLE)
+            return
+          }
+          p.entry = next.id
+          p.coldFails = 0
+          p.retries = 0
+        } else if (held === null && p.coldFails >= LIVE_COLD_LIMIT) {
+          enterFailed(p, DEAD)
+          return
+        }
+        attach(p)
+      },
+      () => {
+        if (play !== p || epoch !== mine) return
+        if (p.coldFails >= LIVE_COLD_LIMIT) enterFailed(p, DEAD)
+        else attach(p)
+      },
+    )
   }
 
   const enterTaken = (p: Play, by: StreamRef | null) => {
@@ -659,8 +776,11 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     else failure(attachId, 'ended early')
   })
   video.addEventListener('error', () => {
-    if (!ours()) return
-    failure(attachId, `element error ${video.error ? video.error.code : 0}`)
+    const p = ours()
+    if (!p) return
+    const code = video.error ? video.error.code : 0
+    if (!p.failing) p.elementError = code
+    failure(attachId, `element error ${code}`)
   })
   video.addEventListener('seeking', () => {
     seekingSince = Date.now()
@@ -794,6 +914,8 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
       if (suspended !== p || play) return
       p.everPlayed = false
       p.retries = 0
+      p.coldFails = 0
+      p.undecodable = 0
       restore({ state: 'starting', startedAt: Date.now() })
       attach(p)
     }
@@ -804,17 +926,32 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     // The relay's `holding` alone cannot tell: it also lists channels the server keeps warm with
     // nobody watching (90 s after a voice request, 20 s after the last viewer). Someone else has the
     // connection when this token was taken, when a live stream has a viewer (ours ended on hiding),
-    // or when another screen says it is playing.
+    // when another screen says it is playing, opening or refilling something, or when another
+    // screen's film is still held (a paused film counts for the server's few minutes). Coming back
+    // to the very version another screen watches only joins it: that is no reason to stay away.
     Promise.all([api.streamCheck(p.token), api.relayStatus().then((status) => status, () => null)]).then(
       ([check, status]) => {
         if (suspended !== p || play) return
-        const own = (h: StreamRef) => h.kind === p.item.kind && String(h.id) === String(p.item.id)
-        const others = check.holding.filter((h) => !own(h))
-        const watched = status ? status.live.filter((s) => s.viewers > 0 && s.state !== 'closed') : []
+        // The version this screen asks for first when it comes back (its address prefers the version
+        // the start asked for): another screen on that very version is only joined.
+        const entry = p.entry !== null ? p.entry : p.asked.variantId
+        const joins = (kind: string, id: string, entryId: number | undefined) =>
+          kind === p.item.kind && String(id) === String(p.item.id) && (!p.live || entryId === undefined || entryId === entry)
+        const others = check.holding.filter((h) => !joins(h.kind, h.id, h.entryId))
+        // A packager nobody fetched from lately has no phone behind it; it lingers for 30 s.
+        const packagers = status ? (status.hls as Array<{ entryId?: number; idleSeconds?: number }>) : []
+        const idlePackager = (key: string) => packagers.some((h) => String(h.entryId) === key && (h.idleSeconds || 0) >= HLS_IDLE_S)
+        const watched = status
+          ? status.live.filter((s) => s.viewers > 0 && s.state !== 'closed' && !(p.live && s.key === String(entry)) && !(s.viewers === 1 && idlePackager(s.key)))
+          : []
         const state = session.state.get()
         const me = state.device ? state.device.id : null
-        const elsewhere = state.devices.filter((d) => d.id !== me && d.online && !!d.state && !!d.state.item && d.state.status === 'playing')[0]
-        if (!check.taken && !watched.length && !elsewhere) {
+        const elsewhere = state.devices.filter((d) => {
+          const item = d.state ? d.state.item : null
+          return d.id !== me && d.online && !!item && !!d.state && onAirStatus(d.state.status) && !joins(item.kind, item.id, item.variantId)
+        })[0]
+        const film = others.filter((h) => h.kind !== 'live')[0]
+        if (!check.taken && !watched.length && !elsewhere && !film) {
           go()
           return
         }
@@ -822,6 +959,8 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
         if (elsewhere && elsewhere.state && elsewhere.state.item) {
           const item = elsewhere.state.item
           by = { kind: item.kind, id: item.id, name: item.name }
+        } else if (film) {
+          by = film
         } else if (watched.length) {
           by = check.holding.filter((h) => String(h.entryId) === String(watched[0].key))[0] || others[0] || null
         } else {
@@ -986,7 +1125,8 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     restart() {
       const p = play || suspended
       if (!p) return
-      const item = p.live ? p.item : Object.assign({}, p.item, { position: Math.round(currentPosition(p)) })
+      // Live: the version the start asked for (the server falls back again if it must).
+      const item = p.live ? p.asked : Object.assign({}, p.item, { position: Math.round(currentPosition(p)) })
       start(item, 'here', p.groupId, p.channel)
     },
     handleCommand(command) {
