@@ -28,7 +28,7 @@ const version = (() => {
   }
 })()
 
-const log = (message: string) => console.log(`${new Date().toISOString().slice(11, 19)} ${message}`)
+const log = (message: string) => console.log(`${new Date().toLocaleTimeString('tr-TR', { hour12: false })} ${message}`)
 
 const state = new State(join(dataDir, 'state.json'))
 const catalog = new Catalog()
@@ -43,6 +43,7 @@ const relay = new Relay({
   userAgent: USER_AGENT,
   selfBase: () => `http://127.0.0.1:${port}`,
   hlsDir: process.env.HLS_DIR,
+  vodDir: process.env.VOD_DIR ?? join(dataDir, 'vod'),
   ffmpeg: process.env.FFMPEG,
   log,
 })

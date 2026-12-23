@@ -5,9 +5,9 @@ import { mkdirSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { Readable } from 'node:stream'
 import { UpstreamGate } from './gate.ts'
 import { LiveError, type LiveOptions, LiveSession, type LiveStats } from './live.ts'
+import { VodError, VodFile, type VodOptions, parseRange } from './vod.ts'
 
 export interface RelayDeps {
   /** Provider link of a live entry. */
@@ -21,6 +21,9 @@ export interface RelayDeps {
   selfBase: () => string
   ffmpeg?: string
   hlsDir?: string
+  /** Where the copy of the film being watched is kept. */
+  vodDir?: string
+  vod?: Partial<VodOptions>
   log?: (message: string) => void
 }
 
@@ -30,14 +33,6 @@ interface Hls {
   child: ChildProcess
   lastHit: number
   timer: NodeJS.Timeout
-}
-
-interface Vod {
-  key: string
-  aborts: Set<AbortController>
-  release: (() => void) | null
-  idle: NodeJS.Timeout | null
-  bytes: number
 }
 
 const BAD_FOR_MS = 3 * 60_000
@@ -51,7 +46,8 @@ export class Relay {
   /** Entries that just failed, with the time they may be tried again. */
   private bad = new Map<number, { until: number; reason: string }>()
   private hls = new Map<number, Hls>()
-  private vod: Vod | null = null
+  private vodFile: VodFile | null = null
+  private vodTimer: NodeJS.Timeout | null = null
   private readonly log: (message: string) => void
 
   constructor(deps: RelayDeps) {
@@ -151,7 +147,7 @@ export class Relay {
     return {
       holding: this.gate.holding(),
       live: this.current(),
-      vod: this.vod ? { key: this.vod.key, requests: this.vod.aborts.size, bytes: this.vod.bytes } : null,
+      vod: this.vodFile ? { key: this.vodFile.key, connected: this.vodFile.connected, size: this.vodFile.total, fetched: this.vodFile.bytesFetched, opens: this.vodFile.opens } : null,
       hls: [...this.hls.values()].map((h) => ({ entryId: h.entryId, idleSeconds: Math.round((Date.now() - h.lastHit) / 1000) })),
       resting: [...this.bad].map(([entryId, b]) => ({ entryId, reason: b.reason, seconds: Math.max(0, Math.round((b.until - Date.now()) / 1000)) })),
     }
@@ -160,7 +156,8 @@ export class Relay {
   async closeAll(): Promise<void> {
     for (const id of [...this.hls.keys()]) this.stopHls(id)
     await Promise.all([...this.sessions.values()].map((s) => s.close('server is stopping')))
-    this.stopVod('server is stopping')
+    if (this.vodTimer) clearInterval(this.vodTimer)
+    await this.dropVod()
   }
 
   // --- HLS for screens that cannot play a raw transport stream ----------------------
@@ -235,88 +232,80 @@ export class Relay {
   // --- films and episodes -------------------------------------------------------
 
   /**
-   * Passes a film through with byte ranges, so players can seek. One provider request
-   * is open at a time: a new range request from the player replaces the previous one.
+   * Serves a film or an episode with byte ranges from the on-disk copy that one provider
+   * connection keeps filling (see vod.ts for why).
    */
   async serveVod(kind: 'movie' | 'episode', id: string, ext: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = this.deps.vodUrl(kind, id, ext)
-    if (!url) {
-      res.writeHead(404, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'Bu içerik katalogda yok' }))
-      return
+    const fail = (status: number, error: string) => {
+      if (res.headersSent) return void res.destroy()
+      res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*' })
+      res.end(JSON.stringify({ error }))
     }
+    if (!url) return fail(404, 'Bu içerik katalogda yok')
     const key = `vod:${kind}:${id}`
-    if (!this.vod || this.vod.key !== key) {
-      this.stopVod('another film')
-      const vod: Vod = { key, aborts: new Set(), release: null, idle: null, bytes: 0 }
-      this.vod = vod
-      vod.release = await this.gate.acquire({ key, preempt: () => this.stopVod('replaced', vod) })
+    let file = this.vodFile
+    if (!file || file.key !== key) {
+      await this.dropVod()
+      file = this.newVodFile(key, url, ext)
     }
-    const vod = this.vod
-    if (!vod || vod.key !== key) {
-      res.writeHead(409, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'Başka bir yayın açıldı' }))
-      return
-    }
-    if (vod.idle) clearTimeout(vod.idle)
-    vod.idle = null
-    // The provider counts connections: end the previous range request before starting this one.
-    for (const previous of vod.aborts) previous.abort()
     const abort = new AbortController()
-    vod.aborts.add(abort)
-    const finish = () => {
-      vod.aborts.delete(abort)
-      if (vod.aborts.size === 0 && this.vod === vod && !vod.idle) {
-        vod.idle = setTimeout(() => this.stopVod('idle', vod), 45_000)
-        vod.idle.unref?.()
-      }
-    }
     res.on('close', () => abort.abort())
     try {
-      const headers: Record<string, string> = { 'user-agent': this.deps.userAgent, accept: '*/*' }
-      if (req.headers.range) headers.range = String(req.headers.range)
-      const upstream = await fetch(url, { headers, signal: abort.signal, redirect: 'follow' })
-      const out: Record<string, string> = {
-        'accept-ranges': 'bytes',
-        'access-control-allow-origin': '*',
-        'cache-control': 'no-store',
-        'content-type': upstream.headers.get('content-type') ?? 'application/octet-stream',
+      const total = await file.size(abort.signal)
+      const range = parseRange(req.headers.range ? String(req.headers.range) : undefined, total)
+      const headers: Record<string, string> = {
+        'accept-ranges': 'bytes', 'access-control-allow-origin': '*', 'cache-control': 'no-store', 'content-type': file.type,
       }
-      for (const name of ['content-length', 'content-range']) {
-        const value = upstream.headers.get(name)
-        if (value) out[name] = value
-      }
-      res.writeHead(upstream.status, out)
-      if (req.method === 'HEAD' || !upstream.body) {
-        await upstream.body?.cancel().catch(() => {})
-        res.end()
+      if (!range) {
+        res.writeHead(416, { ...headers, 'content-range': `bytes */${total}` }).end()
         return
       }
-      const body = Readable.fromWeb(upstream.body as any)
-      body.on('data', (chunk: Buffer) => { vod.bytes += chunk.length })
-      body.on('error', () => res.destroy())
-      body.pipe(res)
-      await new Promise<void>((resolve) => {
-        res.once('close', resolve)
-        body.once('end', resolve)
-        body.once('error', resolve)
-      })
+      headers['content-length'] = String(range.end - range.start + 1)
+      if (range.partial) headers['content-range'] = `bytes ${range.start}-${range.end}/${total}`
+      res.writeHead(range.partial ? 206 : 200, headers)
+      if (req.method === 'HEAD') return void res.end()
+      await file.serve(range.start, range.end, res, abort.signal)
+      if (!abort.signal.aborted) res.end()
     } catch (e) {
-      if (!res.headersSent) {
-        res.writeHead(abort.signal.aborted ? 499 : 502, { 'content-type': 'application/json' })
-        res.end(JSON.stringify({ error: 'Sağlayıcıdan içerik alınamadı' }))
-      } else {
-        res.destroy()
-      }
-    } finally {
-      finish()
+      if (abort.signal.aborted) return void res.destroy()
+      fail(e instanceof VodError && e.status === 404 ? 404 : 502, 'Sağlayıcıdan içerik alınamadı')
     }
   }
 
-  private stopVod(_reason: string, only?: Vod): void {
-    const vod = this.vod
-    if (!vod || (only && vod !== only)) return
-    this.vod = null
-    if (vod.idle) clearTimeout(vod.idle)
-    for (const abort of vod.aborts) abort.abort()
-    vod.release?.()
+  private newVodFile(key: string, url: string, ext: string): VodFile {
+    const dir = this.deps.vodDir ?? join(tmpdir(), 'bam-vod')
+    let release: (() => void) | null = null
+    const file: VodFile = new VodFile(key, url, ext, join(dir, `${key.replace(/[^a-z0-9]+/gi, '-')}.part`), {
+      userAgent: this.deps.userAgent,
+      log: this.log,
+      ...this.deps.vod,
+      // The provider connection of a film takes the slot like a live channel does, and gives it back when it closes.
+      beforeOpen: async () => {
+        if (!release) release = await this.gate.acquire({ key, preempt: () => file.pause() })
+      },
+      afterClose: () => {
+        release?.()
+        release = null
+      },
+    })
+    this.vodFile = file
+    if (!this.vodTimer) {
+      this.vodTimer = setInterval(() => {
+        const f = this.vodFile
+        if (!f || f.busy) return
+        const idle = Date.now() - f.lastUsed
+        if (idle > 30 * 60_000) void this.dropVod()
+        else if (idle > 60_000 && f.connected) void f.pause()
+      }, 15_000)
+      this.vodTimer.unref?.()
+    }
+    return file
+  }
+
+  private async dropVod(): Promise<void> {
+    const file = this.vodFile
+    this.vodFile = null
+    await file?.close()
   }
 }

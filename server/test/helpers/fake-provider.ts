@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net'
 
 export interface FakeProvider {
   base: string
-  stats: { connections: number; active: number; maxActive: number; rejected: number; rangeRequests: string[] }
+  stats: { connections: number; active: number; maxActive: number; rejected: number; rangeRequests: string[]; filmOpens: number; filmRefused: number }
   /** Stop sending for `ms`, then catch up, as the real provider was seen to do. */
   stall(ms: number): void
   /** Cut every open connection. */
@@ -24,6 +24,11 @@ export interface FakeOptions {
   speed?: number
   maxConnections?: number
   clipSeconds?: number
+  /** After any connection closes, film requests are refused (502) for this long, like the real panel. */
+  filmCooldownMs?: number
+  /** Film download speed in bytes per second. */
+  filmBytesPerSecond?: number
+  filmSize?: number
 }
 
 export async function startFakeProvider(options: FakeOptions = {}): Promise<FakeProvider> {
@@ -36,9 +41,10 @@ export async function startFakeProvider(options: FakeOptions = {}): Promise<Fake
   const t0 = Date.now()
   let stalledUntil = 0
   const open = new Set<ServerResponse>()
-  const film = Buffer.alloc(3 * 1024 * 1024)
+  const film = Buffer.alloc(options.filmSize ?? 3 * 1024 * 1024)
+  let lastClose = 0
   for (let i = 0; i < film.length; i++) film[i] = (i * 31 + (i >> 8) * 7) & 0xff
-  const stats = { connections: 0, active: 0, maxActive: 0, rejected: 0, rangeRequests: [] as string[] }
+  const stats = { connections: 0, active: 0, maxActive: 0, rejected: 0, rangeRequests: [] as string[], filmOpens: 0, filmRefused: 0 }
 
   /** Position of the live edge in the (endlessly repeating) clip, in bytes, packet aligned. */
   const edge = () => {
@@ -89,24 +95,51 @@ export async function startFakeProvider(options: FakeOptions = {}): Promise<Fake
         clearInterval(timer)
         open.delete(res)
         stats.active--
+        lastClose = Date.now()
       })
       return
     }
     if (url.pathname.startsWith('/movie/')) {
       const range = req.headers.range
       stats.rangeRequests.push(range ?? '')
-      if (!range) return void res.writeHead(200, { 'content-type': 'video/x-matroska', 'content-length': film.length, 'accept-ranges': 'bytes' }).end(film)
-      const m = /bytes=(\d*)-(\d*)/.exec(range)
+      if (stats.active >= max || Date.now() - lastClose < (options.filmCooldownMs ?? 0)) {
+        stats.filmRefused++
+        return void res.writeHead(502, { 'content-type': 'text/html' }).end('<html>502</html>')
+      }
+      const m = /bytes=(\d*)-(\d*)/.exec(range ?? '')
       const start = m && m[1] ? Number(m[1]) : 0
       const end = m && m[2] ? Math.min(Number(m[2]), film.length - 1) : film.length - 1
       if (start >= film.length) return void res.writeHead(416, { 'content-range': `bytes */${film.length}` }).end()
-      res.writeHead(206, {
+      stats.filmOpens++
+      stats.active++
+      stats.maxActive = Math.max(stats.maxActive, stats.active)
+      open.add(res)
+      res.writeHead(range ? 206 : 200, {
         'content-type': 'video/x-matroska',
         'content-length': end - start + 1,
-        'content-range': `bytes ${start}-${end}/${film.length}`,
+        ...(range ? { 'content-range': `bytes ${start}-${end}/${film.length}` } : {}),
         'accept-ranges': 'bytes',
       })
-      return void res.end(film.subarray(start, end + 1))
+      // Sent in pieces at a bounded speed, so a test can cut the connection half-way.
+      const perTick = Math.max(1024, Math.floor((options.filmBytesPerSecond ?? 50 * 1024 * 1024) / 100))
+      let pos = start
+      const timer = setInterval(() => {
+        if (res.writableNeedDrain) return
+        const to = Math.min(end + 1, pos + perTick)
+        res.write(film.subarray(pos, to))
+        pos = to
+        if (pos > end) {
+          clearInterval(timer)
+          res.end()
+        }
+      }, 10)
+      res.on('close', () => {
+        clearInterval(timer)
+        open.delete(res)
+        stats.active--
+        lastClose = Date.now()
+      })
+      return
     }
     res.writeHead(404).end()
   })
