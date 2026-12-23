@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Bam, canlı yayın</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<style id="ui">
+/* Bam tokens, identical in every screen. See web/DESIGN.md */
+:root{
+  --kadran:#102A30;     /* faceplate: every opaque surface */
+  --bant:#1B424A;       /* the reading line, inset surfaces */
+  --fildisi:#F3EEDF;    /* the plate; text on the line */
+  --murekkep:#0A1D21;   /* text and mark block on the plate */
+  --murekkep-2:#2F4346; /* secondary text on the plate */
+  --satir:#D1D1C5;      /* list rows off the line */
+  --sis:#AEC3C0;        /* secondary text on kadran */
+  --kehribar:#FFB01F;   /* the lamp: this is on air */
+  --font:"Archivo","LG Smart UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--kadran)}
+body{font-family:var(--font);color:var(--fildisi);font-variant-numeric:tabular-nums;position:relative;-webkit-font-smoothing:antialiased}
+.abs{position:absolute}
+
+/* top row */
+.wordmark{left:96px;top:54px;font-size:40px;line-height:44px;font-weight:900;font-stretch:expanded;letter-spacing:-.01em}
+.nav{left:455px;top:54px;font-size:28px;line-height:44px;font-weight:500;color:var(--sis);white-space:nowrap}
+.nav span{display:inline-block;margin-right:52px}
+.nav .here{color:var(--fildisi);font-weight:700;position:relative}
+.nav .here::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:4px;background:var(--fildisi)}
+.clock{right:96px;top:54px;font-size:28px;line-height:44px;font-weight:500;color:var(--sis)}
+.onair{right:216px;top:54px;font-size:28px;line-height:44px;font-weight:500;color:var(--sis);white-space:nowrap}
+.onair b{color:var(--fildisi);font-weight:700}
+.lamp{display:inline-block;width:16px;height:16px;border-radius:50%;background:var(--kehribar)}
+.onair .lamp{margin-right:14px}
+
+/* the line */
+.band{left:0;top:500px;width:1920px;height:120px;background:var(--bant)}
+.online{top:500px;height:120px;line-height:120px;font-size:38px;font-weight:800;white-space:nowrap}
+.online.g{left:132px}
+.online.v{left:1128px}
+.info{top:500px;height:120px;line-height:120px;font-size:30px;font-weight:500;white-space:nowrap}
+.star{left:1784px;top:540px;width:40px;height:40px}
+
+/* drums: fixed row size per drum, no wrap */
+.row{position:absolute;white-space:nowrap;font-weight:500;color:var(--satir)}
+.g .row{left:132px;height:72px;line-height:72px;font-size:30px}
+.c .row{left:455px;width:612px;height:72px;line-height:72px;font-size:34px}
+.c .row .n{position:absolute;right:0;top:0;font-size:24px;color:var(--sis)}
+.glyph{position:absolute;left:-36px;top:23px;width:26px;height:26px}
+.g .row .lamp{position:absolute;left:-32px;top:28px}
+
+/* versions of the channel on the line: a bant block joined to the band, so the list belongs to the line
+   and cannot be read across from the channel rows. Own row size (56), own columns. */
+.vblock{left:1104px;top:348px;width:816px;height:588px;background:var(--bant)}
+.v .row{left:1128px;width:696px;height:56px;line-height:56px;font-size:28px;font-weight:600}
+.v .row span{position:absolute;top:0;font-size:26px;font-weight:500}
+.v .res,.info .res{left:162px}
+.v .cod,.info .cod{left:312px}
+.v .bit,.info .bit{left:428px}
+.info{left:1128px;width:696px}
+.info span{position:absolute;top:0}
+
+/* one fixed scrim per drum edge; shown only when rows continue past that edge */
+.scrim{position:absolute}
+.scrim.down{background:linear-gradient(to bottom,rgba(16,42,48,0) 0,rgba(16,42,48,.6) 100%)}
+.scrim.up.onbant{background:linear-gradient(to top,rgba(27,66,74,0) 0,rgba(27,66,74,.45) 100%)}
+
+/* the plate: the one focused thing */
+.plate{left:431px;top:484px;width:660px;height:152px;background:var(--fildisi);color:var(--murekkep);border-radius:4px}
+.mark{position:absolute;left:24px;top:20px;width:112px;height:112px;background:var(--murekkep);color:var(--fildisi);border-radius:2px;text-align:center;overflow:hidden}
+.mark .stem{display:block;margin:12px 8px 0;font-size:22px;line-height:24px;font-weight:700;font-stretch:condensed;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mark .fig{display:block;font-size:68px;line-height:68px;font-weight:900;font-stretch:expanded;white-space:nowrap}
+.plate .name{position:absolute;left:160px;top:14px;height:72px;line-height:72px;font-size:62px;font-weight:800;font-stretch:semi-expanded;letter-spacing:-.012em;white-space:nowrap;max-width:476px;overflow:hidden;text-overflow:ellipsis}
+.plate .sub{position:absolute;left:160px;top:94px;font-size:26px;line-height:34px;font-weight:600;white-space:nowrap;max-width:372px;overflow:hidden;text-overflow:ellipsis}
+.plate .pos{position:absolute;right:24px;top:94px;font-size:24px;line-height:34px;font-weight:600;color:var(--murekkep-2)}
+
+/* the picture keeps playing: a plain rectangle, square corners, nothing drawn over it */
+.pip{left:1444px;top:118px;width:380px;height:214px;overflow:hidden;background:#000}
+
+/* card build of the picture window (the default until the window passes on the TV): ?kart */
+.card{left:1444px;top:118px;width:380px;height:214px;background:var(--bant)}
+.card .mark{left:24px;top:24px;width:96px;height:96px}
+.card .mark .stem{margin:9px 6px 0}
+.card .mark .fig{font-size:58px;line-height:58px}
+.card .cname{position:absolute;left:144px;top:24px;height:56px;line-height:56px;font-size:44px;font-weight:800;font-stretch:semi-expanded;letter-spacing:-.012em;white-space:nowrap}
+.card .cver{position:absolute;left:144px;top:84px;font-size:26px;line-height:34px;font-weight:600;color:var(--satir)}
+.card .cnow{position:absolute;left:24px;top:150px;width:332px;font-size:24px;line-height:32px;font-weight:500;color:var(--satir);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hint{left:1128px;top:964px;height:44px;line-height:44px;font-size:24px;font-weight:500;color:var(--sis);white-space:nowrap}
+.key{display:inline-block;border:2px solid var(--sis);border-radius:4px;height:38px;line-height:34px;padding:0 10px;font-size:22px;font-weight:700;color:var(--fildisi);margin-right:10px;vertical-align:middle;position:relative;top:-2px}
+.hint .key ~ .key{margin-left:28px}
+</style>
+<style id="video-stand-in">
+/* stands for video: a football pitch seen by the main camera. Not interface. */
+.pitch{position:absolute;left:0;top:0;width:100%;height:100%;background:
+  linear-gradient(180deg,rgba(6,22,14,.55) 0,rgba(6,22,14,0) 26%,rgba(6,22,14,0) 80%,rgba(6,22,14,.35) 100%),
+  repeating-linear-gradient(90deg,#2f7f41 0 8.333%,#297439 8.333% 16.666%)}
+.pitch i{position:absolute;display:block;border:0 solid rgba(255,255,255,.82)}
+.pitch .half{left:50%;top:0;bottom:0;border-left-width:3px}
+.pitch .circle{left:152px;top:69px;width:76px;height:76px;border-width:3px;border-radius:50%}
+.pitch .boxl{left:0;top:22%;bottom:22%;width:13%;border-width:3px;border-left-width:0}
+.pitch .boxr{right:0;top:22%;bottom:22%;width:13%;border-width:3px;border-right-width:0}
+.pitch u{position:absolute;width:7px;height:7px;border-radius:50%;background:#f6d21f}
+.pitch u.b{background:#8e1b2c}
+.pitch .bug{position:absolute;left:5%;top:7%;background:#fff;color:#14202b;font-weight:800;font-size:11px;line-height:2.1;padding:0 .7em;white-space:nowrap}
+.pitch .bug em{font-style:normal;background:#14202b;color:#fff;padding:.2em .5em;margin:0 .4em}
+</style>
+</head>
+<body>
+<div class="abs wordmark">Bam</div>
+<div class="abs nav"><span class="here">Canlı</span><span>Filmler</span><span>Diziler</span><span>Ara</span><span>Ayarlar</span></div>
+<div class="abs onair"><span class="lamp"></span><b>TRT 1</b> 4K açık</div>
+<div class="abs clock">21:47</div>
+
+<div class="abs band"></div>
+
+<div class="g" id="g"></div>
+<div class="abs online g">BeIN Spor</div>
+<div class="abs scrim down" style="left:96px;top:916px;width:330px;height:110px"></div>
+
+<div class="c" id="c"></div>
+<div class="abs scrim down" style="left:431px;top:916px;width:660px;height:110px"></div>
+
+<div class="abs plate" data-focus>
+  <div class="mark"><span class="stem">BeIN Spor</span><span class="fig">1</span></div>
+  <div class="name" id="pname">BeIN Spor 1</div>
+  <div class="sub">Galatasaray – Trabzonspor</div>
+  <div class="pos">2 / 12</div>
+</div>
+
+<div class="abs vblock"></div>
+<div class="v" id="v"></div>
+<div class="abs scrim up onbant" style="left:1104px;top:348px;width:816px;height:66px"></div>
+<div class="abs online v">RAW</div>
+<div class="abs info"><span class="res">1080p50</span><span class="cod">H.264</span><span class="bit">8,8 Mbit/sn</span></div>
+<svg class="abs star" viewBox="0 0 40 40" aria-label="Favorilerde değil"><path fill="none" stroke="#F3EEDF" stroke-width="3" stroke-linejoin="round" d="M20 4l4.9 10.6 11.6 1.3-8.6 7.9 2.4 11.4L20 29.4 9.7 35.2l2.4-11.4-8.600-7.9 11.600-1.3z"/></svg>
+
+<div class="abs pip" data-video>
+  <div class="pitch"><i class="half"></i><i class="circle"></i><i class="boxl"></i><i class="boxr"></i>
+    <u style="left:31%;top:38%"></u><u style="left:44%;top:61%"></u><u style="left:57%;top:30%"></u><u style="left:22%;top:66%"></u>
+    <u class="b" style="left:38%;top:47%"></u><u class="b" style="left:62%;top:58%"></u><u class="b" style="left:71%;top:36%"></u><u class="b" style="left:52%;top:72%"></u>
+    <div class="bug">TUR<em>2 : 1</em>GAL &nbsp;67:12</div>
+  </div>
+</div>
+
+<div class="abs hint"><span class="key">Tamam</span>aç<span class="key">Uzun bas</span>favorilere ekle<span class="key">Sağ</span>sürümler</div>
+
+<script>
+/* Real names from server/test/fixtures/live-names.json, collapsed by the rules in web/DESIGN.md.
+   Lists have a first and a last item: they never wrap. */
+var GROUPS=['Favoriler','Son izlenenler','Ulusal','Haber','BeIN Spor','Spor','S Sport + Plus','Tabii Spor','Tivibu Spor','D-Smart Spor','Exxen Spor','Black Spor','Belgesel','Sinema','Extra sinema','Çocuk sinema','Çocuk','Yerel kanallar','Müzik','Kürtçe','Yurt dışı'];
+var CHANNELS=[['BeIN Spor Haber',1],['BeIN Spor 1',9],['BeIN Spor 2',3],['BeIN Spor 3',3],['BeIN Spor 4',3],['BeIN Spor 5',3],['BeIN Spor Max 1',1],['BeIN Spor Max 2',1],['Beinconnet Canlı Maç 1',1],['Beinconnet Canlı Maç 2',1],['Beinconnet Canlı Maç 3',1],['Beinconnet Canlı Maç 4',1]];
+/* heaviest stream first: measured bitrate, then nominal rank for versions never opened */
+var VERSIONS=[['4K','2160p50','HEVC','16,4 Mbit/sn'],['UHD','2160p25','HEVC','10,2 Mbit/sn'],['Feed 10k','1080p50','H.264','9,6 Mbit/sn'],['RAW','1080p50','H.264','8,8 Mbit/sn'],['50 fps','1080p50','H.264','7,4 Mbit/sn'],['FHD','1080p25','H.264','5,1 Mbit/sn'],['HD','720p50','H.264','3,6 Mbit/sn'],['HD yedek'],['SD','576p25','H.264','2,1 Mbit/sn']];
+var STAR='<svg class="glyph" viewBox="0 0 26 26"><path fill="currentColor" d="M13 1.5l3.4 7.4 8.1.9-6 5.5 1.7 8-7.2-4.1-7.2 4.1 1.7-8-6-5.5 8.1-.9z"/></svg>';
+var CLOCK='<svg class="glyph" viewBox="0 0 26 26"><circle cx="13" cy="13" r="10.5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M13 6.5V13l4.5 3" fill="none" stroke="currentColor" stroke-width="3"/></svg>';
+var EXTRA={'Favoriler':STAR,'Son izlenenler':CLOCK,'Ulusal':'<span class="lamp"></span>'};
+
+/* a drum: rows above and below the line at a fixed pitch; the item at `sel` is drawn on the line by the page */
+function drum(id,n,sel,o,html){
+  var h='';
+  for(var d=-o.above;d<=o.below;d++){
+    if(!d)continue;
+    var i=sel+d; if(i<0||i>=n)continue;
+    var y=d<0?o.firstAbove+(d+1)*o.pitch:o.firstBelow+(d-1)*o.pitch;   /* row centre */
+    h+='<div class="row" style="top:'+(y-o.pitch/2)+'px">'+html(i)+'</div>';
+  }
+  document.getElementById(id).innerHTML=h;
+}
+var WIDE={pitch:72,firstAbove:440,firstBelow:680,above:5,below:5};
+drum('g',GROUPS.length,4,WIDE,function(i){return (EXTRA[GROUPS[i]]||'')+GROUPS[i]});
+drum('c',CHANNELS.length,1,WIDE,function(i){var c=CHANNELS[i];return c[0]+(c[1]>1?'<span class="n">'+c[1]+' sürüm</span>':'')});
+drum('v',VERSIONS.length,3,{pitch:56,firstAbove:442,firstBelow:678,above:2,below:5},function(i){
+  var v=VERSIONS[i];
+  return v[0]+(v[1]?'<span class="res">'+v[1]+'</span><span class="cod">'+v[2]+'</span><span class="bit">'+v[3]+'</span>':'<span class="res">Henüz ölçülmedi</span>');
+});
+
+/* name ladder: the first step that fits 476px; the box never changes */
+var LADDER=[[62,'semi-expanded'],[54,'normal'],[48,'condensed'],[44,'extra-condensed']];
+function fit(el){
+  for(var k=0;k<LADDER.length;k++){
+    el.style.fontSize=LADDER[k][0]+'px';el.style.fontStretch=LADDER[k][1];
+    if(el.scrollWidth<=476)return;
+  }
+}
+if(location.search.indexOf('kart')>=0){   /* show the card build in place of the picture window */
+  var pip=document.querySelector('.pip');pip.removeAttribute('data-video');pip.className='abs card';
+  pip.innerHTML='<div class="mark"><span class="stem">TRT</span><span class="fig">1</span></div><div class="cname">TRT 1</div><div class="cver">4K</div><div class="cnow">Ana haber bülteni</div>';
+}
+if(location.search.indexOf('uzun')>=0){   /* test with the longest real name */
+  var p=document.getElementById('pname');p.textContent='Çok Güzel Hareketler Bunlar TV';
+  document.querySelector('.mark .stem').textContent='Güzel Hareketler Bunlar TV';
+  var f=document.querySelector('.mark .fig');f.textContent='Çok';f.style.fontSize='40px';
+  document.querySelector('.plate .sub').textContent='';
+  document.fonts.ready.then(function(){fit(p)});
+}
+
+if(location.search.indexOf('audit')>=0)addEventListener('load',function(){
+  var all=document.body.querySelectorAll('*'),small=[],out=[];
+  all.forEach(function(e){
+    if(e.closest('[data-video]')||e.closest('script'))return;
+    var t=[].some.call(e.childNodes,function(n){return n.nodeType===3&&n.textContent.trim()});
+    if(!t)return;
+    var fs=parseFloat(getComputedStyle(e).fontSize),r=document.createRange();r.selectNodeContents(e);var b=r.getBoundingClientRect();
+    if(fs<22)small.push(e.textContent.trim().slice(0,20)+' '+fs);
+    if(b.left<96||b.right>1824||b.top<54||b.bottom>1026)out.push(e.textContent.trim().slice(0,20)+' '+[b.left,b.top,b.right,b.bottom].map(Math.round));
+  });
+  var banned=(document.getElementById('ui').textContent.match(/(backdrop-filter|filter:|mix-blend|box-shadow|text-shadow|transition|animation|[^-]gap:|inset:|aspect-ratio|display:\s*grid|focus-visible|clip-path|mask)/g)||[]);
+  console.error('AUDIT elements='+all.length+' focused='+document.querySelectorAll('[data-focus]').length+' small='+JSON.stringify(small)+' outside='+JSON.stringify(out)+' banned='+JSON.stringify(banned)+' font='+document.fonts.check('800 40px Archivo'));
+});
+</script>
+</body>
+</html>

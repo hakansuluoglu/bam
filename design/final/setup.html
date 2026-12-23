@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bam, kurulum</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<style>
+/* Bam tokens, identical in every screen. See web/DESIGN.md */
+:root{
+  --kadran:#102A30;     /* faceplate: every opaque surface */
+  --bant:#1B424A;       /* the reading line, inset surfaces */
+  --fildisi:#F3EEDF;    /* the plate; text on the line */
+  --murekkep:#0A1D21;   /* text and mark block on the plate */
+  --murekkep-2:#2F4346; /* secondary text on the plate */
+  --satir:#D1D1C5;      /* list rows off the line */
+  --sis:#AEC3C0;        /* secondary text on kadran */
+  --kehribar:#FFB01F;   /* the lamp: this is on air */
+  --font:"Archivo",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%;background:var(--kadran)}
+body{font-family:var(--font);font-weight:500;color:var(--fildisi);-webkit-font-smoothing:antialiased;min-height:800px;position:relative;overflow-x:hidden}
+.wrap{max-width:1280px;margin:0 auto;padding:56px 96px 0}
+.wordmark{font-size:34px;line-height:40px;font-weight:900;font-stretch:expanded;letter-spacing:-.01em}
+h1{margin-top:164px;font-size:46px;line-height:54px;font-weight:800;font-stretch:semi-expanded;letter-spacing:-.012em}
+
+/* the line runs the full width; the plate (the one field) sits on it and is taller than it */
+.line{position:relative;margin-top:44px;height:112px}
+.line::before{content:"";position:absolute;left:-50vw;right:-50vw;top:14px;bottom:14px;background:var(--bant)}
+form.plate{position:relative;height:112px;background:var(--fildisi);border-radius:6px;display:flex;align-items:center;padding:0 14px 0 28px}
+form.plate input{flex:1;min-width:0;border:0;background:none;outline:0;font:500 25px/40px var(--font);color:var(--murekkep);caret-color:var(--murekkep);margin-right:20px}
+form.plate input::placeholder{color:var(--murekkep-2)}
+form.plate button{flex:none;height:84px;padding:0 34px;border:0;border-radius:4px;background:var(--murekkep);color:var(--fildisi);font:700 24px/84px var(--font);cursor:pointer}
+form.plate button:focus-visible{outline:3px solid var(--murekkep);outline-offset:3px}
+p{margin-top:40px;max-width:760px;font-size:22px;line-height:34px;color:var(--satir)}
+p.note{margin-top:14px;font-size:18px;line-height:28px;color:var(--sis)}
+@media (max-width:760px){
+  .wrap{padding:28px 20px 0}
+  h1{margin-top:72px;font-size:32px;line-height:38px}
+  .line,form.plate{height:auto}
+  form.plate{flex-direction:column;align-items:stretch;padding:14px}
+  form.plate input{font-size:18px;padding:8px 6px;margin:0 0 10px}
+  form.plate button{height:60px;line-height:60px}
+  p{font-size:18px;line-height:28px}
+  p.note{font-size:16px;line-height:24px}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="wordmark">Bam</div>
+  <h1>Kanal listenin bağlantısını yapıştır</h1>
+  <div class="line">
+    <form class="plate" onsubmit="return false">
+      <!-- after a paste the page keeps the real link in memory and shows the account part masked -->
+      <input type="text" inputmode="url" aria-label="Kanal listesi bağlantısı" placeholder="http://…" value="http://yayin.ornek.tv/playlist/••••••••/••••••••/m3u_plus?output=ts" autofocus>
+      <button type="submit">Kanalları yükle</button>
+    </form>
+  </div>
+  <p>Bam bağlantıyı evdeki sunucuda saklar, kanalları indirir ve aynı kanalın HD, 4K, RAW gibi sürümlerini tek kanalda toplar. Bir dakikadan kısa sürer; bitince kanalların televizyonda ve telefonda hazır olur.</p>
+  <p class="note">Bağlantıdaki kullanıcı adı ve parola ekranda gizlenir.</p>
+</main>
+</body>
+</html>

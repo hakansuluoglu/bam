@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Bam, filmler</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<style id="ui">
+/* Bam tokens, identical in every screen. See web/DESIGN.md */
+:root{
+  --kadran:#102A30;     /* faceplate: every opaque surface */
+  --bant:#1B424A;       /* the reading line, inset surfaces */
+  --fildisi:#F3EEDF;    /* the plate; text on the line */
+  --murekkep:#0A1D21;   /* text and mark block on the plate */
+  --murekkep-2:#2F4346; /* secondary text on the plate */
+  --satir:#D1D1C5;      /* list rows off the line */
+  --sis:#AEC3C0;        /* secondary text on kadran */
+  --kehribar:#FFB01F;   /* the lamp: this is on air */
+  --font:"Archivo","LG Smart UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--kadran)}
+body{font-family:var(--font);color:var(--fildisi);font-variant-numeric:tabular-nums;position:relative;-webkit-font-smoothing:antialiased}
+.abs{position:absolute}
+
+.wordmark{left:96px;top:54px;font-size:40px;line-height:44px;font-weight:900;font-stretch:expanded;letter-spacing:-.01em}
+.nav{left:455px;top:54px;font-size:28px;line-height:44px;font-weight:500;color:var(--sis);white-space:nowrap}
+.nav span{display:inline-block;margin-right:52px}
+.nav .here{color:var(--fildisi);font-weight:700;position:relative}
+.nav .here::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:4px;background:var(--fildisi)}
+.clock{right:96px;top:54px;font-size:28px;line-height:44px;font-weight:500;color:var(--sis)}
+.onair{right:216px;top:54px;font-size:28px;line-height:44px;font-weight:500;color:var(--sis);white-space:nowrap}
+.onair b{color:var(--fildisi);font-weight:700}
+.lamp{display:inline-block;width:16px;height:16px;border-radius:50%;background:var(--kehribar)}
+.onair .lamp{margin-right:14px}
+
+/* the line: the category on it, and the focused row of posters centred on it */
+.band{left:0;top:500px;width:1920px;height:120px;background:var(--bant)}
+.online{left:132px;top:500px;height:120px;line-height:120px;font-size:34px;font-weight:800;white-space:nowrap}
+.row{position:absolute;left:132px;height:72px;line-height:72px;white-space:nowrap;font-weight:500;font-size:30px;color:var(--satir)}
+.glyph{position:absolute;left:-36px;top:23px;width:26px;height:26px}
+.scrim{position:absolute;background:linear-gradient(to bottom,rgba(16,42,48,0) 0,rgba(16,42,48,.6) 100%)}
+.scrim.posters{background:linear-gradient(to bottom,rgba(16,42,48,0) 0,rgba(16,42,48,.8) 100%)}
+
+/* the focused film, always read in the same place */
+.title{left:455px;top:122px;height:68px;line-height:68px;font-size:56px;font-weight:800;font-stretch:semi-expanded;letter-spacing:-.012em;white-space:nowrap;max-width:1180px;overflow:hidden;text-overflow:ellipsis}
+.pos{right:96px;top:140px;font-size:24px;line-height:44px;font-weight:500;color:var(--sis)}
+.facts{left:455px;top:196px;height:36px;line-height:36px;font-size:26px;font-weight:600;white-space:nowrap}
+.facts span{display:inline-block;margin-right:28px}
+.plot{left:455px;top:236px;width:960px;height:68px;font-size:26px;line-height:34px;font-weight:500;color:var(--satir);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.hint{left:455px;top:320px;height:44px;line-height:44px;font-size:24px;font-weight:500;color:var(--sis);white-space:nowrap}
+.key{display:inline-block;border:2px solid var(--sis);border-radius:4px;height:38px;line-height:34px;padding:0 10px;font-size:22px;font-weight:700;color:var(--fildisi);margin-right:10px;vertical-align:middle;position:relative;top:-2px}
+.hint .key ~ .key{margin-left:28px}
+
+/* fixed grid: every tile 204 x 306, pitch 233 x 388, focused row at y 407 (centred on the line) */
+.tile{position:absolute;width:204px;height:306px}
+
+/* the plate: the one focused thing. The poster is mounted on it, whole. */
+.plate{left:668px;top:384px;width:244px;height:398px;background:var(--fildisi);color:var(--murekkep);border-radius:4px}
+.plate .poster{position:absolute;left:14px;top:14px;width:216px;height:324px}
+.plate .pm{position:absolute;left:14px;right:14px;top:348px;font-size:26px;line-height:34px;font-weight:700;white-space:nowrap}
+.plate .pm span{margin-right:16px}
+</style>
+<style id="poster-stand-in">
+/* typographic poster: stands for artwork here, and is the product's fallback when artwork is missing */
+.poster{position:relative;width:204px;height:306px;overflow:hidden;border-radius:2px;color:#f1ead8}
+.poster b{position:absolute;left:16px;right:12px;font-weight:800;font-size:30px;line-height:30px;letter-spacing:-.01em}
+.poster b.top{top:16px}.poster b.bot{bottom:16px}
+.poster b.wide{font-stretch:expanded;font-size:27px;line-height:28px}
+.poster b.tall{font-stretch:extra-condensed;font-size:56px;line-height:50px;font-weight:700}
+.poster b.dark{color:#12222b}
+.p1{background:radial-gradient(circle at 66% 60%,#e8b650 0 17%,rgba(0,0,0,0) 17.4%),linear-gradient(180deg,#27506f 0 62%,#143349 62% 100%)}
+.p2{background:linear-gradient(180deg,rgba(0,0,0,0) 0 56%,#8f3020 56% 100%),linear-gradient(90deg,#d08a76 0 58%,#22414a 58% 100%)}
+.p3{background:radial-gradient(circle at 50% 44%,#15162c 0 12%,#d9a644 12.4% 14%,#15162c 14.4% 26%,#d9a644 26.4% 27.600%,#15162c 28% 41%,#d9a644 41.4% 42.2%,#15162c 42.6%)}
+.p4{background:repeating-linear-gradient(118deg,#b4432e 0 26px,#8f3020 26px 34px)}
+.p5{background:repeating-linear-gradient(180deg,#44294d 0 21px,#6a4a73 21px 23px)}
+.p6{background:linear-gradient(155deg,#5f9a96 0 46%,#bcd3cc 46% 50%,#2f6f6d 50% 100%)}
+.p7{background:repeating-linear-gradient(90deg,#2a6f70 0 30px,#3b8a88 30px 44px,#1f5a5d 44px 68px)}
+.p8{background:#c2583f}
+.p9{background:linear-gradient(90deg,rgba(0,0,0,0) 0 84%,#cfc8ae 84% 88%,rgba(0,0,0,0) 88%),linear-gradient(180deg,#5d7141,#3d4f2a)}
+.p10{background:radial-gradient(circle at 96% 62%,#17325f 0 46%,rgba(0,0,0,0) 46.4%),#6f95bf}
+.p11{background:linear-gradient(90deg,#7c3c22 0 50%,#1a1512 50% 100%)}
+.p12{background:linear-gradient(118deg,#a8861a 0 50%,#8a1c2a 50% 100%)}
+.p8 .seven{position:absolute;right:6px;bottom:-34px;font-size:300px;line-height:300px;font-weight:900;font-stretch:expanded;color:#12222b}
+</style>
+</head>
+<body>
+<div class="abs wordmark">Bam</div>
+<div class="abs nav"><span>Canlı</span><span class="here">Filmler</span><span>Diziler</span><span>Ara</span><span>Ayarlar</span></div>
+<div class="abs onair"><span class="lamp"></span><b>TRT 1</b> 4K açık</div>
+<div class="abs clock">21:47</div>
+
+<div class="abs band"></div>
+<div id="g"></div>
+<div class="abs online">Yeni eklenenler</div>
+<div class="scrim" style="left:96px;top:916px;width:330px;height:110px"></div>
+
+<div class="abs title">Kıyıdaki Ev</div>
+<div class="abs pos">2 / 312</div>
+<div class="abs facts"><span>Dram</span><span>4K</span><span>Türkçe</span></div>
+<div class="abs plot">Ayvalık'ta bir kış. İki kardeş, babalarından kalan evi satmak için yıllar sonra aynı çatının altında buluşur; ev ise satılmaya pek niyetli değildir.</div>
+<div class="abs hint"><span class="key">Tamam</span>izle<span class="key">Uzun bas</span>listeme ekle</div>
+
+<div id="grid"></div>
+<div class="scrim posters" style="left:431px;top:940px;width:1489px;height:140px"></div>
+
+<div class="abs plate" data-focus>
+  <div class="poster p2"><b class="bot wide" style="font-size:29px;line-height:30px">Kıyıdaki<br>Ev</b></div>
+  <div class="pm"><span>2023</span><span>1 sa 54 dk</span></div>
+</div>
+
+<script>
+/* categories do not wrap: "Kaldığın yerden" is the first item, and it shows */
+var CATS=['Kaldığın yerden','Listem','Yeni eklenenler','Yerli filmler','Aksiyon','Komedi','Dram','Bilim kurgu','Gerilim','Korku','Animasyon','Aile','Belgesel','4K filmler'];
+var CLOCK='<svg class="glyph" viewBox="0 0 26 26"><circle cx="13" cy="13" r="10.5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M13 6.5V13l4.5 3" fill="none" stroke="currentColor" stroke-width="3"/></svg>';
+var STAR='<svg class="glyph" viewBox="0 0 26 26"><path fill="currentColor" d="M13 1.5l3.4 7.4 8.1.9-6 5.5 1.7 8-7.2-4.1-7.2 4.1 1.7-8-6-5.5 8.1-.9z"/></svg>';
+(function(){
+  var sel=2,h='',ex={'Kaldığın yerden':CLOCK,'Listem':STAR};
+  for(var d=-5;d<=5;d++){
+    if(!d)continue;
+    var i=sel+d; if(i<0||i>=CATS.length)continue;
+    var y=d<0?440+(d+1)*72:680+(d-1)*72;
+    h+='<div class="row" style="top:'+(y-36)+'px">'+(ex[CATS[i]]||'')+CATS[i]+'</div>';
+  }
+  document.getElementById('g').innerHTML=h;
+})();
+
+/* Twelve invented titles. [title, year, poster class, title class, title html] */
+var FILMS=[
+ ['Son Vapur',2024,'p1','top wide','Son<br>Vapur'],
+ ['Kıyıdaki Ev',2023,'p2','bot wide','Kıyıdaki<br>Ev'],
+ ['The Long Orbit',2025,'p3','bot wide','The Long<br>Orbit'],
+ ['Ankara Ekspresi',2022,'p4','top tall','Ankara Ekspresi'],
+ ['Midnight Ledger',2024,'p5','bot','Midnight<br>Ledger'],
+ ['Tuz ve Rüzgâr',2021,'p6','bot wide','Tuz ve<br>Rüzgâr'],
+ ['Glass Harbor',2023,'p7','top tall','Glass Harbor'],
+ ['Yedinci Kat',2025,'p8','top dark','Yedinci<br>Kat'],
+ ['The Quiet Mile',2022,'p9','top','The Quiet<br>Mile'],
+ ['Poyraz',2024,'p10','top dark wide','Poyraz'],
+ ['Iron Meridian',2026,'p11','top tall','Iron Meridian'],
+ ['Derbi Gecesi',2023,'p12','top wide','Derbi<br>Gecesi']
+];
+(function(){
+  var h='';
+  FILMS.forEach(function(f,k){
+    var col=k%6,row=(k/6)|0,x=455+col*233,y=407+row*388;
+    if(k===1)return;                                  /* this slot is under the plate */
+    h+='<div class="tile" style="left:'+x+'px;top:'+y+'px"><div class="poster '+f[2]+'"><b class="'+f[3]+'">'+f[4]+'</b>'+(f[2]==='p8'?'<span class="seven">7</span>':'')+'</div></div>';
+  });
+  document.getElementById('grid').innerHTML=h;
+})();
+
+if(location.search.indexOf('audit')>=0)addEventListener('load',function(){
+  var all=document.body.querySelectorAll('*'),small=[],out=[];
+  all.forEach(function(e){
+    if(e.closest('.poster')||e.closest('script'))return;   /* poster artwork is content */
+    var t=[].some.call(e.childNodes,function(n){return n.nodeType===3&&n.textContent.trim()});
+    if(!t)return;
+    var fs=parseFloat(getComputedStyle(e).fontSize),r=document.createRange();r.selectNodeContents(e);var b=r.getBoundingClientRect();
+    if(fs<22)small.push(e.textContent.trim().slice(0,20)+' '+fs);
+    if(b.left<96||b.right>1824||b.top<54||b.bottom>1026)out.push(e.textContent.trim().slice(0,20)+' '+[b.left,b.top,b.right,b.bottom].map(Math.round));
+  });
+  var banned=(document.getElementById('ui').textContent.match(/(backdrop-filter|filter:|mix-blend|box-shadow|text-shadow|transition|animation|[^-]gap:|inset:|aspect-ratio|display:\s*grid|focus-visible|clip-path|mask)/g)||[]);
+  console.error('AUDIT elements='+all.length+' focused='+document.querySelectorAll('[data-focus]').length+' small='+JSON.stringify(small)+' outside='+JSON.stringify(out)+' banned='+JSON.stringify(banned)+' font='+document.fonts.check('800 40px Archivo'));
+});
+</script>
+</body>
+</html>

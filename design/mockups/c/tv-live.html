@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Bam: canlı (TV, 1920x1080)</title>
+<meta name="viewport" content="width=1920">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..800&family=Besley:wght@500..900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --visne:#520D22; --kadife:#3B0817; --perde:#6E1C31;
+  --kagit:#F6EEDD; --murekkep:#23090F; --gul:#E0B7B0;
+  --slab:"Besley","Superclarendon","Rockwell","Charter",Georgia,serif;
+  --sans:"Archivo","Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--visne)}
+body{font-family:var(--sans);color:var(--kagit);font-size:26px;line-height:1.25;
+  font-variant-numeric:lining-nums tabular-nums;-webkit-font-smoothing:antialiased}
+ul{list-style:none}
+.screen{position:relative;width:1920px;height:1080px}
+
+/* masthead */
+.mast{position:absolute;left:96px;right:96px;top:54px;height:64px;display:flex;align-items:flex-end}
+.wordmark{font-family:var(--slab);font-weight:900;font-size:52px;line-height:60px;letter-spacing:-.01em;width:404px}
+.nav{display:flex;gap:56px;font-size:30px;line-height:60px;color:var(--gul);font-weight:500}
+.nav .is-here{color:var(--kagit);font-weight:700;position:relative}
+.nav .is-here::after{content:"";position:absolute;left:0;right:0;bottom:2px;height:6px;background:var(--kagit)}
+.clock{margin-left:auto;display:flex;align-items:baseline;gap:22px;color:var(--gul);font-size:26px;line-height:60px}
+.clock b{font-family:var(--slab);font-weight:700;font-size:40px;color:var(--kagit)}
+
+/* section rail: fixed 58px rows */
+.rail{position:absolute;left:96px;top:166px;width:320px}
+.rail li{height:58px;line-height:58px;font-size:28px;font-weight:500;color:var(--gul);padding-left:26px;position:relative;white-space:nowrap}
+.rail .gap{height:28px}
+.rail .more{font-size:24px}
+.rail .more i{display:inline-block;margin-right:12px;border-style:solid;border-width:13px 9px 0 9px;border-color:var(--gul) transparent transparent transparent;vertical-align:2px}
+.rail .is-chosen{color:var(--kagit);font-weight:800}
+.rail .is-chosen::before{content:"";position:absolute;left:0;top:11px;width:10px;height:36px;background:var(--kagit)}
+
+/* channel list: fixed 92px rows */
+.list{position:absolute;left:500px;top:160px;width:700px}
+.list h1{font-family:var(--slab);font-weight:800;font-size:64px;line-height:76px;letter-spacing:-.015em;display:flex;align-items:baseline}
+.list h1 small{margin-left:auto;font-family:var(--sans);font-weight:500;font-size:26px;letter-spacing:0;color:var(--gul)}
+.rows{margin-top:24px}
+.row{height:92px;position:relative}
+.plate{position:absolute;left:-110px;right:-20px;top:3px;bottom:3px;display:flex;align-items:center;border-radius:6px}
+.tab{flex:none;width:86px;height:86px;margin-right:24px;opacity:0;border-radius:6px 0 0 6px;background:var(--murekkep);position:relative}
+.tab::after{content:"";position:absolute;left:33px;top:25px;border-style:solid;border-width:18px 0 18px 28px;border-color:transparent transparent transparent var(--kagit)}
+.name{font-family:var(--slab);font-weight:600;font-size:40px;line-height:60px;letter-spacing:-.01em;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.meta{flex:none;margin-left:auto;padding:0 24px 0 28px;font-size:26px;color:var(--gul);white-space:nowrap}
+
+/* the paper plate: the one focused thing */
+.row.is-focus{z-index:2}
+.row.is-focus .plate{background:var(--kagit);color:var(--murekkep);transform:scale(1.06)}
+.row.is-focus .tab{opacity:1}
+.row.is-focus .name{font-weight:800;font-size:46px}
+.row.is-focus .meta{color:var(--murekkep);font-weight:600;display:flex;align-items:center;gap:16px}
+.ver-now{background:var(--murekkep);color:var(--kagit);font-weight:700;font-size:26px;line-height:44px;padding:0 14px;border-radius:4px}
+
+/* detail column */
+.detail{position:absolute;left:1272px;top:166px;width:552px}
+.ident{height:256px;background:var(--kadife);border-radius:8px;position:relative;overflow:hidden}
+.ident .stem{position:absolute;left:30px;top:22px;font-family:var(--slab);font-size:38px;line-height:46px;font-weight:700;letter-spacing:-.01em}
+.ident .key{position:absolute;right:34px;top:8px;font-family:var(--slab);font-weight:900;font-size:250px;line-height:250px;letter-spacing:-.02em}
+.ident .order{position:absolute;left:30px;bottom:24px;font-size:24px;line-height:30px;color:var(--gul)}
+.ident .order b{color:var(--kagit);font-weight:700}
+
+.now{margin-top:26px;font-size:26px;line-height:38px}
+.now li{display:flex;white-space:nowrap}
+.now span{flex:none;width:104px;color:var(--gul)}
+.now .next{color:var(--gul)}
+
+.label{margin-top:26px;font-size:24px;line-height:32px;color:var(--gul)}
+.versions{margin-top:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.versions li{height:64px;line-height:64px;text-align:center;font-size:28px;font-weight:600;background:var(--perde);border-radius:6px}
+.versions .is-chosen{background:none;border:4px solid var(--kagit);line-height:56px;font-weight:800}
+
+.stream{margin-top:22px;display:flex;gap:34px;font-size:26px;line-height:34px;font-weight:600;white-space:nowrap}
+.stream-note{font-size:22px;line-height:30px;color:var(--gul)}
+
+.hints{position:absolute;left:1272px;bottom:54px;display:flex;gap:40px;font-size:24px;line-height:30px;color:var(--gul);white-space:nowrap}
+.hints b{color:var(--kagit);font-weight:700;margin-right:10px}
+</style>
+</head>
+<body>
+<div class="screen">
+
+  <header class="mast">
+    <div class="wordmark">Bam</div>
+    <nav class="nav">
+      <span class="is-here">Canlı</span><span>Filmler</span><span>Diziler</span><span>Ara</span>
+    </nav>
+    <div class="clock">23 Aralık Çarşamba <b>21.42</b></div>
+  </header>
+
+  <ul class="rail">
+    <li>Sık açılanlar</li>
+    <li>Son açılanlar</li>
+    <li class="gap"></li>
+    <li>Ulusal</li>
+    <li>Ulusal 4K</li>
+    <li>Haber</li>
+    <li class="is-chosen">BeIN Spor</li>
+    <li>Spor</li>
+    <li>S Sport + Plus</li>
+    <li>Tabii Spor</li>
+    <li>Tivibu Spor</li>
+    <li>D-Smart Spor</li>
+    <li>Exxen Spor</li>
+    <li>Black Spor</li>
+    <li class="more"><i></i>8 bölüm daha</li>
+  </ul>
+
+  <section class="list">
+    <h1>BeIN Spor <small>13 kanal</small></h1>
+    <ul class="rows">
+      <li class="row"><div class="plate"><i class="tab"></i><span class="name">BeIN Spor Haber</span><span class="meta"></span></div></li>
+      <li class="row is-focus"><div class="plate"><i class="tab"></i><span class="name">BeIN Spor 1</span><span class="meta"><span class="ver-now">RAW</span>9 sürüm</span></div></li>
+      <li class="row"><div class="plate"><i class="tab"></i><span class="name">BeIN Spor 2</span><span class="meta">UHD 50 fps</span></div></li>
+      <li class="row"><div class="plate"><i class="tab"></i><span class="name">BeIN Spor 3</span><span class="meta">UHD 50 fps</span></div></li>
+      <li class="row"><div class="plate"><i class="tab"></i><span class="name">BeIN Spor 4</span><span class="meta">UHD 50 fps</span></div></li>
+      <li class="row"><div class="plate"><i class="tab"></i><span class="name">BeIN Spor 5</span><span class="meta">UHD 50 fps</span></div></li>
+      <li class="row"><div class="plate"><i class="tab"></i><span class="name">BeIN Spor Max 1</span><span class="meta"></span></div></li>
+      <li class="row"><div class="plate"><i class="tab"></i><span class="name">BeIN Spor Max 2</span><span class="meta"></span></div></li>
+    </ul>
+  </section>
+
+  <aside class="detail">
+    <div class="ident">
+      <span class="stem">BeIN Spor</span>
+      <span class="key">1</span>
+      <span class="order">Sık açılanlarda <b>8.</b> sırada</span>
+    </div>
+
+    <ul class="now">
+      <li><span>Şimdi</span>Süper Lig: Samsunspor – Göztepe</li>
+      <li class="next"><span>22.45</span>Maç sonu yorumları</li>
+    </ul>
+
+    <p class="label">Sürümler</p>
+    <ul class="versions">
+      <li>SD</li><li>HD</li><li>HD yedek</li>
+      <li>FHD</li><li>UHD</li><li>4K</li>
+      <li>50 fps</li><li>Feed 10k</li><li class="is-chosen">RAW</li>
+    </ul>
+
+    <p class="stream"><span>1080p50</span><span>H.264</span><span>8,8 Mbit/sn</span></p>
+    <p class="stream-note">RAW sürümü, bu akşam 20.58'de ölçüldü</p>
+  </aside>
+
+  <p class="hints"><span><b>Tamam</b>RAW ile aç</span><span><b>Sağ</b>sürüm seç</span></p>
+
+</div>
+</body>
+</html>

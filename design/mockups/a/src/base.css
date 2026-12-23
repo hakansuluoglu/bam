@@ -1,12 +1,10 @@
 /* Bam, stüdyo A: ortak dil. Her ekrana build.py ile gömülür. */
 @font-face{font-family:"Bam Dar Yedek";src:local("Avenir Next Condensed Bold"),local("AvenirNextCondensed-Bold");font-weight:600 900;size-adjust:94%}
-@font-face{font-family:"Bam Duz Yedek";src:local("Avenir Next Medium"),local("AvenirNext-Medium");font-weight:400 500}
-@font-face{font-family:"Bam Duz Yedek";src:local("Avenir Next Demi Bold"),local("AvenirNext-DemiBold");font-weight:600 900}
 :root{
   --gece:#1C1338; --tribun:#2B1F57; --cizgi:#47397F; --lila:#BDB3E0;
   --tebesir:#F4F0E6; --sari:#FFD60A; --murekkep:#150E2B;
   --dar:"Archivo","Bam Dar Yedek","Avenir Next Condensed","Arial Narrow",sans-serif;
-  --duz:"Archivo","Bam Duz Yedek","Avenir Next","Helvetica Neue",sans-serif;
+  --duz:"Archivo","Avenir Next","Helvetica Neue",sans-serif;
   --bam:110ms cubic-bezier(.16,.9,.2,1);
 }
 *{box-sizing:border-box;margin:0;padding:0}

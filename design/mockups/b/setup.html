@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bam, kurulum</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<style>
+/* Bam tokens, identical in every screen */
+:root{
+  --kadran:#102A30;   /* faceplate */
+  --bant:#1B424A;     /* the reading line */
+  --fildisi:#F3EEDF;  /* the plate, primary text */
+  --murekkep:#0A1D21; /* text on the plate */
+  --sis:#93ABAA;      /* secondary text */
+  --kehribar:#FFB01F; /* pilot lamp: playing now */
+  --font:"Archivo",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%;background:var(--kadran)}
+body{font-family:var(--font);color:var(--fildisi);-webkit-font-smoothing:antialiased;min-height:800px;position:relative}
+.wrap{max-width:1280px;margin:0 auto;padding:56px 96px 0}
+.wordmark{font-size:34px;line-height:40px;font-weight:900;font-stretch:125%;letter-spacing:-.01em}
+h1{margin-top:164px;font-size:46px;line-height:54px;font-weight:800;font-stretch:112%;letter-spacing:-.012em}
+
+/* the line runs the full width; the plate (the one field) sits on it and is taller than it */
+.line{position:relative;margin-top:44px;height:112px}
+.line::before{content:"";position:absolute;left:-50vw;right:-50vw;top:14px;bottom:14px;background:var(--bant)}
+form.plate{position:relative;height:112px;background:var(--fildisi);border-radius:12px;display:flex;align-items:center;padding:0 14px 0 28px;gap:20px}
+form.plate input{flex:1;min-width:0;border:0;background:none;outline:0;font:500 25px/40px var(--font);color:var(--murekkep);caret-color:var(--murekkep)}
+form.plate input::placeholder{color:#6f7f7c}
+form.plate button{flex:none;height:84px;padding:0 34px;border:0;border-radius:8px;background:var(--murekkep);color:var(--fildisi);font:700 24px/84px var(--font);cursor:pointer}
+form.plate button:focus-visible{outline:3px solid var(--murekkep);outline-offset:3px}
+p{margin-top:40px;max-width:800px;font-size:22px;line-height:34px;color:var(--fildisi);opacity:.86}
+@media (max-width:760px){
+  .wrap{padding:28px 20px 0}
+  h1{margin-top:72px;font-size:32px;line-height:38px}
+  .line,form.plate{height:auto}
+  form.plate{flex-direction:column;align-items:stretch;padding:14px}
+  form.plate input{font-size:18px;padding:8px 6px}
+  form.plate button{height:60px;line-height:60px}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="wordmark">Bam</div>
+  <h1>Kanal listenin bağlantısını yapıştır</h1>
+  <div class="line">
+    <form class="plate" onsubmit="return false">
+      <input type="url" aria-label="Kanal listesi bağlantısı" placeholder="http://…" value="http://yayin.ornek.tv/playlist/kullanici/parola/m3u_plus?output=ts" autofocus>
+      <button type="submit">Kanalları yükle</button>
+    </form>
+  </div>
+  <p>Bam bağlantıyı evdeki sunucuda saklar, kanalları indirir ve aynı kanalın HD, 4K, RAW gibi sürümlerini tek satırda toplar. Bir dakikadan kısa sürer; bitince kanalların TV'de ve telefonda hazır olur.</p>
+</main>
+</body>
+</html>

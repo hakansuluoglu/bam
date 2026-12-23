@@ -24,7 +24,7 @@ body{font-family:var(--font);color:var(--fildisi);font-variant-numeric:tabular-n
 
 /* top row */
 .wordmark{left:96px;top:54px;font-size:40px;line-height:44px;font-weight:900;font-stretch:125%;letter-spacing:-.01em}
-.nav{left:428px;top:54px;display:flex;gap:52px;font-size:28px;line-height:44px;font-weight:500;color:var(--sis)}
+.nav{left:455px;top:54px;display:flex;gap:52px;font-size:28px;line-height:44px;font-weight:500;color:var(--sis)}
 .nav .here{color:var(--fildisi);font-weight:700;position:relative}
 .nav .here::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:4px;background:var(--fildisi)}
 .clock{right:96px;top:54px;font-size:28px;line-height:44px;font-weight:500;color:var(--sis)}
@@ -37,8 +37,8 @@ body{font-family:var(--font);color:var(--fildisi);font-variant-numeric:tabular-n
 .row{position:absolute;height:72px;line-height:72px;white-space:nowrap;font-weight:500}
 .g .row,.online.g{left:132px}
 .g .row{font-size:30px}
-.c .row{left:428px;font-size:34px}
-.v .row,.online.v{left:1108px}
+.c .row{left:455px;font-size:34px}
+.v .row,.online.v{left:1128px}
 .v .row{font-size:30px}
 .seam{position:absolute;height:2px;width:56px;background:var(--sis);opacity:.7}
 .glyph{position:absolute;left:-36px;top:23px;width:26px;height:26px}
@@ -46,7 +46,7 @@ body{font-family:var(--font);color:var(--fildisi);font-variant-numeric:tabular-n
 .g .row .lamp{position:absolute;left:-30px;top:29px}
 
 /* the plate: the one focused thing */
-.plate{left:404px;top:484px;width:660px;height:152px;background:var(--fildisi);color:var(--murekkep);border-radius:10px}
+.plate{left:431px;top:484px;width:660px;height:152px;background:var(--fildisi);color:var(--murekkep);border-radius:10px}
 .mark{position:absolute;left:24px;top:20px;width:112px;height:112px;background:var(--murekkep);color:var(--fildisi);border-radius:6px;text-align:center}
 .mark .stem{display:block;margin-top:12px;font-size:22px;line-height:24px;font-weight:700;font-stretch:68%}
 .mark .fig{display:block;font-size:68px;line-height:68px;font-weight:900;font-stretch:125%}
@@ -112,32 +112,30 @@ body{font-family:var(--font);color:var(--fildisi);font-variant-numeric:tabular-n
 <div class="abs info"><span>1080p50</span><span>H.264</span><span>8,8 Mbit/s</span></div>
 <div class="abs now" style="top:644px"><span>20:00</span>Galatasaray – Trabzonspor</div>
 <div class="abs now" style="top:716px;color:var(--sis)"><span>22:00</span>Maç sonu</div>
-<div class="abs hint"><span class="key">OK</span>aç<span class="key">OK basılı</span>favorilere ekle</div>
+<div class="abs hint"><span class="key">OK</span>aç<span class="key">OK</span>basılı tut, favorilere ekle</div>
 
 <script>
 /* Real names from server/test/fixtures/live-names.json, collapsed by the rules in plan.md */
-var GROUPS=['Favoriler','Son izlenenler','Ulusal','Ulusal 4K','Haber','BeIN Spor','Spor','S Sport + Plus','Tabii Spor','Tivibu Spor','D-Smart Spor','Exxen Spor','Black Spor','Belgesel','Sinema'];
+var GROUPS=['Favoriler','Son izlenenler','Ulusal','Haber','BeIN Spor','Spor','S Sport + Plus','Tabii Spor','Tivibu Spor','D-Smart Spor','Exxen Spor','Black Spor','Belgesel','Sinema','Extra sinema','Çocuk sinema','Çocuk','Yerel kanallar','Müzik','Yabancı kanallar'];
 var CHANNELS=['BeIN Spor Haber','BeIN Spor 1','BeIN Spor 2','BeIN Spor 3','BeIN Spor 4','BeIN Spor 5','BeIN Spor Max 1','BeIN Spor Max 2','BeIN Connect canlı maç 1','BeIN Connect canlı maç 2','BeIN Connect canlı maç 3','BeIN Connect canlı maç 4'];
-var VERSIONS=['4K','UHD','50 fps','RAW','Feed 10k','FHD','HD','HD 2','SD'];
-var FADE=[1,.86,.74,.63,.54,.46];
+var VERSIONS=['4K','UHD','Feed 10k','RAW','50 fps','FHD','HD','HD 2','SD'];   /* heaviest stream first */
+var FADE=[1,.88,.78,.69,.61,.54];
 var STAR='<svg class="glyph" viewBox="0 0 26 26"><path fill="currentColor" d="M13 1.5l3.4 7.4 8.1.9-6 5.5 1.7 8-7.2-4.1-7.2 4.1 1.7-8-6-5.5 8.1-.9z"/></svg>';
 var CLOCK='<svg class="glyph" viewBox="0 0 26 26"><circle cx="13" cy="13" r="10.5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M13 6.5V13l4.5 3" fill="none" stroke="currentColor" stroke-width="3"/></svg>';
-function wheel(id,items,sel,wrap,extra){
+function wheel(id,items,sel,wrap,extra,x){
   var el=document.getElementById(id),n=items.length,h='';
   for(var d=-5;d<=5;d++){
     if(!d)continue;
     var i=sel+d; if(wrap)i=((i%n)+n)%n; else if(i<0||i>=n)continue;
     var y=d<0?440+(d+1)*72:680+(d-1)*72;           /* row centre */
-    h+='<div class="row" style="top:'+(y-36)+'px;opacity:'+FADE[Math.abs(d)]+'">'+(extra&&extra[items[i]]||'')+items[i]+'</div>';
-    if(wrap&&i===0) h+='<div class="seam" style="left:428px;top:'+(y-37)+'px"></div>';
+    h+='<div class="row" style="top:'+(y-36)+'px;color:rgba(243,238,223,'+FADE[Math.abs(d)]+')">'+(extra&&extra[items[i]]||'')+items[i]+'</div>';
+    if(wrap&&i===0) h+='<div class="seam" style="left:'+x+'px;top:'+(y-37)+'px"></div>';
   }
   el.innerHTML=h;
 }
-wheel('g',GROUPS,5,false,{'Favoriler':STAR,'Son izlenenler':CLOCK,'Ulusal':'<span class="lamp"></span>'});
-wheel('c',CHANNELS,1,true);
+wheel('g',GROUPS,4,true,{'Favoriler':STAR,'Son izlenenler':CLOCK,'Ulusal':'<span class="lamp"></span>'},132);
+wheel('c',CHANNELS,1,true,null,455);
 wheel('v',VERSIONS,3,false);
-/* divider between the pinned groups and the provider's groups */
-document.getElementById('g').insertAdjacentHTML('beforeend','<div class="seam" style="left:132px;top:259px"></div>');
 
 if(location.search.indexOf('audit')>=0)addEventListener('load',function(){
   var all=document.body.querySelectorAll('*'),small=[],out=[];

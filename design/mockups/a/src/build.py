@@ -8,6 +8,7 @@ FONT = '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n<l
 nofont = "--nofont" in sys.argv
 for f in sorted(src.glob("*.html")):
     html = f.read_text().replace("/*@base*/", base).replace("<!--@font-->", "" if nofont else FONT)
-    target = out / (("_yedek-" if nofont else "") + f.name)
+    target = (out / "yedek" / f.name) if nofont else (out / f.name)
+    target.parent.mkdir(exist_ok=True)
     target.write_text(html)
     print("yazıldı", target.name)

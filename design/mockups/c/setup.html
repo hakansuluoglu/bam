@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Bam: kurulum (masaüstü, 1280x800)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..800&family=Besley:wght@500..900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --visne:#520D22; --kadife:#3B0817; --perde:#6E1C31;
+  --kagit:#F6EEDD; --murekkep:#23090F; --gul:#E0B7B0;
+  --slab:"Besley","Superclarendon","Rockwell","Charter",Georgia,serif;
+  --sans:"Archivo","Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--visne);min-height:100%}
+body{font-family:var(--sans);color:var(--kagit);font-size:20px;line-height:1.5;
+  font-variant-numeric:lining-nums tabular-nums;-webkit-font-smoothing:antialiased}
+.page{max-width:1280px;margin:0 auto;padding:48px 72px 56px}
+.wordmark{font-family:var(--slab);font-weight:900;font-size:40px;line-height:48px;letter-spacing:-.01em}
+
+h1{margin-top:84px;max-width:860px;font-family:var(--slab);font-weight:800;font-size:60px;line-height:68px;letter-spacing:-.02em}
+
+/* one field joined to one button */
+form{margin-top:40px;display:flex;max-width:980px;height:76px}
+.field{flex:1;display:flex;align-items:center;padding:0 24px;background:var(--kadife);border-radius:10px 0 0 10px;box-shadow:inset 0 0 0 3px var(--kagit);font-size:22px;color:var(--gul);white-space:nowrap;overflow:hidden}
+.caret{flex:none;width:2px;height:30px;background:var(--kagit);margin-right:10px}
+.go{flex:none;display:flex;align-items:center;padding:0 34px 0 0;background:var(--kagit);color:var(--murekkep);border:0;border-radius:0 10px 10px 0;font:800 24px/1 var(--slab);letter-spacing:-.01em;white-space:nowrap}
+.go .tab{width:76px;height:76px;margin-right:24px;background:var(--murekkep);position:relative}
+.go .tab::after{content:"";position:absolute;left:29px;top:22px;border-style:solid;border-width:16px 0 16px 24px;border-color:transparent transparent transparent var(--kagit)}
+
+.next{margin-top:28px;max-width:740px;font-size:21px;line-height:32px}
+
+/* what "one channel" means, shown with the real rows of one channel */
+.demo{margin-top:64px;display:flex;align-items:center;gap:36px}
+.raw{display:grid;grid-template-columns:repeat(3,auto);gap:4px 30px;font-size:16px;line-height:26px;color:var(--gul);white-space:nowrap}
+.into{flex:none;border-style:solid;border-width:13px 0 13px 20px;border-color:transparent transparent transparent var(--gul)}
+.one{flex:none;display:flex;align-items:center;height:64px;padding:0 22px;box-shadow:inset 0 0 0 3px var(--kagit);border-radius:6px;white-space:nowrap}
+.one strong{font-family:var(--slab);font-weight:800;font-size:28px;letter-spacing:-.01em}
+.one span{margin-left:22px;font-size:17px;font-weight:700}
+</style>
+</head>
+<body>
+<main class="page">
+
+  <div class="wordmark">Bam</div>
+
+  <h1>Kanal listenin bağlantısını yapıştır.</h1>
+
+  <form>
+    <label class="field"><i class="caret"></i>Sağlayıcının verdiği bağlantı, http:// ile başlar</label>
+    <button class="go" type="button"><span class="tab"></span>Kanalları yükle</button>
+  </form>
+
+  <p class="next">Bam listeyi bu evdeki sunucuya indirir ve aynı kanalın SD, HD, 4K, RAW sürümlerini tek kanalda toplar. Bir dakika kadar sürer; bitince televizyon, telefon ve Mac kendiliğinden dolar.</p>
+
+  <div class="demo">
+    <div class="raw">
+      <span>BeIN Spor 1 SD</span><span>BeIN Spor 1 HD</span><span>BeIN Spor 1 HD -2</span>
+      <span>BeIN Spor 1 FHD</span><span>BeIN Spor 1 UHD</span><span>BeIN Spor 1 4K</span>
+      <span>BeIN Spor 1 50 FPS</span><span>BeIN SPOR 1 (10k) FEED</span><span>BeIN Spor 1 RAW KUTU</span>
+    </div>
+    <i class="into"></i>
+    <div class="one"><strong>BeIN Spor 1</strong><span>9 sürüm</span></div>
+  </div>
+
+</main>
+</body>
+</html>

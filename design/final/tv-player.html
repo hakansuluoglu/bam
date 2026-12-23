@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Bam, izlerken</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<style id="ui">
+/* Bam tokens, identical in every screen. See web/DESIGN.md */
+:root{
+  --kadran:#102A30;     /* faceplate: every opaque surface */
+  --bant:#1B424A;       /* the reading line, inset surfaces */
+  --fildisi:#F3EEDF;    /* the plate; text on the line */
+  --murekkep:#0A1D21;   /* text and mark block on the plate */
+  --murekkep-2:#2F4346; /* secondary text on the plate */
+  --satir:#D1D1C5;      /* list rows off the line */
+  --sis:#AEC3C0;        /* secondary text on kadran */
+  --kehribar:#FFB01F;   /* the lamp: this is on air */
+  --font:"Archivo","LG Smart UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#000}
+body{font-family:var(--font);color:var(--fildisi);font-variant-numeric:tabular-nums;position:relative;-webkit-font-smoothing:antialiased}
+.abs{position:absolute}
+
+/* banner: type on a plain gradient scrim. Not a plate, and smaller than one. */
+.scrim{left:0;top:740px;width:1376px;height:340px;background:linear-gradient(to top,rgba(10,29,33,.94) 0,rgba(10,29,33,.86) 62%,rgba(10,29,33,0) 100%)}
+.how{left:96px;top:838px;font-size:24px;line-height:32px;font-weight:500;white-space:nowrap}
+.bmark{left:96px;top:884px;width:96px;height:96px;background:var(--bant);color:var(--fildisi);border-radius:2px;text-align:center;overflow:hidden}
+.bmark .stem{display:block;margin:9px 6px 0;font-size:22px;line-height:24px;font-weight:700;font-stretch:condensed;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bmark .fig{display:block;font-size:58px;line-height:58px;font-weight:900;font-stretch:expanded}
+.bname{left:216px;top:880px;height:56px;line-height:56px;white-space:nowrap}
+.bname b{font-size:44px;font-weight:800;font-stretch:semi-expanded;letter-spacing:-.012em}
+.bname i{font-style:normal;font-size:34px;font-weight:800;margin-left:28px}
+.bfacts{left:216px;top:942px;height:38px;line-height:38px;font-size:26px;font-weight:500;white-space:nowrap}
+.bfacts span{display:inline-block;margin-right:28px}
+.meter{display:inline-block;margin-left:12px;margin-right:14px;white-space:nowrap}
+.meter i{display:inline-block;width:8px;height:24px;margin-right:4px;background:var(--fildisi);vertical-align:-3px}
+.meter i.off{opacity:.28}
+.bnow{left:216px;top:988px;height:38px;line-height:38px;font-size:26px;font-weight:500;white-space:nowrap}
+.bnow span{color:var(--sis);margin-right:14px}
+.bnow em{font-style:normal;color:var(--satir);margin-left:40px}
+
+/* quick switcher: one opaque panel, the same drum and line as the live screen */
+.panel{left:1376px;top:0;width:544px;height:1080px;background:var(--kadran)}
+.band{left:1376px;top:500px;width:544px;height:120px;background:var(--bant)}
+.head{left:1424px;top:54px;width:400px;height:44px;line-height:44px;text-align:center;white-space:nowrap}
+.head b{font-size:30px;font-weight:700}
+.head span{position:absolute;top:0;font-size:24px;font-weight:500;color:var(--sis);max-width:118px;overflow:hidden;text-overflow:ellipsis}
+.head .prev{left:0;padding-left:24px}
+.head .next{right:0;padding-right:24px}
+.head .prev::before,.head .next::after{content:"";position:absolute;top:13px;border:9px solid transparent}
+.head .prev::before{left:-9px;border-right-color:var(--sis)}
+.head .next::after{right:-9px;border-left-color:var(--sis)}
+
+.row{position:absolute;left:1424px;width:400px;height:72px;line-height:72px;white-space:nowrap;font-weight:500;font-size:34px;color:var(--satir)}
+.row .ver{position:absolute;right:0;top:0;font-size:24px;color:var(--sis)}
+.fade{left:1376px;top:844px;width:544px;height:96px;background:linear-gradient(to bottom,rgba(16,42,48,0) 0,rgba(16,42,48,.6) 100%)}
+
+/* the plate: the one focused thing. It sticks 88px out of the panel onto the picture. */
+.plate{left:1288px;top:484px;width:536px;height:152px;background:var(--fildisi);color:var(--murekkep);border-radius:4px}
+.mark{position:absolute;left:24px;top:20px;width:112px;height:112px;background:var(--murekkep);color:var(--fildisi);border-radius:2px;text-align:center;overflow:hidden}
+.mark .stem{display:block;margin:12px 8px 0;font-size:22px;line-height:24px;font-weight:700;font-stretch:condensed;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mark .fig{display:block;font-size:68px;line-height:68px;font-weight:900;font-stretch:expanded}
+.plate .name{position:absolute;left:160px;top:16px;height:68px;line-height:68px;font-size:50px;font-weight:800;font-stretch:semi-expanded;letter-spacing:-.012em;white-space:nowrap;max-width:352px;overflow:hidden;text-overflow:ellipsis}
+/* on air = the lamp plus the word. The lamp sits in an ink socket so it reads on ivory. */
+.plate .sub{position:absolute;left:160px;top:94px;font-size:26px;line-height:34px;font-weight:700;white-space:nowrap}
+.socket{display:inline-block;width:30px;height:30px;border-radius:50%;background:var(--murekkep);position:relative;vertical-align:-6px;margin-right:12px}
+.socket::after{content:"";position:absolute;left:7px;top:7px;width:16px;height:16px;border-radius:50%;background:var(--kehribar)}
+.plate .pver{position:absolute;right:24px;top:94px;font-size:26px;line-height:34px;font-weight:600;color:var(--murekkep-2)}
+
+.hint{left:1424px;top:964px;height:44px;line-height:44px;font-size:24px;font-weight:500;color:var(--sis);white-space:nowrap}
+.key{display:inline-block;border:2px solid var(--sis);border-radius:4px;height:38px;line-height:34px;padding:0 10px;font-size:22px;font-weight:700;color:var(--fildisi);margin-right:10px;vertical-align:middle;position:relative;top:-2px}
+.hint .key ~ .key{margin-left:28px}
+</style>
+<style id="video-stand-in">
+/* stands for video: a football broadcast frame. Not interface. */
+.video{left:0;top:0;width:1920px;height:1080px;overflow:hidden}
+.pitch{position:absolute;left:0;top:0;width:100%;height:100%;background:#0d1a14}
+.pitch .stand{position:absolute;left:0;right:0;top:0;height:10%;background:repeating-linear-gradient(90deg,#16261f 0 1.2%,#1b2e26 1.2% 2.4%)}
+.pitch .boards{position:absolute;left:0;right:0;top:10%;height:4%;background:repeating-linear-gradient(90deg,#c9ced2 0 6%,#1d3f86 6% 12%,#c9ced2 12% 18%,#b3202c 18% 24%)}
+.pitch .field{position:absolute;left:0;right:0;top:14%;bottom:0;background:
+  linear-gradient(180deg,rgba(6,22,14,.38) 0,rgba(6,22,14,0) 30%,rgba(6,22,14,0) 78%,rgba(6,22,14,.3) 100%),
+  repeating-linear-gradient(90deg,#2f7f41 0 8.333%,#297439 8.333% 16.666%)}
+.pitch i{position:absolute;display:block;border:0 solid rgba(255,255,255,.82)}
+.pitch .half{left:50%;top:0;bottom:0;border-left-width:4px}
+.pitch .circle{left:778px;top:282px;width:364px;height:364px;border-width:4px;border-radius:50%}
+.pitch .boxl{left:0;top:22%;bottom:22%;width:13%;border-width:4px;border-left-width:0}
+.pitch u{position:absolute;width:22px;height:22px;border-radius:50%;background:#f6d21f}
+.pitch u.b{background:#8e1b2c}
+.pitch .bug{position:absolute;left:5%;top:5%;background:#fff;color:#14202b;font-weight:800;font-size:20px;line-height:2.1;padding:0 .7em;white-space:nowrap}
+.pitch .bug em{font-style:normal;background:#14202b;color:#fff;padding:.25em .5em;margin:0 .45em}
+</style>
+</head>
+<body>
+<div class="abs video" data-video>
+  <div class="pitch"><div class="stand"></div><div class="boards"></div>
+    <div class="field"><i class="half"></i><i class="circle"></i><i class="boxl"></i>
+      <u style="left:24%;top:30%"></u><u style="left:36%;top:55%"></u><u style="left:47%;top:22%"></u><u style="left:15%;top:62%"></u><u style="left:55%;top:44%"></u>
+      <u class="b" style="left:30%;top:41%"></u><u class="b" style="left:43%;top:36%"></u><u class="b" style="left:61%;top:27%"></u><u class="b" style="left:52%;top:60%"></u><u class="b" style="left:9%;top:47%"></u>
+    </div>
+    <div class="bug">GS<em>1 : 0</em>TS &nbsp;67:12</div>
+  </div>
+</div>
+
+<!-- banner: shown alone for 4 s after every channel change -->
+<div class="abs scrim"></div>
+<div class="abs how">Sesli komutla açıldı, 0,6 saniyede</div>
+<div class="abs bmark"><span class="stem">BeIN Spor</span><span class="fig">1</span></div>
+<div class="abs bname"><b>BeIN Spor 1</b><i>RAW</i></div>
+<div class="abs bfacts"><span>1080p50</span><span>H.264</span><span>8,8 Mbit/sn</span><span class="meter"><i></i><i></i><i></i><i></i><i></i><i></i><i class="off"></i><i class="off"></i></span>6 sn tampon</div>
+<div class="abs bnow"><span>20:00</span>Galatasaray – Trabzonspor<em><span>22:00</span>Maç sonu</em></div>
+
+<!-- quick switcher: opens on Tamam, Yukarı or Aşağı; closes on Geri or after 6 s -->
+<div class="abs panel"></div>
+<div class="abs band"></div>
+<div class="abs head"><span class="prev">Haber</span><b>BeIN Spor</b><span class="next">Spor</span></div>
+<div id="c"></div>
+<div class="abs fade"></div>
+
+<div class="abs plate" data-focus>
+  <div class="mark"><span class="stem">BeIN Spor</span><span class="fig">1</span></div>
+  <div class="name">BeIN Spor 1</div>
+  <div class="sub"><span class="socket"></span>Açık</div>
+  <div class="pver">RAW</div>
+</div>
+
+<div class="abs hint"><span class="key">Tamam</span>sürümler<span class="key">Geri</span>kapat</div>
+
+<script>
+/* Real names from server/test/fixtures/live-names.json, collapsed by the rules in web/DESIGN.md.
+   [name, the version Tamam will open: the remembered one, shown only when there is a choice] */
+var CHANNELS=[['BeIN Spor Haber',''],['BeIN Spor 1','RAW'],['BeIN Spor 2','UHD 50 fps'],['BeIN Spor 3','UHD 50 fps'],['BeIN Spor 4','UHD 50 fps'],['BeIN Spor 5','UHD 50 fps'],['BeIN Spor Max 1',''],['BeIN Spor Max 2',''],['Beinconnet Canlı Maç 1',''],['Beinconnet Canlı Maç 2',''],['Beinconnet Canlı Maç 3',''],['Beinconnet Canlı Maç 4','']];
+(function(){
+  var sel=1,h='';
+  for(var d=-5;d<=4;d++){                 /* the list does not wrap */
+    if(!d)continue;
+    var i=sel+d; if(i<0||i>=CHANNELS.length)continue;
+    var y=d<0?440+(d+1)*72:680+(d-1)*72;
+    h+='<div class="row" style="top:'+(y-36)+'px">'+CHANNELS[i][0]+(CHANNELS[i][1]?'<span class="ver">'+CHANNELS[i][1]+'</span>':'')+'</div>';
+  }
+  document.getElementById('c').innerHTML=h;
+})();
+
+if(location.search.indexOf('audit')>=0)addEventListener('load',function(){
+  var all=document.body.querySelectorAll('*'),small=[],out=[];
+  all.forEach(function(e){
+    if(e.closest('[data-video]')||e.closest('script'))return;
+    var t=[].some.call(e.childNodes,function(n){return n.nodeType===3&&n.textContent.trim()});
+    if(!t)return;
+    var fs=parseFloat(getComputedStyle(e).fontSize),r=document.createRange();r.selectNodeContents(e);var b=r.getBoundingClientRect();
+    if(fs<22)small.push(e.textContent.trim().slice(0,20)+' '+fs);
+    if(b.left<96||b.right>1824||b.top<54||b.bottom>1026)out.push(e.textContent.trim().slice(0,20)+' '+[b.left,b.top,b.right,b.bottom].map(Math.round));
+  });
+  var banned=(document.getElementById('ui').textContent.match(/(backdrop-filter|filter:|mix-blend|box-shadow|text-shadow|transition|animation|[^-]gap:|inset:|aspect-ratio|display:\s*grid|focus-visible|clip-path|mask)/g)||[]);
+  console.error('AUDIT elements='+all.length+' focused='+document.querySelectorAll('[data-focus]').length+' small='+JSON.stringify(small)+' outside='+JSON.stringify(out)+' banned='+JSON.stringify(banned)+' font='+document.fonts.check('800 40px Archivo'));
+});
+</script>
+</body>
+</html>

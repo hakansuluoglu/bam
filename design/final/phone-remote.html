@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bam, kumanda</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<style>
+/* Bam tokens, identical in every screen. See web/DESIGN.md */
+:root{
+  --kadran:#102A30;     /* faceplate: every opaque surface */
+  --bant:#1B424A;       /* the reading line, inset surfaces */
+  --fildisi:#F3EEDF;    /* the plate; text on the line */
+  --murekkep:#0A1D21;   /* text and mark block on the plate */
+  --murekkep-2:#2F4346; /* secondary text on the plate */
+  --satir:#D1D1C5;      /* list rows off the line */
+  --sis:#AEC3C0;        /* secondary text on kadran */
+  --kehribar:#FFB01F;   /* the lamp: this is on air */
+  --font:"Archivo",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:393px;height:852px;overflow:hidden;background:var(--kadran)}
+body{font-family:var(--font);color:var(--fildisi);font-variant-numeric:tabular-nums;position:relative;-webkit-font-smoothing:antialiased;font-size:17px;line-height:22px;font-weight:500}
+button{font:inherit;color:inherit;background:none;border:0}
+
+.status{position:absolute;left:0;right:0;top:0;height:54px;padding:19px 34px 0;font-size:16px;font-weight:700}
+.wordmark{position:absolute;left:20px;top:60px;font-size:26px;line-height:32px;font-weight:900;font-stretch:expanded;letter-spacing:-.01em}
+
+/* the line, and on it the plate: the one thing playing in the house */
+.band{position:absolute;left:0;right:0;top:124px;height:210px;background:var(--bant)}
+.plate{position:absolute;left:12px;right:12px;top:104px;height:250px;background:var(--fildisi);color:var(--murekkep);border-radius:6px;padding:16px}
+.where{display:flex;align-items:center;font-size:15px;font-weight:700;height:22px}
+.socket{width:20px;height:20px;border-radius:50%;background:var(--murekkep);position:relative;flex:none;margin-right:8px}
+.socket::after{content:"";position:absolute;left:5px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--kehribar)}
+.what{display:flex;margin-top:12px;align-items:center}
+.mark{width:72px;height:72px;background:var(--murekkep);color:var(--fildisi);border-radius:2px;text-align:center;flex:none;margin-right:14px}
+.mark .stem{display:block;margin-top:8px;font-size:14px;line-height:15px;font-weight:700;font-stretch:condensed}
+.mark .fig{display:block;font-size:44px;line-height:44px;font-weight:900;font-stretch:expanded}
+.name{font-size:31px;line-height:34px;font-weight:800;font-stretch:semi-expanded;letter-spacing:-.012em;white-space:nowrap}
+.info{font-size:15px;line-height:22px;font-weight:600;margin-top:4px;white-space:nowrap;color:var(--murekkep-2)}
+.info span{margin-right:12px}
+.rule{font-size:15px;line-height:21px;margin-top:12px;font-weight:500}
+.acts{display:flex;margin-top:14px}
+.acts button{height:44px;border-radius:4px;padding:0 16px;font-size:16px;font-weight:700;margin-right:10px}
+.acts .solid{background:var(--murekkep);color:var(--fildisi)}
+.acts .line{border:2px solid var(--murekkep);color:var(--murekkep)}
+
+/* search */
+.search{position:absolute;left:12px;right:12px;top:368px;height:52px;background:var(--bant);border-radius:4px;display:flex;align-items:center;padding:0 16px;font-size:18px;font-weight:600}
+.search svg{flex:none}
+.search .q{flex:1;margin:0 12px}
+.search .q::after{content:"";display:inline-block;width:2px;height:22px;background:var(--fildisi);vertical-align:-4px;margin-left:2px}
+.res{position:absolute;left:28px;right:12px;top:426px}
+.r{height:60px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--bant)}
+.r:last-child{border-bottom:0}
+.r .n{font-size:18px;line-height:23px;font-weight:700}
+.r .s{font-size:14px;line-height:19px;color:var(--sis)}
+.open{height:44px;border:2px solid var(--fildisi);border-radius:4px;padding:0 14px;font-size:15px;font-weight:700;white-space:nowrap}
+.onair{font-size:15px;font-weight:700;display:flex;align-items:center;padding-right:8px;white-space:nowrap}
+.lamp{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--kehribar);margin-right:8px}
+
+/* transport: under the thumb. Channel pair, stop, volume pair. */
+.keys{position:absolute;left:12px;right:12px;top:676px;height:84px;display:flex;justify-content:space-between}
+.pair{display:flex}
+.k{width:66px;text-align:center;font-size:13px;line-height:16px;font-weight:600;color:var(--satir)}
+.k i{display:flex;align-items:center;justify-content:center;width:66px;height:56px;background:var(--bant);color:var(--fildisi);margin-bottom:8px;border-radius:4px}
+.pair .k + .k{margin-left:2px}
+.pair .k:first-child i{border-radius:4px 0 0 4px}
+.pair .k:last-child i{border-radius:0 4px 4px 0}
+
+/* tabs */
+.tabs{position:absolute;left:0;right:0;bottom:0;height:82px;border-top:1px solid var(--bant);display:flex;padding:0 12px}
+.tabs a{flex:1;height:48px;line-height:48px;text-align:center;font-size:14px;font-weight:600;color:var(--sis);position:relative}
+.tabs .here{color:var(--fildisi);font-weight:800}
+.tabs .here::before{content:"";position:absolute;left:14px;right:14px;top:-1px;height:3px;background:var(--fildisi)}
+.home{position:absolute;left:50%;bottom:8px;width:134px;height:5px;margin-left:-67px;border-radius:3px;background:var(--fildisi)}
+</style>
+</head>
+<body>
+<div class="status">21:47</div>
+<div class="wordmark">Bam</div>
+
+<div class="band"></div>
+<section class="plate">
+  <div class="where"><span class="socket"></span>Salon televizyonunda açık</div>
+  <div class="what">
+    <div class="mark"><span class="stem">BeIN Spor</span><span class="fig">1</span></div>
+    <div>
+      <div class="name">BeIN Spor 1</div>
+      <div class="info"><span>RAW</span><span>1080p50</span><span>8,8 Mbit/sn</span></div>
+    </div>
+  </div>
+  <p class="rule">Tek bağlantımız var, şu an televizyonda. Telefonda açarsan televizyonda kapanır.</p>
+  <div class="acts"><button class="solid">Telefona al</button><button class="line">Sürüm: RAW</button></div>
+</section>
+
+<div class="search">
+  <svg width="22" height="22" viewBox="0 0 22 22"><circle cx="9.5" cy="9.5" r="6.5" fill="none" stroke="#AEC3C0" stroke-width="2.5"/><path d="M14.5 14.5L20 20" stroke="#AEC3C0" stroke-width="2.5" stroke-linecap="round"/></svg>
+  <span class="q">bein</span>
+  <svg width="20" height="20" viewBox="0 0 20 20" aria-label="Aramayı temizle"><path d="M4 4l12 12M16 4L4 16" stroke="#AEC3C0" stroke-width="2.5" stroke-linecap="round"/></svg>
+</div>
+
+<div class="res">
+  <div class="r"><div><div class="n">BeIN Spor 1</div><div class="s">9 sürüm</div></div><div class="onair"><span class="lamp"></span>TV'de açık</div></div>
+  <div class="r"><div><div class="n">BeIN Spor 2</div><div class="s">3 sürüm</div></div><button class="open">TV'de aç</button></div>
+  <div class="r"><div><div class="n">BeIN Spor 3</div><div class="s">3 sürüm</div></div><button class="open">TV'de aç</button></div>
+  <div class="r"><div><div class="n">BeIN Spor Haber</div><div class="s">Tek sürüm</div></div><button class="open">TV'de aç</button></div>
+</div>
+
+<div class="keys">
+  <div class="pair">
+    <div class="k"><i><svg width="26" height="26" viewBox="0 0 26 26"><path d="M21 4v18L8 13z" fill="currentColor"/><path d="M5.5 4v18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></i>Önceki</div>
+    <div class="k"><i><svg width="26" height="26" viewBox="0 0 26 26"><path d="M5 4v18l13-9z" fill="currentColor"/><path d="M20.500 4v18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></i>Sonraki</div>
+  </div>
+  <div class="k"><i><svg width="26" height="26" viewBox="0 0 26 26"><rect x="5" y="5" width="16" height="16" rx="1" fill="currentColor"/></svg></i>Durdur</div>
+  <div class="pair">
+    <div class="k"><i><svg width="26" height="26" viewBox="0 0 26 26"><path d="M3 10h4l6-5v16l-6-5H3z" fill="currentColor"/><path d="M17 13h7" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/></svg></i>Ses kıs</div>
+    <div class="k"><i><svg width="26" height="26" viewBox="0 0 26 26"><path d="M3 10h4l6-5v16l-6-5H3z" fill="currentColor"/><path d="M17 13h7M20.500 9.500v7" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/></svg></i>Ses aç</div>
+  </div>
+</div>
+
+<nav class="tabs">
+  <a class="here">Kumanda</a><a>Kanallar</a><a>Filmler</a><a>Diziler</a>
+  <span class="home"></span>
+</nav>
+</body>
+</html>
