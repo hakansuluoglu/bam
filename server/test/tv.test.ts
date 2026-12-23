@@ -220,6 +220,34 @@ test('the daily look at the television: the app is checked without starting it, 
   rmSync(dataDir, { recursive: true, force: true })
 })
 
+test('an app seen gone is looked at again every hour; one seen there waits a day', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  for (const [app, looks] of [['missing', true], ['ok', false]] as const) {
+    const dataDir = mkdtempSync(join(tmpdir(), 'bam-tv-test-'))
+    installedBefore(dataDir, { app, appCheckedAt: Date.now() })
+    const asked: string[] = []
+    const tv = new WebosInstaller({ dataDir, shellDir, run: fakeTools().run, probe: async (host, port) => (asked.push(`${host}:${port}`), false) })
+    tv.start()
+    t.mock.timers.tick(60_000)
+    assert.equal(asked.length > 0, looks, `${app}: ${asked.join(' ')}`)
+    tv.stop()
+    rmSync(dataDir, { recursive: true, force: true })
+  }
+})
+
+test('a set that is off is not searched for on every play: the network is looked through at most every two minutes', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'bam-tv-test-'))
+  installedBefore(dataDir)
+  const asked: string[] = []
+  const tv = new WebosInstaller({ dataDir, shellDir, run: fakeTools().run, probe: async (host, port) => (asked.push(`${host}:${port}`), false) })
+  assert.equal(await tv.launch(), false)
+  assert.ok(asked.length > 254, `the first play looks through the network (${asked.length})`)
+  asked.length = 0
+  assert.equal(await tv.launch(), false)
+  assert.deepEqual(asked.sort(), ['192.168.1.26:3000', '192.168.1.26:3001', '192.168.1.26:9922'])
+  rmSync(dataDir, { recursive: true, force: true })
+})
+
 test('reinstalling the same television uses the key the server already has: no passphrase needed', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'bam-tv-test-'))
   installedBefore(dataDir)

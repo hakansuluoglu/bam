@@ -135,8 +135,9 @@ export class WebosInstaller {
     const tick = () => {
       const r = this.record
       if (r?.sessionToken && Date.now() - (r.renewedAt ?? 0) > RENEW_EVERY_MS - 3600_000) void this.renew().catch(() => {})
-      // Tried every hour until the set is on to answer, then again a day later.
-      if (r && Date.now() - (r.appCheckedAt ?? 0) > RENEW_EVERY_MS - 3600_000) void this.check().catch(() => {})
+      // Tried every hour until the set is on to answer, then again a day later; every hour while the app
+      // looks gone, so that a wrong reading (or a set put right by hand) does not stand for a day.
+      if (r && (r.app === 'missing' || Date.now() - (r.appCheckedAt ?? 0) > RENEW_EVERY_MS - 3600_000)) void this.check().catch(() => {})
     }
     this.timer = setInterval(tick, 3600_000)
     this.timer.unref?.()
@@ -329,6 +330,8 @@ export class WebosInstaller {
   }
 
   private launching: Promise<boolean> | null = null
+  /** When `follow` last looked through the network. */
+  private searchedAt = 0
 
   /**
    * Starts the app on the television, when the television is on. Used when someone asks for a channel
@@ -340,9 +343,10 @@ export class WebosInstaller {
     if (!r) return Promise.resolve(false)
     this.launching ??= (async () => {
       try {
-        if (await (this.opt.probe ?? tcpOpen)(r.host, 9922, 500)) return (await this.startApp()) === 'started'
+        const at = await this.reach(r.host, 500)
+        if (at === 'devmode') return (await this.startApp()) === 'started'
         // The set is on but Developer Mode does not answer: it is off, and LG removed the app with it.
-        if (await this.answers(r.host)) {
+        if (at === 'on') {
           this.noteApp('missing')
           return false
         }
@@ -361,15 +365,16 @@ export class WebosInstaller {
   async check(): Promise<void> {
     const r = this.record
     if (!r || this.job?.state === 'running') return
-    if (await (this.opt.probe ?? tcpOpen)(r.host, 9922, 3000)) await this.look()
-    else if (await this.answers(r.host)) this.noteApp('missing')
+    const at = await this.reach(r.host, 3000)
+    if (at === 'devmode') await this.look()
+    else if (at === 'on') this.noteApp('missing')
   }
 
-  /** True when the set's remote-control service answers: the set is on at `host`. */
-  private async answers(host: string): Promise<boolean> {
+  /** What answers at `host`: Developer Mode (9922), only the set's remote-control service (3000/3001), or nothing. */
+  private async reach(host: string, timeoutMs: number): Promise<'devmode' | 'on' | 'nothing'> {
     const probe = this.opt.probe ?? tcpOpen
-    const [a, b] = await Promise.all([probe(host, 3001, 500), probe(host, 3000, 500)])
-    return a || b
+    const [dev, a, b] = await Promise.all([probe(host, 9922, timeoutMs), probe(host, 3001, timeoutMs), probe(host, 3000, timeoutMs)])
+    return dev ? 'devmode' : a || b ? 'on' : 'nothing'
   }
 
   /**
@@ -401,6 +406,9 @@ export class WebosInstaller {
   private async follow(): Promise<boolean> {
     const r = this.record!
     const old = r.host
+    // Mostly the set is simply off: the network is looked through at most every two minutes.
+    if (Date.now() - this.searchedAt < 120_000) return false
+    this.searchedAt = Date.now()
     const found = (await this.scan(old)).filter((f) => f.developerMode && f.host !== old)
     if (found.length !== 1) return false
     const host = found[0].host
