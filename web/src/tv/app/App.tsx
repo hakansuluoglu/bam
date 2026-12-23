@@ -84,6 +84,20 @@ function start(): void {
     if (!first) shellStore.patch({ pointer: true })
   })
 
+  // "Telefona al" on another screen plays this item there first and then stops it here: one line says
+  // where it went, as when it takes the connection. A "Durdur" from a remote has no screen playing it
+  // behind it and stays silent. Registered before the next listener, which stops the player.
+  session.on('command', (command) => {
+    const before = player.getSnapshot()
+    const item = before.item
+    const on = before.state === 'starting' || before.state === 'playing' || before.state === 'buffering'
+    if (command.type !== 'stop' || !item || !on) return
+    const sender = session.state.get().devices.filter((d) => d.id === command.from)[0]
+    const there = sender && sender.state
+    if (!there || !there.item || there.status === 'idle' || there.status === 'error') return
+    if (there.item.kind !== item.kind || String(there.item.id) !== String(item.id)) return
+    toast(takenLine({ kind: item.kind, id: String(item.id), name: item.name }), { lamp: true })
+  })
   // Server commands: the player acts on them; a `play` also brings the player screen to the front.
   session.on('command', (command) => {
     player.handleCommand(command)
