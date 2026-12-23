@@ -6,10 +6,34 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { PACKET, TsAligner, TsInspector } from '../src/relay/ts.ts'
 import { LiveError, LiveSession } from '../src/relay/live.ts'
 import { UpstreamGate } from '../src/relay/gate.ts'
+import { Relay } from '../src/relay/manager.ts'
 import { startFakeProvider } from './helpers/fake-provider.ts'
+import { scriptedLine, startJunkSource } from './helpers/live-extra.ts'
 
 const h264 = readFileSync(new URL('./fixtures/clip-h264.ts', import.meta.url))
 const hevc = readFileSync(new URL('./fixtures/clip-hevc.ts', import.meta.url))
+
+// The machine running the tests may be very busy: wait for a condition, never for a fixed time.
+async function until(what: string, check: () => boolean, ms = 30_000): Promise<void> {
+  const deadline = Date.now() + ms
+  while (!check()) {
+    if (Date.now() > deadline) throw new Error(`timed out waiting for: ${what}`)
+    await sleep(50)
+  }
+}
+
+/** `promise`, or a clear failure instead of a hang. */
+async function within<T>(what: string, promise: Promise<T>, ms = 60_000): Promise<T> {
+  let timer: NodeJS.Timeout | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`timed out waiting for: ${what}`)), ms)
+  })
+  try {
+    return await Promise.race([promise, timeout])
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 function collect(): { out: Writable; data: () => Buffer } {
   const chunks: Buffer[] = []
@@ -275,5 +299,289 @@ test('when the stream cannot be continued exactly, a viewer that asked for it is
   } finally {
     await session.close()
     await provider.close()
+  }
+})
+
+test('a version that sends bytes but never a picture gives way to the next one', async () => {
+  const provider = await startFakeProvider()
+  const junk = await startJunkSource()
+  try {
+    // A radio stream behind a .ts link (nothing aligns), and filler without tables (nothing to start at).
+    for (const path of ['/radio.ts', '/filler.ts']) {
+      const relay = new Relay({
+        liveUrl: (id) => (id === 1 ? `${junk.base}${path}` : `${provider.base}/live/u/p/${id}.ts`),
+        vodUrl: () => undefined,
+        userAgent: 'test',
+        selfBase: () => 'http://127.0.0.1:1',
+        live: { lingerMs: 1500 },
+      })
+      try {
+        const opened = await within(`${path} to give way`, relay.openFirst([1, 2], { token: 'tv' }))
+        assert.equal(opened.entryId, 2, path)
+        assert.deepEqual(opened.tried, [{ entryId: 1, error: 'The provider did not send a picture in time' }], path)
+        assert.deepEqual(relay.gate.holding(), ['live:2'], path)
+        assert.ok(relay.status().resting.some((r) => r.entryId === 1), `${path}: the version rests`)
+        await until(`${path}: its connection to close`, () => junk.stats.active === 0)
+      } finally {
+        await relay.closeAll()
+      }
+    }
+  } finally {
+    await junk.close()
+    await provider.close()
+  }
+})
+
+test('only time spent receiving counts towards the first picture, and only until it arrives', async () => {
+  const provider = await startFakeProvider()
+  const junk = await startJunkSource()
+  let attempts = 0
+  // First a line that delivers a few bytes and ends, then a panel that is down for longer than the limit.
+  const session = new LiveSession('1', () => (attempts++ === 0 ? `${junk.base}/short.ts` : `${provider.base}/live/u/p/1.ts`), { lingerMs: 1500 })
+  let failed: LiveError | null = null
+  session.on('failed', (e: LiveError) => { failed = e })
+  try {
+    provider.refuse(2500)
+    session.start()
+    await within('the first picture', session.ready())
+    assert.ok(attempts >= 3, `retried while the panel was down (${attempts} attempts)`)
+    const viewer = collect()
+    session.attach(viewer.out)
+    // With a picture in hand, a long time of receiving changes nothing, and neither does a reconnect.
+    await until('the viewer to receive', () => viewer.data().length > 0)
+    const since = Date.now()
+    await until('twice the limit of receiving after the picture', () => failed !== null || Date.now() - since > 3000)
+    assert.equal(failed, null)
+    const reconnects = session.stats().reconnects
+    provider.drop()
+    await until('the reconnect', () => session.stats().reconnects > reconnects)
+    const atDrop = viewer.data().length
+    await until('stream after the reconnect', () => failed !== null || viewer.data().length > atDrop)
+    const resumed = Date.now()
+    const atResume = viewer.data().length
+    await until('twice the limit of receiving after the reconnect', () => failed !== null || (Date.now() - resumed > 3000 && viewer.data().length > atResume))
+    assert.equal(failed, null)
+    assert.ok(session.active, `still running (${session.state})`)
+  } finally {
+    await session.close()
+    await junk.close()
+    await provider.close()
+  }
+})
+
+test('a line that answers slowly with a few useless bytes each time is given up before any picture', async () => {
+  // Every connection takes 11 s (on this clock) to answer, delivers one chunk that is not a stream, and
+  // ends: long enough and with data, as a connection that recovered would be, yet nothing to show.
+  let clock = 0
+  let connections = 0
+  const junk = Buffer.alloc(417, 0x00)
+  junk[0] = 0xff
+  junk[1] = 0xfb
+  const fakeFetch = (async () => {
+    connections++
+    clock += 11_000
+    return new Response(new ReadableStream({ start(ctrl) { ctrl.enqueue(new Uint8Array(junk)); ctrl.close() } }), { status: 200 })
+  }) as unknown as typeof fetch
+  const session = new LiveSession('k', () => 'http://fake/', { fetch: fakeFetch, now: () => clock, giveUpMs: 20_000, lingerMs: 60_000 })
+  try {
+    session.start()
+    await assert.rejects(within('the session to give up', session.ready(), 30_000), /stopped sending/)
+    assert.equal(session.state, 'failed')
+    assert.ok(connections <= 3, `${connections} connections`)
+  } finally {
+    await session.close()
+  }
+})
+
+test('after the first picture, receiving for a long time is no reason to fail', async () => {
+  // 30 s of ordinary stream on a clock where the limit for the first picture is 2 s.
+  const stream = Buffer.concat([h264, h264, h264])
+  const line = scriptedLine(() => stream, 50)
+  const session = new LiveSession('k', () => 'http://fake/', { fetch: line.fetch, now: line.now, lingerMs: 2000, stallMs: 600_000 })
+  let failed: LiveError | null = null
+  session.on('failed', (e: LiveError) => { failed = e })
+  try {
+    session.start()
+    await within('the first picture', session.ready())
+    const viewer = collect()
+    session.attach(viewer.out)
+    await until('the whole stream to arrive', () => failed !== null || line.stats.bytes >= stream.length)
+    assert.equal(failed, null)
+    assert.equal(session.state, 'live')
+    assert.ok(line.now() > 10 * 2000, `received for ten times the limit (${line.now()} ms)`)
+    assert.ok(viewer.data().length >= h264.length, 'the viewer was served all along')
+  } finally {
+    await session.close()
+  }
+})
+
+test('a line cut in the middle of the stream after a long time of playing is reconnected, not given up', async () => {
+  // A minute of stream (longer than the time after which a failing line is given up), then the line is
+  // reset: the connection ends with an error instead of a clean end. The next one replays a few seconds.
+  const replay = h264.subarray(Math.floor((h264.length - 100_000) / PACKET) * PACKET)
+  const line = scriptedLine((n) => (n === 1 ? Buffer.concat([h264, h264]) : Buffer.concat([replay, h264])), 150)
+  const session = new LiveSession('k', () => 'http://fake/', { fetch: line.fetch, now: line.now, stallMs: 600_000 })
+  let failed: LiveError | null = null
+  session.on('failed', (e: LiveError) => { failed = e })
+  try {
+    session.start()
+    await within('the first picture', session.ready())
+    const viewer = collect()
+    session.attach(viewer.out)
+    await until('a minute of stream', () => line.stats.bytes >= 2 * h264.length)
+    assert.ok(line.now() > 45_000, 'played for longer than giveUpMs')
+    const before = viewer.data().length
+    line.cut()
+    await until('the stream to continue', () => failed !== null || viewer.data().length > before)
+    assert.equal(failed, null)
+    assert.equal(session.state, 'live')
+    assert.equal(session.stats().reconnects, 1)
+    assert.equal(line.stats.connections, 2)
+  } finally {
+    await session.close()
+  }
+})
+
+const h264Keys = new Set(new TsInspector().scan(h264).keyframes)
+
+/** The h264 clip from `from` on, with every packet that starts a keyframe left out. */
+function withoutKeyframes(from = 0): Buffer {
+  const parts: Buffer[] = []
+  for (let off = from; off + PACKET <= h264.length; off += PACKET) if (!h264Keys.has(off)) parts.push(h264.subarray(off, off + PACKET))
+  return Buffer.concat(parts)
+}
+
+/**
+ * Where a viewer's data shows its first picture from `from` on, and where its first keyframe from there
+ * is: equal when it starts (or continues) cleanly.
+ */
+function firstPicture(data: Buffer, from = 0): { picture: number; keyframe: number | undefined } {
+  const inspector = new TsInspector()
+  const keyframe = inspector.scan(data).keyframes.find((k) => k >= from)
+  for (let off = from; off + PACKET <= data.length; off += PACKET) {
+    if (pidOf(data, off / PACKET) === inspector.videoPid && (data[off + 1] & 0x40)) return { picture: off, keyframe }
+  }
+  return { picture: -1, keyframe }
+}
+
+test('after the no-keyframe fallback, viewers start at a keyframe again once one is recognised', async () => {
+  // A high bit rate channel whose burst starts mid-picture: more than 4 MB pass before the first keyframe
+  // that can be recognised, then the stream is ordinary video with a keyframe every second.
+  const noKeys = withoutKeyframes()
+  const stream = Buffer.concat([...Array(6).fill(noKeys), h264, h264, h264])
+  // Each chunk counts as 5 ms of stream, so the result does not depend on how busy the machine is.
+  const line = scriptedLine(() => stream, 5)
+  const session = new LiveSession('k', () => 'http://fake/', { fetch: line.fetch, now: line.now, lingerMs: 60_000, stallMs: 60_000 })
+  try {
+    session.start()
+    await within('the first picture', session.ready())
+    await until('the whole stream to arrive', () => session.stats().bytes >= stream.length)
+    // Viewers joining at different points (the television after a play command, a second screen, a reload).
+    for (const behindMs of [0, 100, 300, 700, 1500]) {
+      const viewer = collect()
+      session.attach(viewer.out, behindMs)()
+      const { picture, keyframe } = firstPicture(viewer.data())
+      assert.ok(picture >= 0, `${behindMs} ms back: received pictures`)
+      assert.equal(picture, keyframe, `${behindMs} ms back: starts at a keyframe`)
+    }
+  } finally {
+    await session.close()
+  }
+})
+
+test('keyframes more than 4 MB apart do not bring the no-keyframe fallback back', async () => {
+  // A channel at a high bit rate with long pictures groups: after the start, keyframes still come more
+  // than 4 MB apart, yet they are recognised, so every viewer must start at one.
+  const noKeys = Buffer.concat(Array(6).fill(withoutKeyframes()))
+  const stream = Buffer.concat([noKeys, h264, noKeys, h264])
+  const line = scriptedLine(() => stream, 5)
+  const session = new LiveSession('k', () => 'http://fake/', { fetch: line.fetch, now: line.now, lingerMs: 60_000, stallMs: 60_000 })
+  try {
+    session.start()
+    await within('the first picture', session.ready())
+    await until('the whole stream to arrive', () => session.stats().bytes >= stream.length)
+    // 1.5 s and 3 s back lie in the long stretch between the two clips.
+    for (const behindMs of [0, 300, 1500, 3000]) {
+      const viewer = collect()
+      session.attach(viewer.out, behindMs)()
+      const { picture, keyframe } = firstPicture(viewer.data())
+      assert.ok(picture >= 0, `${behindMs} ms back: received pictures`)
+      assert.equal(picture, keyframe, `${behindMs} ms back: starts at a keyframe`)
+    }
+  } finally {
+    await session.close()
+  }
+})
+
+test('a channel whose keyframes are recognised once and never again still gives new viewers a place to start', async () => {
+  // The no-keyframe fallback, then one stretch with recognisable keyframes, then none for good. The
+  // buffer is short, so those keyframes leave it long before the stream ends.
+  const noKeys = Buffer.concat(Array(6).fill(withoutKeyframes()))
+  const stream = Buffer.concat([noKeys, h264, noKeys])
+  const line = scriptedLine(() => stream, 20)
+  const session = new LiveSession('k', () => 'http://fake/', { fetch: line.fetch, now: line.now, ringMs: 3000, lingerMs: 600_000, stallMs: 600_000 })
+  try {
+    session.start()
+    await within('the first picture', session.ready())
+    await until('the whole stream to arrive', () => session.stats().bytes >= stream.length)
+    // A television reloading, or a second screen: it must get an answer, and then the stream.
+    await within('a place to start long after the last keyframe', session.ready(), 30_000)
+    const viewer = collect()
+    session.attach(viewer.out)
+    assert.ok(viewer.data().length > 188 * 100, 'the new viewer is served from the buffer')
+    assert.equal(session.state, 'live')
+  } finally {
+    await session.close()
+  }
+})
+
+test('after a reconnect, a stream whose keyframes are not recognised continues instead of freezing', async () => {
+  // Ordinary video, then the line is reset. The new connection continues the same broadcast without a
+  // gap in its clock, but no keyframe in it can be recognised, and nothing of it matches what was sent.
+  const half = Math.floor(h264.length / 2 / PACKET) * PACKET
+  const line = scriptedLine((n) => (n === 1 ? h264.subarray(0, half) : withoutKeyframes(half)), 300)
+  const session = new LiveSession('k', () => 'http://fake/', { fetch: line.fetch, now: line.now, stallMs: 600_000 })
+  let failed: LiveError | null = null
+  session.on('failed', (e: LiveError) => { failed = e })
+  try {
+    session.start()
+    await within('the first picture', session.ready())
+    const viewer = collect()
+    session.attach(viewer.out)
+    await until('the first connection to be sent', () => line.stats.bytes >= half)
+    const before = viewer.data().length
+    line.cut()
+    await until('the viewer to receive again', () => failed !== null || viewer.data().length > before)
+    assert.equal(failed, null)
+    assert.equal(session.stats().jumps, 1, 'continued with a jump, which players are told about')
+    assert.equal(session.state, 'live')
+  } finally {
+    await session.close()
+  }
+})
+
+test('after a long outage, an ordinary channel still continues at a keyframe', async () => {
+  // The line is reset and the provider is unreachable for half a minute: no keyframe arrives in that
+  // time, but nothing does, so it says nothing about whether the stream's keyframes can be recognised.
+  // The next connection starts just after a keyframe, further on in the broadcast.
+  const keys = [...h264Keys]
+  const line = scriptedLine((n) => (n === 1 ? h264.subarray(0, keys[5]) : h264.subarray(keys[15] + PACKET)), 5)
+  const session = new LiveSession('k', () => 'http://fake/', { fetch: line.fetch, now: line.now, stallMs: 600_000 })
+  try {
+    session.start()
+    await within('the first picture', session.ready())
+    const viewer = collect()
+    session.attach(viewer.out)
+    await until('the first connection to be sent', () => line.stats.bytes >= keys[5])
+    const before = viewer.data().length
+    line.cut()
+    line.wait(30_000)
+    await until('the viewer to receive again', () => viewer.data().length > before)
+    assert.equal(session.stats().jumps, 1)
+    const { picture, keyframe } = firstPicture(viewer.data(), before)
+    assert.ok(picture >= 0, 'received pictures after the outage')
+    assert.equal(picture, keyframe, 'continues at a keyframe')
+  } finally {
+    await session.close()
   }
 })

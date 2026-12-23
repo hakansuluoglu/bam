@@ -34,7 +34,10 @@ export interface LiveOptions {
   stallMs?: number
   /** Give up after failing to get data for this long. */
   giveUpMs?: number
-  /** Keep the provider connection this long after the last viewer left. */
+  /**
+   * Keep the provider connection this long after the last viewer left. Bytes arriving for this long
+   * without a single place a viewer could start serve nobody either: the channel then fails.
+   */
   lingerMs?: number
   /** First answer must arrive within this time. */
   connectTimeoutMs?: number
@@ -93,6 +96,12 @@ const DEFAULTS = {
   connectTimeoutMs: 12_000,
 }
 
+/**
+ * Receiving this long without recognising a keyframe, far longer than any channel's keyframe interval,
+ * means the stream's keyframes cannot be recognised: any packet then has to serve as a starting point.
+ */
+const NO_KEYFRAME_MS = 20_000
+
 export class LiveSession extends EventEmitter {
   readonly key: string
   state: LiveState = 'idle'
@@ -127,6 +136,7 @@ export class LiveSession extends EventEmitter {
     prev: Buffer | null
     /** The replay turned out not to be byte-identical: continue at a keyframe instead. */
     inexact: boolean
+    recvMs: number
   } | null = null
   private waitingForKeyframe = true
   /** The stream has no pictures (a radio channel) or none whose start can be recognised: any packet is a starting point. */
@@ -134,6 +144,16 @@ export class LiveSession extends EventEmitter {
   /** Ends the pause between two connection attempts early. */
   private wake: (() => void) | null = null
   private holdUntil = 0
+  /** A viewer could start somewhere at least once: from then on there is no deadline for the first picture. */
+  private pictured = false
+  /** When the previous chunk arrived on this connection, 0 before its first: waiting for a connection is not receiving. */
+  private chunkAt = 0
+  /** Time spent receiving before the first picture. */
+  private blindMs = 0
+  /** Time spent receiving since a keyframe was last recognised, in any data including a replay. */
+  private noKeyMs = 0
+  /** Set while connected when the channel turns out not to work here: the run loop ends with it instead of reconnecting. */
+  private verdict: LiveError | null = null
   private noKeyframeBytes = 0
   private lastDataAt = 0
   private startedAt = 0
@@ -169,7 +189,8 @@ export class LiveSession extends EventEmitter {
   }
 
   start(): void {
-    if (this.started) return
+    // A session closed before it started stays closed: nothing may reconnect or arm timers after close().
+    if (this.started || this.state !== 'idle') return
     this.started = true
     this.startedAt = this.now()
     this.state = 'connecting'
@@ -274,9 +295,9 @@ export class LiveSession extends EventEmitter {
     let attempt = 0
     while (this.active) {
       const connectedAt = this.now()
-      let gotData = false
+      const seqBefore = this.nextSeq
       try {
-        gotData = await this.readOnce()
+        await this.readOnce()
       } catch (e) {
         if (!this.active) return
         // An answer such as 404 before any data ever arrived is final: retrying will not help. "Forbidden"
@@ -289,7 +310,14 @@ export class LiveSession extends EventEmitter {
         this.emit('upstream-error', e)
       }
       if (!this.active) return
-      if (gotData && this.now() - connectedAt > 10_000) {
+      if (this.verdict) throw this.verdict
+      // Counted from what reached the viewers, not from how the connection ended: a line that is cut with
+      // an error after an hour of playing delivered as much as one that ended cleanly, and bytes that never
+      // made it into the buffer (junk, a replay of what was already sent) are no sign of recovery.
+      const gotData = this.nextSeq > seqBefore
+      // A connection that lasted counts as recovered only once the channel has shown a picture: one that
+      // answers slowly with a few useless bytes would otherwise keep this loop going for ever.
+      if (gotData && this.pictured && this.now() - connectedAt > 10_000) {
         failingSince = null
         attempt = 0
       } else {
@@ -300,7 +328,7 @@ export class LiveSession extends EventEmitter {
       }
       this.state = 'reconnecting'
       this.reconnects++
-      if (this.tail) this.splice = { ...this.tail, since: this.now(), skip: null, prev: null, inexact: false }
+      if (this.tail) this.splice = { ...this.tail, since: this.now(), skip: null, prev: null, inexact: false, recvMs: this.splice?.recvMs ?? 0 }
       this.waitingForKeyframe = true
       this.noKeyframeBytes = 0
       this.aligner = new TsAligner()
@@ -317,13 +345,13 @@ export class LiveSession extends EventEmitter {
     }
   }
 
-  /** One provider connection, from open to end. Returns whether any data arrived. */
-  private async readOnce(): Promise<boolean> {
+  /** One provider connection, from open to end. */
+  private async readOnce(): Promise<void> {
     const abort = new AbortController()
     this.abort = abort
+    this.chunkAt = 0
     const url = await this.resolveUrl()
     const connectTimer = setTimeout(() => abort.abort(new LiveError('The provider did not answer in time')), this.opt.connectTimeoutMs)
-    let gotData = false
     try {
       const res = await this.fetchFn(url, {
         headers: { 'user-agent': this.userAgent, accept: '*/*' },
@@ -338,7 +366,6 @@ export class LiveSession extends EventEmitter {
       this.armStall(abort)
       for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
         if (abort.signal.aborted) break
-        gotData = true
         this.armStall(abort)
         this.ingest(Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength))
       }
@@ -350,7 +377,6 @@ export class LiveSession extends EventEmitter {
       if (this.stallTimer) clearTimeout(this.stallTimer)
       if (!abort.signal.aborted) abort.abort()
     }
-    return gotData
   }
 
   private armStall(abort: AbortController): void {
@@ -366,9 +392,31 @@ export class LiveSession extends EventEmitter {
     this.recent.push({ at: now, bytes: chunk.length })
     if (this.recent.length > 2000) this.recent.splice(0, 1000)
 
+    const received = this.chunkAt ? now - this.chunkAt : 0
+    this.chunkAt = now
+    this.noKeyMs += received
+    if (this.splice) this.splice.recvMs += received
+    if (!this.pictured) {
+      // A connection that keeps delivering stops run() from giving up, so this is what ends one whose
+      // bytes never show a picture (a radio stream behind a .ts link, filler without tables). Only time
+      // spent receiving counts: connecting and retrying have their own limits in run().
+      this.blindMs += received
+      if (this.blindMs > this.opt.lingerMs) {
+        this.verdict = new LiveError('The provider did not send a picture in time')
+        this.abort?.abort()
+        return
+      }
+    }
+
     const data = this.aligner.push(chunk)
     if (data.length === 0) return
     const scan = this.inspector.scan(data)
+    // The no-keyframe fallback lasts only until a keyframe is recognised after all.
+    if (this.keyless && scan.keyframes.length > 0 && !(this.inspector.pmt && this.inspector.videoPid === -1)) this.keyless = false
+    if (scan.keyframes.length > 0) this.noKeyMs = 0
+    // It returns when a channel that has shown a picture goes on without a recognisable keyframe until
+    // the buffer holds none: a viewer would have nowhere to start, and a request waiting for one no answer.
+    else if (this.pictured && !this.keyless && this.noKeyMs > NO_KEYFRAME_MS && !this.hasJoinPoint()) this.keyless = true
     let from = 0
     let exactRejoin = false
 
@@ -403,11 +451,14 @@ export class LiveSession extends EventEmitter {
     if (firstCut > from) this.append(data.subarray(from, firstCut), this.keyless || (!exactRejoin && this.ringCount() === 0), scan.pcr, now)
     for (let i = 0; i < cuts.length; i++) this.append(data.subarray(cuts[i], cuts[i + 1] ?? data.length), true, scan.pcr, now)
 
-    if (this.state !== 'live' && this.hasJoinPoint()) {
-      this.state = 'live'
-      this.emit('live')
+    if (this.hasJoinPoint()) {
+      this.pictured = true
+      if (this.state !== 'live') {
+        this.state = 'live'
+        this.emit('live')
+      }
+      for (const w of this.readyWaiters.splice(0)) w.resolve()
     }
-    if (this.hasJoinPoint()) for (const w of this.readyWaiters.splice(0)) w.resolve()
     this.evict(now)
     for (const viewer of this.viewers) if (!viewer.waiting) this.pump(viewer)
   }
@@ -415,7 +466,8 @@ export class LiveSession extends EventEmitter {
   /**
    * Decides where the stream continues after a reconnect. Returns null while the data is still a replay
    * of what was already relayed. An exact rejoin continues mid-picture with no loss; when the replay is
-   * not byte-identical the stream continues at the first keyframe that is not older than the break.
+   * not byte-identical the stream continues at the first keyframe that is not older than the break, or
+   * anywhere when its keyframes cannot be recognised.
    */
   private rejoin(data: Buffer, scan: ReturnType<TsInspector['scan']>, now: number): { from: number; exact: boolean } | null {
     const splice = this.splice!
@@ -455,11 +507,17 @@ export class LiveSession extends EventEmitter {
       if (newest! <= breakClock) return null
       if (this.keyless) return { from: 0, exact: false }
       const i = scan.keyframeClock.findIndex((clock) => clock !== null && clock >= breakClock)
-      return i === -1 ? null : { from: scan.keyframes[i], exact: false }
+      if (i !== -1) return { from: scan.keyframes[i], exact: false }
+    } else {
+      // A different clock (the source restarted) or nothing usable for too long: take the next keyframe.
+      if (this.keyless) return { from: 0, exact: false }
+      if (scan.keyframes.length) return { from: scan.keyframes[0], exact: false }
     }
-    // A different clock (the source restarted) or nothing usable for too long: take the next keyframe.
-    if (this.keyless) return { from: 0, exact: false }
-    return scan.keyframes.length ? { from: scan.keyframes[0], exact: false } : null
+    // New data and no keyframe to continue at. When none has been recognised for long, none will be:
+    // waiting on would leave the viewers frozen for good while the connection keeps delivering.
+    if (Math.min(this.noKeyMs, splice.recvMs) <= NO_KEYFRAME_MS) return null
+    this.keyless = true
+    return { from: 0, exact: false }
   }
 
   private rememberTail(data: Buffer, scan: ReturnType<TsInspector['scan']>, from: number): void {
@@ -586,8 +644,9 @@ export class LiveSession extends EventEmitter {
     if (this.lingerTimer) clearTimeout(this.lingerTimer)
     this.lingerTimer = setTimeout(() => {
       if (this.viewers.size > 0) return
-      // A request still waiting for the first picture is a viewer in the making: the connection is
-      // kept for it, and the run loop gives up by itself when the provider sends nothing.
+      // A request still waiting for a place to start is a viewer in the making: the connection is kept
+      // for it. That wait ends on its own: run() gives up when the provider sends nothing, and ingest()
+      // fails a channel that never shows a picture and gives one that did a place to start again.
       if (this.readyWaiters.length > 0 && this.active) return this.armLinger()
       void this.close('nobody is watching')
     }, ms)
