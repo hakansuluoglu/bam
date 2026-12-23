@@ -203,8 +203,8 @@ test('pasted links are read as people paste them', () => {
 test('a screen that registers with something other than text for its name or id breaks nothing', async () => {
   const provider = await startFakeProvider({ catalog })
   const dir = mkdtempSync(join(tmpdir(), 'bam-guard-'))
-  // Left behind by an earlier version that stored whatever a screen sent.
-  writeFileSync(join(dir, 'state.json'), JSON.stringify({ devices: { 'phone-bad1': { name: ['Mutfak'], kind: 'phone', seenAt: 1 }, 'phone-bad2': 'x' } }))
+  // Left behind by an earlier version that stored whatever a screen sent (seen recently, so not forgotten).
+  writeFileSync(join(dir, 'state.json'), JSON.stringify({ devices: { 'phone-bad1': { name: ['Mutfak'], kind: 'phone', seenAt: Date.now() }, 'phone-bad2': 'x' } }))
   let bam = await startBam({ port: 0, host: '127.0.0.1', dataDir: dir, webDir: join(dir, 'web'), hlsDir: join(dir, 'hls'), tokens: 'open' })
   try {
     bam.tv.launch = async () => false

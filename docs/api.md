@@ -180,7 +180,9 @@ person wins, and an automatic retry never does.** The server enforces it; a scre
    what a program such as VLC gets, and what a page of another website gets when it invents one
    (such a page can send a request here but cannot read the key).
 2. Use the **same** token for everything automatic that follows from that start: watchdog reloads,
-   reconnects, playlist polls, byte-range requests, a change of version after a failure.
+   reconnects, playlist polls, byte-range requests, a change of version after a failure. (While
+   another screen watches the same channel too, such a request through the channel's address joins
+   the version that runs instead of moving the channel to the version it asks for.)
 3. When another screen takes the connection:
    * every screen receives the event `taken` (see below) at once;
    * the stream of the screen that lost simply ends;
@@ -193,6 +195,19 @@ person wins, and an automatic retry never does.** The server enforces it; a scre
    `{ "taken": false, "holding": [ { "kind": "live", "id": "trt-1", "entryId": 15, "name": "TRT 1" } ] }`.
    `taken: true` means: do not retry, show the state above. (A `<video>` element cannot read the
    409 of its own request, so use this or the `taken` event.)
+5. A stream can also end without any screen taking it: the provider stopped sending (a channel is
+   given up after about 45 s without data), or nobody watched any more and the connection was closed
+   (about 20 s after the last viewer; a film after 30 minutes unused). Its token then counts like a
+   token without the key: it may join that stream when it is running again, or the same channel on
+   whichever version runs now (through the channel's addresses, `/live/c/...` and `/hls/c/...`;
+   `/live/e/<version>.ts` asks for that one version only), or use a free connection, so a television
+   picks its channel up again by itself after an outage. While another stream holds the connection it
+   is refused with the same 409; that includes a channel still kept open in the seconds after its last
+   viewer left, since that viewer may be coming back to it. For such a token `stream/check` answers
+   `taken: true` only while another stream (not the same channel on another version) holds the
+   connection. Nothing changes for the screen: its automatic retries keep the token, a deliberate
+   start makes a new one. The server remembers the tokens of ended and taken-over streams for a day
+   after their last use, across restarts.
 
 A stream address without `s` works (for VLC and the like) while the connection is free or the
 same stream is already running, and never pushes another stream out (409 instead). A player that
@@ -231,7 +246,8 @@ id that matches no screen answers 404 (below) before anything is sent or any str
 ```
 * `delivered: false`: the screen's app is not running. The command waits (3 minutes); the app
   picks it up the moment it starts (for a kind such as `"tv"`: the first screen of that kind that
-  starts; no other one gets it after that). A newer `play` for the same screen replaces a waiting one, and a newer
+  starts; no other one gets it after that), and gets it again in each later `hello` until it
+  confirms it (`ack` below). A newer `play` for the same screen replaces a waiting one, and a newer
   `play` for a kind replaces what waited for that kind (a `play` sent to another screen by its name or
   id keeps waiting for that screen). A `stop` sent to the screen (or its kind) drops a waiting `play`.
   * When the television is on and the app was installed from the setup page, the server starts the
@@ -281,7 +297,11 @@ television switched on later does not start what the household already stopped.
    it stays the same across restarts of the server.
    `id` and `name` must be text (an id: 4-64 letters, digits, `-`, `_`); anything else is ignored, and
    the server then gives a new id or the usual name ("Televizyon", "Telefon", "Bilgisayar"). Names are
-   cut to 40 characters.
+   cut to 40 characters. A call that changes a known screen's name (a rename in the settings) sends
+   every connected screen a `devices` event; registering again under the same name, or none, does not.
+   The record of a screen that has not been connected for 14 days and still has a usual name is
+   forgotten (its next registration makes a fresh one). A screen the household named, and the
+   television the app is installed on, are kept however long they stay away.
 2. `GET /api/events?device=<id>`: a `text/event-stream` (EventSource). Keep it open; reconnect if it drops.
 3. `POST /api/devices/<id>/ack` `{ "command": "<command id>" }`: say that a `play` command arrived,
    as soon as it does (before loading anything). An open event stream proves little (a television
@@ -293,22 +313,30 @@ television switched on later does not start what the household already stopped.
    left the screen before the command reached it. A confirmation sent after the command came again
    in a `hello` still counts.
    **Ignore a command whose `id` you have already acted on**: an unconfirmed one is handed over again in the next `hello`.
-4. `POST /api/devices/<id>/state`: report what the screen is doing, on every change and every 10 s while playing:
+   A `play` handed over in a `hello` comes again in every later `hello` of the same screen (same
+   device id) until that screen confirms it (or a report confirms it, as above), a `stop` or a newer
+   `play` for the screen replaces it, or it is 3 minutes old; no other screen gets it after that.
+4. `POST /api/devices/<id>/state`: report what the screen is doing, on every change and every 10 s while
+   anything is on (any status but `idle`):
    `{ "status": "idle"|"loading"|"playing"|"buffering"|"paused"|"error", "item": PlayItem|null, "position"?: s, "duration"?: s, "info"?: { "width": 1920, "height": 1080 }, "error"?: "..." }`
+   A `loading`, `playing`, `buffering` or `paused` report that is not repeated for 25 s counts as
+   gone (the screen's last report of stopping was lost, or it went quiet with its connection open):
+   its `state` becomes `null` and every screen gets a `devices` event.
 5. `GET /api/devices` → `{ devices: Device[] }`.
 
 ```ts
-type Device = { id: string; name: string; kind: "tv"|"phone"|"desktop"; online: boolean; seenAt: number;
-                state: (PlaybackState & { at: number }) | null }
+type Device = { id: string; name: string; kind: "tv"|"phone"|"desktop"; online: boolean;
+                seenAt: number   // when it last registered, connected or left
+                state: (PlaybackState & { at: number }) | null }   // null: nothing reported, or an on-air report 25 s old
 ```
 
 Events on the stream (`event:` name, JSON `data:`):
 
 | Event | Data | Meaning |
 |---|---|---|
-| `hello` | `{ device, devices, pending: Command \| null, key }` | First message. `key`: what play tokens start with. `pending` is a play command that arrived while the app was closed (or one this screen has not confirmed yet): start it now. A command for a kind is handed over in one `hello` only; the screen it was first written to as a `command` may have it as well when that one has not confirmed it yet (see `POST /api/play`). |
+| `hello` | `{ device, devices, pending: Command \| null, key }` | First message. `key`: what play tokens start with. `pending` is a play command that arrived while the app was closed (or one this screen has not confirmed yet): start it now. A command handed over in a `hello` is that screen's: it comes again in that screen's later hellos until confirmed (or 3 minutes old), and no other screen gets it; the screen it was first written to as a `command` may have it as well when that one has not confirmed it yet (see `POST /api/play`). |
 | `command` | `Command` | Do this now. |
-| `devices` | `Device[]` | Some screen connected, left, or changed what it plays. |
+| `devices` | `Device[]` | Some screen connected, left, was renamed, changed what it plays, or stopped repeating that it plays. |
 | `favorites` | `{ kind, id, on }` | A favourite changed on another screen. |
 | `catalog` | counts | The catalog was refreshed (a new link, "refresh", the server's own twice-daily refresh) or the household changed which groups are shown: reload lists. |
 | `taken` | `{ lost: { kind, id, entryId?, name }, by: { kind, id, entryId?, name } }` | The stream `lost` had to give the provider connection to `by`. `kind` is `live` (then `id` is the channel id), `movie` or `episode`. A screen playing `lost` shows "… başka ekranda açıldı" instead of retrying. |

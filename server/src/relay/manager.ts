@@ -1,10 +1,11 @@
 // Everything that touches the provider's streams goes through here, so that the
 // single allowed connection is used by exactly one thing at a time.
 import { type ChildProcess, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { writeFileSafely } from '../state.ts'
 import { Superseded, UpstreamGate } from './gate.ts'
 import { LiveError, type LiveOptions, LiveSession, type LiveStats } from './live.ts'
 import { VodError, VodFile, type VodOptions, parseRange } from './vod.ts'
@@ -27,6 +28,8 @@ export interface RelayDeps {
   log?: (message: string) => void
   /** Called when one stream loses the provider connection to another (`live:<entry>` or `vod:<kind>:<id>` keys). */
   onTaken?: (lost: string, by: string) => void
+  /** Where the tokens of streams that ended are kept, so that a restart does not make them new again. */
+  tokensFile?: string
 }
 
 /**
@@ -68,6 +71,19 @@ const FILM_IN_USE_MS = 3 * 60_000
  */
 const LIMIT_STATUS = new Set([403, 429, 423])
 const LIMIT_REST_MS = 25_000
+/**
+ * How long the token of a stream that ended is remembered after it was last used, and how many are. A
+ * television left on another input for an evening comes back with the token it had; a day covers that.
+ */
+const ENDED_KEEP_MS = 24 * 3600_000
+const ENDED_MAX = 2000
+
+/** A token whose stream ended. `taken`: another stream took it over; otherwise it ended by itself ("retired"). */
+interface Ended {
+  key: string
+  at: number
+  taken: boolean
+}
 
 export class Relay {
   readonly gate: UpstreamGate
@@ -85,10 +101,12 @@ export class Relay {
   private vodSwitch: Promise<unknown> = Promise.resolve()
   private vodCopies = 0
   private stopped = false
-  /** Tokens watching each stream, tokens whose stream was taken over, and when each stream was taken. */
+  /** Tokens watching each stream, tokens whose stream ended (oldest first), and when each stream was taken. */
   private watching = new Map<string, Set<string>>()
-  private stale = new Set<string>()
+  private ended = new Map<string, Ended>()
   private lost = new Map<string, { at: number; by: string }>()
+  private saveTimer: NodeJS.Timeout | null = null
+  private saveFailing = false
   private readonly log: (message: string) => void
   /** Called when one stream loses the provider connection to another. */
   onTaken?: (lost: string, by: string) => void
@@ -110,6 +128,7 @@ export class Relay {
         // no such folder yet
       }
     }
+    this.loadTokens()
   }
 
   /** Entries to pass over for now because they failed moments ago. */
@@ -132,25 +151,49 @@ export class Relay {
   // The newest deliberate request wins. What must never win is a screen's automatic retry:
   // a player whose stream was taken over by another screen retries on its own (a watchdog,
   // an HLS playlist poll, a byte-range request), and if that retry could take the connection
-  // back the two screens would throw each other out for ever.
+  // back the two screens would throw each other out for ever. Nor may the retry of a stream
+  // that ended by itself (the provider stopped sending, or the screen left and the connection
+  // was closed after it): somebody may have started something else meanwhile.
 
   /**
    * Throws TakenError when a request for `key` would push out another stream and has no right to.
-   * A request that names no token never has that right: it may join what is running or use a free
-   * connection. (Players' own retries often carry nothing, and so does a stream address opened by a
-   * page of some other website.)
+   * A request that names no token never has that right, nor one whose stream ended: it may join what
+   * is running or use a free connection. (Players' own retries often carry nothing, and so does a
+   * stream address opened by a page of some other website.)
    */
   private admit(key: string, who: Who): void {
     if (who.force) {
       this.lost.delete(key)
     } else {
-      const others = this.occupants().filter((k) => k !== key)
+      const others = this.heldBesides(key)
       if (others.length >= this.gate.maxConnections) {
-        const refused = who.token ? this.stale.has(who.token) : true
+        const refused = who.token ? this.endedOf(who.token, true) !== undefined : true
         if (refused) throw new TakenError(others[0])
       }
     }
     this.note(key, who)
+  }
+
+  /** The streams other than `key` that hold the connection (or will want it back any moment). */
+  private heldBesides(key: string): string[] {
+    return this.occupants().filter((k) => k !== key)
+  }
+
+  /** What is known about a token whose stream ended, if it still counts. `used`: it is in use, so it is kept longer. */
+  private endedOf(token: string, used = false): Ended | undefined {
+    const e = this.ended.get(token)
+    if (!e) return undefined
+    if (Date.now() - e.at >= ENDED_KEEP_MS) {
+      this.ended.delete(token)
+      return undefined
+    }
+    if (used) {
+      // Kept for as long as its screen still uses it (newest last, so the limit drops what nobody used for longest).
+      e.at = Date.now()
+      this.ended.delete(token)
+      this.ended.set(token, e)
+    }
+    return e
   }
 
   /**
@@ -173,28 +216,122 @@ export class Relay {
 
   private note(key: string, who: Who): void {
     if (!who.token) return
-    this.stale.delete(who.token)
+    let changed = this.ended.delete(who.token)
     let set = this.watching.get(key)
     if (!set) this.watching.set(key, (set = new Set()))
-    set.add(who.token)
+    if (!set.has(who.token)) {
+      set.add(who.token)
+      changed = true
+    }
+    // Every playlist poll and byte range comes through here: only a change is written.
+    if (changed) this.saveTokens()
+  }
+
+  /** Records that the stream `key` of `token` ended, taken over by another stream or by itself. */
+  private end(token: string, key: string, taken: boolean): void {
+    this.ended.delete(token)
+    this.ended.set(token, { key, at: Date.now(), taken })
+    const now = Date.now()
+    for (const [t, e] of this.ended) {
+      if (this.ended.size <= ENDED_MAX && now - e.at < ENDED_KEEP_MS) break
+      this.ended.delete(t)
+    }
   }
 
   private markTaken(key: string, by: string): void {
     // A screen that moved itself on with the same token (docs/api.md, rule 2) has not lost anything.
     const moved = this.watching.get(by)
-    for (const token of this.watching.get(key) ?? []) if (!moved?.has(token)) this.stale.add(token)
+    for (const token of this.watching.get(key) ?? []) if (!moved?.has(token)) this.end(token, key, true)
     this.watching.delete(key)
-    // Old tokens are only ever needed for a few minutes.
-    while (this.stale.size > 2000) this.stale.delete(this.stale.values().next().value as string)
+    this.saveTokens()
     this.lost.set(key, { at: Date.now(), by })
     if (this.lost.size > 500) this.lost.delete(this.lost.keys().next().value as string)
     this.log(`${key} lost the connection to ${by}`)
     this.onTaken?.(key, by)
   }
 
-  /** Whether the screen that plays with `token` has lost its stream to another one, and to which. */
+  /** The stream `key` ended without anybody taking it over: its tokens may no longer push anything out. */
+  private retire(key: string): void {
+    const tokens = this.watching.get(key)
+    this.watching.delete(key)
+    if (!tokens) return
+    for (const token of tokens) {
+      // A screen that moved on to another stream with the same token is still watching that one.
+      if (![...this.watching.values()].some((set) => set.has(token))) this.end(token, key, false)
+    }
+    this.saveTokens()
+  }
+
+  /**
+   * Whether the screen that plays with `token` has lost its stream to another one, and to which. A
+   * token whose stream ended by itself counts as taken only while another stream holds the connection:
+   * with the connection free its retry is welcome, and so it is when the same channel runs on another
+   * version (its retry through the channel's address joins that one, see openFirst).
+   */
   taken(token: string): { taken: boolean; holding: string[] } {
-    return { taken: this.stale.has(token), holding: this.occupants() }
+    const holding = this.occupants()
+    const e = this.endedOf(token, true)
+    const taken = !!e && (e.taken || this.heldBesides(e.key).filter((k) => !this.sameItem(k, e.key)).length >= this.gate.maxConnections)
+    return { taken, holding }
+  }
+
+  /** Whether two stream keys are one thing to watch: the same key, or two versions of one channel. */
+  private sameItem(a: string, b: string): boolean {
+    if (a === b) return true
+    const channel = (key: string) => {
+      const d = key.startsWith('live:') ? (this.describeKey?.(key) as { id?: unknown } | null | undefined) : null
+      return d && d.id !== undefined ? `channel:${String(d.id)}` : key
+    }
+    return channel(a) === channel(b)
+  }
+
+  // The tokens file: one line of JSON, `{ "tokens": [[token, key, at, taken (1 or 0)], ...] }`, oldest
+  // first. A token still watching is written as one that ended by itself: after a power cut it will have.
+
+  private loadTokens(): void {
+    const file = this.deps.tokensFile
+    if (!file) return
+    try {
+      const saved = JSON.parse(readFileSync(file, 'utf8')) as { tokens?: unknown }
+      const now = Date.now()
+      for (const row of Array.isArray(saved?.tokens) ? saved.tokens : []) {
+        if (!Array.isArray(row)) continue
+        const [token, key, at, taken] = row as unknown[]
+        if (typeof token !== 'string' || !token || token.length > 64 || typeof key !== 'string' || typeof at !== 'number' || !(now - at < ENDED_KEEP_MS)) continue
+        this.ended.delete(token)
+        this.ended.set(token, { key, at, taken: taken === 1 })
+      }
+      while (this.ended.size > ENDED_MAX) this.ended.delete(this.ended.keys().next().value as string)
+    } catch {
+      // none yet, or damaged: what it held only ever mattered for a day
+    }
+  }
+
+  /** Writes the tokens file soon; several changes in a row become one write. */
+  private saveTokens(): void {
+    if (!this.deps.tokensFile || this.saveTimer) return
+    this.saveTimer = setTimeout(() => this.flushTokens(), 1000)
+    this.saveTimer.unref?.()
+  }
+
+  private flushTokens(): void {
+    if (this.saveTimer) clearTimeout(this.saveTimer)
+    this.saveTimer = null
+    const file = this.deps.tokensFile
+    if (!file) return
+    const now = Date.now()
+    const rows: Array<[string, string, number, number]> = []
+    for (const [token, e] of this.ended) if (now - e.at < ENDED_KEEP_MS) rows.push([token, e.key, e.at, e.taken ? 1 : 0])
+    for (const [key, set] of this.watching) for (const token of set) rows.push([token, key, now, 0])
+    try {
+      mkdirSync(dirname(file), { recursive: true })
+      writeFileSafely(file, JSON.stringify({ tokens: rows }))
+      this.saveFailing = false
+    } catch (e) {
+      // A full or read-only disk costs only this protection across a restart, not the stream.
+      if (!this.saveFailing) this.log(`could not save the play tokens: ${e instanceof Error ? e.message : e}`)
+      this.saveFailing = true
+    }
   }
 
   // --- live -------------------------------------------------------------------
@@ -240,7 +377,8 @@ export class Relay {
       if (this.sessions.get(entryId) === session) {
         this.sessions.delete(entryId)
         this.stopHls(entryId)
-        this.watching.delete(key)
+        // Whoever was still watching lost it to nobody (a takeover has emptied this list already).
+        this.retire(key)
       }
       this.log(`live ${entryId} ended: ${reason}`)
     }
@@ -295,7 +433,23 @@ export class Relay {
    */
   async openFirst(entryIds: number[], who: Who = {}): Promise<{ session: LiveSession; entryId: number; tried: Array<{ entryId: number; error: string }> }> {
     const avoid = this.avoid()
-    const order = [...entryIds.filter((id) => !avoid.has(id)), ...entryIds.filter((id) => avoid.has(id))]
+    let order = [...entryIds.filter((id) => !avoid.has(id)), ...entryIds.filter((id) => avoid.has(id))]
+    // An automatic request never moves a channel to another version while somebody else watches it:
+    // that would push them out. The retry of a stream that ended by itself joins a version of the
+    // channel that runs now, and so does the retry of a token watching a version another screen watches
+    // too (another token on it, which may be reconnecting just now, or a player attached).
+    const token = who.force ? undefined : who.token
+    if (token) {
+      const e = this.endedOf(token)
+      const running = (id: number) => this.opening.has(id) || !!this.sessions.get(id)?.active
+      const shared = (id: number) => {
+        const s = this.sessions.get(id)
+        const tokens = this.watching.get(`live:${id}`)
+        return !!s?.active && !!tokens?.has(token) && (tokens.size > 1 || s.stats().viewers > 0)
+      }
+      const first = e && !e.taken ? running : entryIds.some(shared) ? shared : null
+      if (first) order = [...order.filter(first), ...order.filter((id) => !first(id))]
+    }
     const tried: Array<{ entryId: number; error: string }> = []
     for (const entryId of order) {
       try {
@@ -353,6 +507,7 @@ export class Relay {
     if (this.vodTimer) clearInterval(this.vodTimer)
     this.vodTimer = null
     await this.vodTurn(() => this.dropVod())
+    this.flushTokens()
   }
 
   // --- HLS for screens that cannot play a raw transport stream ----------------------
@@ -606,7 +761,7 @@ export class Relay {
     const file = this.vodFile
     this.vodFile = null
     this.vodBlocked = false
-    if (file) this.watching.delete(file.key)
+    if (file) this.retire(file.key)
     await file?.close()
   }
 }
