@@ -17,7 +17,7 @@
 import { api } from '../../shared/api'
 import { get, OfflineError } from '../../shared/http'
 import { reachability, type Reachability } from '../../shared/reachable'
-import type { KeyHandler } from './contracts'
+import type { KeyHandler, ScreenName } from './contracts'
 import { captureKeys } from './keys'
 import { platformBack } from './platform'
 import { bootStore, player, router, session, shellStore } from './runtime'
@@ -65,6 +65,8 @@ let streamWasOpen = false
 let checkFails = 0
 let checking = false
 let checkTimer: ReturnType<typeof setTimeout> | null = null
+/** A screen was entered while the server was away (Geri out of a film): it has only its own error to show. */
+let enteredWhileLost = false
 
 /** The row's keys: the screen under it gets none. */
 const rowKeys: KeyHandler = (event) => {
@@ -84,13 +86,21 @@ function streamLost(): boolean {
   return !!reach && streamWasOpen && reach.lost.get()
 }
 
+function serverLost(): boolean {
+  return streamLost() || checkFails >= 2
+}
+
 function update(): void {
-  const lost = streamLost() || checkFails >= 2
   const covered = bootStore.get().unreachable
-  if (!lost) {
+  if (!serverLost()) {
+    const rebuild = enteredWhileLost
+    enteredWhileLost = false
     if (!covered) return
-    // The server answers again: the screen under the row comes back, with a fresh status.
+    // The server answers again: the screen under the row comes back as it was, with a fresh status.
+    // One entered meanwhile is built again, so it loads what it could not.
     cover(false)
+    const route = router.current()
+    if (rebuild && route.name !== 'player') router.go<ScreenName>(route.name, route.params)
     fetchStatus(false)
     return
   }
@@ -146,6 +156,9 @@ function watch(): void {
   })
   reach.lost.subscribe(update)
   player.subscribe(update)
-  router.subscribe(update)
+  router.subscribe(() => {
+    if (serverLost()) enteredWhileLost = true
+    update()
+  })
   checkTimer = setTimeout(check, CHECK_EVERY_MS)
 }
