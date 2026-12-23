@@ -253,8 +253,22 @@ function TvSection() {
       },
     )
   }
+  // GET /api/tv `app` (docs/api.md): "missing" = the set answers but Bam is no longer on it.
+  const gone = (tv as TvInfo & { app?: string }).app === 'missing'
   let body: ReactNode
-  if (installed) {
+  if (installed && gone) {
+    body = (
+      <Row
+        label={text.tvGone}
+        value={text.tvGoneSub}
+        action={
+          <Button kind="line" onClick={() => openSetup('televizyon')}>
+            {text.install}
+          </Button>
+        }
+      />
+    )
+  } else if (installed) {
     const renewal = installed.renewal
     const sub = !renewal
       ? text.tvNoRenewal(installed.host)
@@ -384,6 +398,9 @@ function NameSection({ onSaved }: { onSaved: (name: string) => void }) {
         setName(result.device.name)
         onSaved(result.device.name)
         toast(text.nameSaved(result.device.name))
+        // The session re-reads this device and the list, so the new name stays when Ayarlar is
+        // opened again and every part of this app says it.
+        Promise.resolve(session.refresh()).catch(() => {})
       },
       (error: Error) => {
         setBusy(false)

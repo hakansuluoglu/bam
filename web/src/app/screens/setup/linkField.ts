@@ -4,11 +4,21 @@
 // one are the real link itself, so an edit there maps exactly; so does typing on or deleting at the
 // very end. An edit that touches the bullets cannot be mapped (they stand for text nobody sees), so
 // it starts a new link with whatever was typed.
-import { maskPlaylistLink } from '../../../shared/format'
+import { maskPlaylistLink, playlistLinkIn } from '../../../shared/format'
 
 /** What the field shows for a real link. */
 export function shownLink(real: string): string {
   return maskPlaylistLink(real)
+}
+
+/**
+ * What the field keeps of a text that reached it by any way (a paste, the Yapıştır button, a
+ * keyboard suggestion, a drop): a text of several words that holds a link, such as a provider's
+ * whole message, is reduced to that link; anything else stays as it is.
+ */
+export function linkOf(text: string): string {
+  if (!/\s/.test(text.trim())) return text
+  return playlistLinkIn(text) ?? text
 }
 
 /** How many characters `a` and `b` share at the start. */
@@ -28,7 +38,9 @@ function sharedEnd(a: string, b: string, limit: number): number {
 /** The real link after a paste of `text` over the visible range [start, end). */
 export function pasteInto(real: string, text: string, start: number, end: number): string {
   // A whole link pasted anywhere replaces what is there: nobody means to put a link inside another,
-  // and on a phone the caret often sits at the end of the old one.
+  // and on a phone the caret often sits at the end of the old one. So does a message holding one.
+  const link = linkOf(text)
+  if (link !== text) return link
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) return text
   return spliceInto(real, start, end, text)
 }

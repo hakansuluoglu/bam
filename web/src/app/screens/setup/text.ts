@@ -39,6 +39,10 @@ export const text = {
   sourceLabel: 'Kanal listesi',
   readyEverywhere: 'Kanalların televizyonda ve telefonda hazır.',
   tvNext: "Sırada televizyon var: Bam'ı bir kez televizyona kurman gerekiyor.",
+  tvGoneNext: 'Bam televizyondan silinmiş: yeniden kurman gerekiyor.',
+  /** This server's address under the result, and how to keep it on the phone. */
+  address: (address: string) => `Bam'ın adresi: ${address}.`,
+  homeScreen: 'Paylaş ya da tarayıcının menüsünden "Ana Ekrana ekle"yi seçersen Bam telefonda tek dokunuşla açılır.',
   toChannels: 'Kanallara git',
   toTv: 'Televizyona kur',
   skipToChannels: 'Şimdilik geç, kanallara git',
@@ -47,16 +51,21 @@ export const text = {
 
   // --- the television ---
   tvHeading: "Bam'ı televizyona kur",
-  tvIntroPlate: 'Önce televizyonda dört adım. Bitince ekranda bir şifre çıkar.',
+  tvGoneHeading: 'Bam televizyondan silinmiş',
+  tvGone:
+    "Televizyon Bam'ı kaldırmış; çoğu zaman Developer Mode kapandığı için olur. Aşağıdaki adımlarla yeniden kur, kanal listen yerinde kalır.",
+  tvIntroPlate: 'Önce bir hesap, sonra televizyonda dört adım. Bitince ekranda bir şifre çıkar.',
   tvFind: 'Televizyonu bul',
   tvFinding: 'Aranıyor',
   tvSteps: [
-    'LG Content Store’dan "Developer Mode" uygulamasını kur ve LG geliştirici hesabınla gir.',
+    'Ücretsiz bir LG geliştirici hesabı aç: webostv.developer.lge.com. Hesabın varsa bu adımı geç.',
+    'Televizyonda LG Content Store’u (yeni televizyonlarda "Apps") aç, "Developer Mode" uygulamasını kur ve bu hesapla gir.',
     '"Dev Mode Status"u aç. Televizyon yeniden başlar.',
     'Uygulamayı yeniden aç ve "Key Server"ı aç.',
     'Ekranda yazan adres ile altı karakterli şifre bir sonraki adımda gerekecek.',
   ],
-  tvIntroNote: 'LG geliştirici hesabı ücretsizdir (developer.lge.com). Bunu bir kez yaparsın; gerisini sunucu halleder.',
+  tvIntroNote:
+    'Developer Mode kurulmuyor ya da giriş olmuyorsa televizyonun yazılımını güncelle ve önce LG geliştirici sitesinde bir kez giriş yap. Bunları bir kez yaparsın; gerisini sunucu halleder.',
   tvCodeHeading: 'Televizyondaki şifreyi yaz',
   hostLabel: 'Televizyonun adresi',
   hostPlaceholder: 'örnek: 192.168.1.26',

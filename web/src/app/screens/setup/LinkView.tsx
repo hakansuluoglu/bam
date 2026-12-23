@@ -7,7 +7,7 @@ import { sourceText } from '../../../shared/source'
 import type { Counts, Status } from '../../../shared/types'
 import { api, reloadStatus } from '../../core'
 import { Act, Acts, Frame, Note, PlateButton, Say } from './Frame'
-import { pasteInto, shownLink, typeInto } from './linkField'
+import { linkOf, pasteInto, shownLink, typeInto } from './linkField'
 import { text } from './text'
 
 type Phase = 'idle' | 'confirm' | 'checking' | 'downloading' | 'refused'
@@ -89,7 +89,8 @@ export function LinkView({
   }, [narrow, shown])
 
   const changed = (next: string) => {
-    setReal(next)
+    // Every way in passes here, so a pasted message never stays in the field when it holds a link.
+    setReal(linkOf(next))
     if (phase === 'refused' || phase === 'confirm' || message) {
       setPhase('idle')
       setMessage(null)
@@ -117,7 +118,7 @@ export function LinkView({
 
   const submit = () => {
     if (busy) return
-    const link = real.trim()
+    const link = linkOf(real).trim()
     if (!link) {
       setPhase('idle')
       setMessage(text.empty)

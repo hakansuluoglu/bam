@@ -92,7 +92,7 @@ run('phone sends a search result to the television', async ({ base }) => {
   const waiting = await waitFor(() => plays.filter((p) => p.answer)[1], (p) => !!p, { timeout: 15000, what: 'the answer while the television is away' })
   expect(waiting.answer.delivered === false && waiting.answer.needsLaunch === true, 'the server says the television has to be switched on (needsLaunch)')
   await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur())
-  const band = await waitFor(() => page.locator('.ui-band-text').first().textContent().catch(() => ''), (t) => /açılınca başlayacak/.test(t || ''), {
+  const band = await waitFor(() => page.locator('.ui-band-text').first().textContent().catch(() => ''), (t) => /kendiliğinden açılır/.test(t || ''), {
     timeout: 5000,
     what: 'the band to say the command waits for the television',
   })

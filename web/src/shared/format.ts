@@ -145,13 +145,113 @@ export function markParts(name: string): MarkParts {
   return { stem, figure: figure.slice(0, 9), step }
 }
 
+const DOTS = '••••••••'
+/** Scheme and host of a link, or a host without its scheme ("host.tld:8080", "host:8080"). */
+const ORIGIN = '(?:[a-z][a-z0-9+.-]*:\\/\\/[^/?#\\s]+|[a-z0-9-]+(?:\\.[a-z0-9-]+)+(?::\\d+)?|[a-z0-9-]+:\\d+)'
+const LINK_START = new RegExp(`^${ORIGIN}(?:[/?#]|$)`, 'i')
+/** Paths that carry the account in front: /live/<user>/<password>/..., /playlist/<user>/<password>/... */
+const NAMED_PAIR = new RegExp(`^(${ORIGIN}\\/(?:playlist|live|movie|series|timeshift|get)\\/)[^/?#]+\\/[^/?#]+`, 'i')
+/** A single stream in the short form, /<user>/<password>/<number>(.<ext>): the server reads it as an account. */
+const STREAM_PAIR = new RegExp(`^(${ORIGIN}\\/)[^/?#]+\\/[^/?#]+(?=\\/\\d+(?:\\.[a-z0-9]*)?(?:[?#]|$))`, 'i')
+/** Just /<user>/<password>, as people copy it; a file name such as list.m3u is no password. */
+const BARE_PAIR = new RegExp(`^(${ORIGIN}\\/)[^/?#]+\\/([^/?#]+?)(?=\\/?(?:[?#]|$))`, 'i')
+/** Account values in a query: ?username=..&password=.. (also after "&amp;" copied out of a web page). */
+const QUERY_PAIR = /((?:^|[?&;])(?:username|password|user|pass)=)[^&#\s]*/gi
 /**
- * A playlist link as it may be shown after a paste (DESIGN.md 6.12): the account parts become eight
- * bullets each. Covers both link shapes: /playlist/<user>/<password>/... and ?username=..&password=..
+ * Words that announce a user name or a password in a provider's message ("Kullanıcı adı:",
+ * "Şifreniz:", "Username="): group 1 is the colon, group 2 what follows it in the same word. Longer
+ * words come first, so "username:" is not read as "user" and a stray "name:".
  */
-export function maskPlaylistLink(link: string): string {
-  const dots = '••••••••'
-  let out = link.replace(/([?&](?:username|password|user|pass)=)[^&#]*/gi, `$1${dots}`)
-  out = out.replace(/^([a-z]+:\/\/[^/]+\/(?:playlist|live|get)\/)([^/?#]+)\/([^/?#]+)/i, `$1${dots}/${dots}`)
-  return out
+const LABEL = /^(?:kullan[ıiİ]c[ıiİ]|ad[ıiİ]?|[şs][ıiİ]fre|parola|username|user|name|login|password|passwd|pass|pwd)(?:n[ıiİ]z|n)?([:=])?(.*)$/i
+/** Quotes, brackets and sentence marks around a link in a message. */
+const LEAD = /^[("'<«“‘*]+/
+const TRAIL = /[.,;:!?)\]}>'"»”’*]+$/
+
+function maskLink(link: string): string {
+  let out = link.replace(QUERY_PAIR, `$1${DOTS}`)
+  // http://user:password@host/...
+  out = out.replace(/^([a-z][a-z0-9+.-]*:\/\/)([^/?#@\s]*)@/i, (_all, scheme: string, info: string) => `${scheme}${info.indexOf(':') >= 0 ? `${DOTS}:${DOTS}` : DOTS}@`)
+  if (NAMED_PAIR.test(out)) return out.replace(NAMED_PAIR, `$1${DOTS}/${DOTS}`)
+  if (STREAM_PAIR.test(out)) return out.replace(STREAM_PAIR, `$1${DOTS}/${DOTS}`)
+  return out.replace(BARE_PAIR, (all: string, head: string, last: string) => (/\.m3u8?$/i.test(last) ? all : `${head}${DOTS}/${DOTS}`))
+}
+
+/** One word of pasted text with the quotes and marks around it set aside: [before, word, after]. */
+function unwrap(word: string): [string, string, string] {
+  const lead = LEAD.exec(word)
+  const head = lead ? lead[0] : ''
+  const rest = word.slice(head.length)
+  const trail = TRAIL.exec(rest)
+  const tail = trail ? trail[0] : ''
+  return [head, rest.slice(0, rest.length - tail.length), tail]
+}
+
+/**
+ * A playlist link, or whatever was pasted into the link field, as it may be shown (DESIGN.md 6.12
+ * and 11.15): every user name and password becomes eight bullets. In a link: ?username=..&password=..
+ * (get.php, player_api.php), /playlist|live|movie|series/<user>/<password>/..., the short stream form
+ * /<user>/<password>/123.ts, a bare /<user>/<password>, and user:password@host. In a longer text
+ * (a provider's message), every link in it, and the word after "Kullanıcı adı:", "Şifre:" and the like.
+ */
+export function maskPlaylistLink(text: string): string {
+  const parts = text.split(/(\s+)/)
+  let hideNext = false
+  let label = false
+  for (let i = 0; i < parts.length; i += 1) {
+    const part = parts[i]
+    if (!part || /^\s/.test(part)) continue
+    const afterLabel = hideNext
+    const colonAfterLabel = label && /^[:=]$/.test(part) // "Şifre : abc"
+    hideNext = false
+    label = false
+    if (afterLabel) {
+      // The value after "Şifre:", whatever it looks like ("abc.def" would pass for a host name).
+      parts[i] = DOTS
+      continue
+    }
+    if (colonAfterLabel) {
+      hideNext = true
+      continue
+    }
+    const [head, word, tail] = unwrap(part)
+    if (LINK_START.test(word)) {
+      parts[i] = head + maskLink(word) + tail
+      continue
+    }
+    const named = LABEL.exec(part)
+    if (named && named[1] && named[2]) parts[i] = part.slice(0, part.length - named[2].length) + DOTS // "Şifre:abc"
+    else if (named && named[1]) hideNext = true // "Şifre:", the value follows
+    else if (named && !named[2]) label = true // "Kullanıcı" of "Kullanıcı adı: ...", or "Şifre" before " : "
+    else parts[i] = part.replace(QUERY_PAIR, `$1${DOTS}`)
+  }
+  return parts.join('')
+}
+
+/** How surely a link is the playlist: 3 an account link, 2 a playlist file, 1 any other link. */
+function linkWeight(link: string): number {
+  if (/[?&;]username=[^&#]/i.test(link) && /[?&;]password=[^&#]/i.test(link)) return 3
+  if (NAMED_PAIR.test(link) || STREAM_PAIR.test(link)) return 3
+  if (/\/get\.php(?:[?#]|$)|\.m3u8?(?:[?#]|$)|\/playlist\//i.test(link)) return 2
+  return 1
+}
+
+/**
+ * The playlist link in a longer pasted text, such as a provider's whole message ("Kullanıcı adı: …
+ * Şifre: … M3U: http://…"): the http(s) link that most looks like an account or a playlist (the
+ * first of equals), without the marks around it. null when the text holds no http(s) link.
+ */
+export function playlistLinkIn(text: string): string | null {
+  let best: string | null = null
+  let weight = 0
+  const words = text.split(/\s+/)
+  for (let i = 0; i < words.length; i += 1) {
+    const link = unwrap(words[i])[1]
+    if (!/^https?:\/\/[^/?#\s]/i.test(link)) continue
+    const w = linkWeight(link)
+    if (w > weight) {
+      best = link
+      weight = w
+    }
+  }
+  return best
 }

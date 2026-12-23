@@ -67,6 +67,8 @@ export const text = {
   tvReinstall: 'Yeniden kur',
   tvReinstallSub: 'Adres değiştiyse ya da uygulama silindiyse',
   open: 'Aç',
+  tvGone: 'Bam televizyondan silinmiş',
+  tvGoneSub: 'Yeniden kurman gerekiyor',
   tvMissing: 'Bam televizyonda kurulu değil',
   tvMissingSub: 'Bir kez kurman yeter',
   install: 'Kur',

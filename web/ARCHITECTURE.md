@@ -122,7 +122,7 @@ Everything here runs on Chromium 53 after the legacy build. No UI.
 | `player.ts` | `PlayerApi` and its snapshot types (below), `originOfCommand`, `reportPlayback` (the shells call it; players do not report). |
 | `played-files.ts` | `rememberFile(item)` (the TV player keeps the file address of every film it starts, last 60, in localStorage) and `startedFileType(id)`: continue-watching entries carry no file type, and search returns one entry per title, so the TV's "Kaldığın yerden" builds a film started here from it when search cannot find it. |
 | `playback-diagnostics.ts` | What the TV engine reports for the settings screen (`playbackDiagnostics` store, `describeEngine`), `mseAllowed()` (the one MSE gate both the player and settings read), the webOS native transport choice (`nativeTransport`, `setNativeTransport`). |
-| `format.ts` | `decimal` (8,8), `bitrate` (8,8 Mbit/sn), `resolution` (1080p50), `codecName` (H.264), `versionFacts`, `versionCount` (3 sürüm), `versionCountOrSingle`, `counter` (2 / 12), `clock` (21:47), `clockAt`, `runningTime` (1 sa 54 dk), `playhead`, `openedSeconds`, `bufferText` (6 sn tampon), `episodeLabel` (S02 B05), `count` (2.169), `markParts` (DESIGN 6.3), `maskPlaylistLink`. Names are shown as received: never tidy them. |
+| `format.ts` | `decimal` (8,8), `bitrate` (8,8 Mbit/sn), `resolution` (1080p50), `codecName` (H.264), `versionFacts`, `versionCount` (3 sürüm), `versionCountOrSingle`, `counter` (2 / 12), `clock` (21:47), `clockAt`, `runningTime` (1 sa 54 dk), `playhead`, `openedSeconds`, `bufferText` (6 sn tampon), `episodeLabel` (S02 B05), `count` (2.169), `markParts` (DESIGN 6.3), `maskPlaylistLink`, `playlistLinkIn` (the link in a pasted message). Names are shown as received: never tidy them. |
 | `copy.ts` | Sentences more than one screen says (toasts, taken, provenance line). Screen copy lives with its screen. |
 | `settings.ts` | Household settings via `saveServerSettings(patch)` (read them from status); this screen's own via `localSettings` / `saveLocalSettings` (`engine`, `pictureWindow`). |
 | `env.ts` | `env.webos`, `env.chromium` (major), `env.appleHls`, `env.handheld`, `env.ipad`, `env.query(name)`, `env.forcedEngine()`. |
@@ -304,9 +304,9 @@ Owned by app-core. Single instances and hooks: `session`, `player`, `nav`, `vide
   `{ episode, series: { id, name }, season, position? }` | `{ item: PlayItem }`. It posts `/api/play`
   with `device: 'tv'` (or the id given) and this device as `from` (the saved id until registration
   answers), and says the answer in a toast: delivered "{X} televizyonda açılıyor", launched "Bam
-  televizyonda açılıyor, {X} birazdan başlar", needsLaunch "Televizyon kapalı görünüyor; açılınca
-  başlayacak" (the plate's band keeps saying it for the 3 minutes the command waits), failed the
-  server's sentence. A second tap on the same thing returns the same promise. Resolves to
+  televizyonda açılıyor, {X} birazdan başlar", needsLaunch "Televizyon kapalı görünüyor.
+  Televizyonu açıp Bam'ı başlatınca kanal kendiliğinden açılır." (the plate's band keeps saying it
+  for the 3 minutes the command waits), failed the server's sentence. A second tap on the same thing returns the same promise. Resolves to
   `{ outcome: 'delivered'|'launched'|'needsLaunch'|'failed', message, response, error }`.
   Draw it with `<TvButton target={...} exact?>`: "TV'de aç", "Açılıyor" while asked, lamp + "TV'de
   açık" once the television reports it (`exact`: only for that version). `useTvSend()` is the last
