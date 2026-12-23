@@ -40,12 +40,44 @@ export function tokenize(input: string): string[] {
   return t.split(' ').filter(Boolean)
 }
 
+const ENGLISH_UNITS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+}
 const UNITS: Record<string, number> = {
   sifir: 0, bir: 1, iki: 2, uc: 3, dort: 4, bes: 5, alti: 6, yedi: 7, sekiz: 8, dokuz: 9,
-  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+  ...ENGLISH_UNITS,
 }
 const TENS: Record<string, number> = {
   on: 10, yirmi: 20, otuz: 30, kirk: 40, elli: 50, altmis: 60, yetmis: 70, seksen: 80, doksan: 90,
+}
+// A number with a case ending, as said to a voice assistant: "trt bire gec", "kanal yediyi ac".
+// "ona" and "onu" (ten) are left out: they are far more often "to him" and "it".
+const INFLECTED: Record<string, number> = {
+  bire: 1, ikiye: 2, uce: 3, dorde: 4, bese: 5, altiya: 6, yediye: 7, sekize: 8, dokuza: 9,
+  biri: 1, ikiyi: 2, ucu: 3, dordu: 4, besi: 5, altiyi: 6, yediyi: 7, sekizi: 8, dokuzu: 9,
+  // "dört" as written without its softened "d".
+  dorte: 4, dortu: 4,
+}
+
+// Own keys only: a query word such as "constructor" must not find Object.prototype.
+const own = (table: Record<string, number>, token: string): boolean => Object.hasOwn(table, token)
+const unit = (token: string): number | undefined =>
+  own(UNITS, token) ? UNITS[token] : own(INFLECTED, token) ? INFLECTED[token] : undefined
+
+/** "bucuk" with or without a case ending ("sekiz bucugu ac", "bucuga gec"). */
+const isHalf = (token: string | undefined): boolean => !!token && /^bucu[kg]/.test(token)
+
+/** "yuz" (hundred), also with a case ending ("tv yuzu ac", "tv yuze gec"); one with an ending ends the number. */
+const HUNDRED = new Set(['yuz', 'yuzu', 'yuze'])
+
+/** A folded word that numberWordsToDigits reads as (part of) a number. */
+export function isNumberWord(token: string): boolean {
+  return unit(token) !== undefined || own(TENS, token) || HUNDRED.has(token) || isHalf(token)
+}
+
+/** An English number word: in a Turkish household more often part of an English name ("BBC One") than a number. */
+export function isEnglishNumberWord(token: string): boolean {
+  return own(ENGLISH_UNITS, token)
 }
 
 /**
@@ -60,24 +92,30 @@ export function numberWordsToDigits(tokens: string[]): string[] {
     let value = 0
     let used = 0
     let j = i
-    if (tokens[j] in UNITS && tokens[j + 1] === 'yuz') {
+    if (own(UNITS, tokens[j]) && HUNDRED.has(tokens[j + 1])) {
       value += UNITS[tokens[j]] * 100
       j += 2
-    } else if (tokens[j] === 'yuz') {
+    } else if (HUNDRED.has(tokens[j])) {
       value += 100
       j += 1
     }
-    if (tokens[j] in TENS) {
+    if (j > i && tokens[j - 1] !== 'yuz') {
+      out.push(String(value))
+      i = j
+      continue
+    }
+    if (own(TENS, tokens[j])) {
       value += TENS[tokens[j]]
       j += 1
     }
-    if (tokens[j] in UNITS && (j === i || value > 0)) {
-      value += UNITS[tokens[j]]
+    const u = unit(tokens[j])
+    if (u !== undefined && (j === i || value > 0)) {
+      value += u
       j += 1
     }
     used = j - i
     if (used === 0) {
-      if (tokens[i] === 'bucuk' && out.length > 0 && /^\d+$/.test(out[out.length - 1])) {
+      if (isHalf(tokens[i]) && out.length > 0 && /^\d+$/.test(out[out.length - 1])) {
         out[out.length - 1] += '.5'
       } else {
         out.push(tokens[i])

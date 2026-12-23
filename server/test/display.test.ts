@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { readFileSync } from 'node:fs'
 import { displayGroup, displayLabel, displayName, isNotice } from '../src/catalog/display.ts'
 import { Catalog } from '../src/catalog/store.ts'
 
@@ -75,4 +76,44 @@ test('a misspelt version and a number-named channel land on the right channel', 
   const n = c.findChannel('360 4k').best!
   assert.equal(n.channel.name, '360')
   assert.deepEqual(n.channel.variants.map((v) => v.label).sort(), ['4K', 'HD'])
+})
+
+function ids(names: Array<[number, string]>): string[] {
+  const c = new Catalog()
+  c.load({ syncedAt: 1, live: names.map(([id, name]) => ({ id, name, logo: '', groupId: 'g', epgId: '' })), movies: [], series: [], groups: [{ id: 'g', kind: 'live', name: 'G' }] } as any)
+  return c.channels.map((ch) => `${ch.id} ${ch.name}`).sort()
+}
+
+test('channel ids and names do not depend on the order the provider lists entries in', () => {
+  // Two names with one slug: the smallest entry id keeps the plain one, whichever comes first.
+  const sport = [[18512, 'DE: SPORT 1 HD'], [18513, 'DE: SPORT 1+ HD']] as Array<[number, string]>
+  assert.deepEqual(ids(sport), ['de-sport-1 Sport 1', 'de-sport-1-18513 Sport 1+'])
+  assert.deepEqual(ids([...sport].reverse()), ids(sport))
+  // A misspelt version listed first does not name the channel.
+  const now = [[13, 'NOW HD'], [141, 'NOW UHD'], [32460, 'NOV RAW']] as Array<[number, string]>
+  assert.deepEqual(ids(now), ['now NOW'])
+  assert.deepEqual(ids([now[2], now[0], now[1]]), ['now NOW'])
+  // Two spellings of one channel: the entry with the smallest id names it.
+  const at5 = [[23891, 'NL: AT5'], [23892, 'NL: AT 5 HD']] as Array<[number, string]>
+  assert.deepEqual(ids([...at5].reverse()), ids(at5))
+})
+
+test('the real list gets the same ids in any order', () => {
+  const live = JSON.parse(readFileSync(new URL('./fixtures/live-names.json', import.meta.url), 'utf8')) as Array<{ id: number; name: string; group: string }>
+  const load = (list: typeof live) => {
+    const c = new Catalog()
+    c.load({ syncedAt: 1, live: list.map((e) => ({ id: e.id, name: e.name, logo: '', groupId: e.group, epgId: '' })), movies: [], series: [], groups: [] } as any)
+    return new Map(c.channels.map((ch) => [Math.min(...ch.variants.map((v) => v.id)), `${ch.id} ${ch.name}`]))
+  }
+  const listed = load(live)
+  // A shuffle that is the same on every run.
+  const shuffled = [...live].sort((a, b) => ((a.id * 7919) % 1009) - ((b.id * 7919) % 1009))
+  assert.deepEqual(load(shuffled), listed)
+  assert.deepEqual(load([...live].reverse()), listed)
+  // Ids saved by households before this rule came in stay as they were.
+  assert.equal(listed.get(13), 'now NOW')
+  assert.equal(listed.get(18513), 'de-sport-1-18513 Sport 1+')
+  assert.equal(listed.get(28102), 'pl-teletoon-28102 Teletoon')
+  assert.equal(listed.get(5), 'atv ATV')
+  assert.equal(new Set([...listed.values()].map((v) => v.split(' ')[0])).size, listed.size)
 })
