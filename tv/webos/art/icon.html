@@ -1,9 +1,17 @@
 <!doctype html><meta charset="utf-8">
+<!-- Source of the app's icon and splash picture. Rendered to PNG by tools/shot.mjs:
+     icon.html           80x80 and 130x130 (the plate on the band)
+     icon.html#splash    1920x1080 (the empty TV frame: band and plate where the app draws them) -->
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=block" rel="stylesheet">
 <style>
-  html,body{margin:0;height:100%;background:#101014;overflow:hidden}
-  div{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#f4efe6;
-      font:800 44vw/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:-.04em}
-  body.splash div{font-size:9vw}
+  html,body{margin:0;height:100%;background:#102A30;overflow:hidden}
+  .band{position:absolute;left:0;right:0;top:34%;height:32%;background:#1B424A}
+  .plate{position:absolute;left:10%;right:10%;top:27%;height:46%;background:#F3EEDF;border-radius:4%;
+         color:#0A1D21;font:900 23vw/1 "Archivo",sans-serif;font-stretch:expanded;letter-spacing:-.01em;
+         display:flex;align-items:center;justify-content:center}
+  body.splash .band{top:500px;height:120px}
+  body.splash .plate{left:431px;right:auto;width:660px;top:484px;height:152px;border-radius:4px;font-size:62px;
+         justify-content:flex-start;padding-left:24px;box-sizing:border-box;font-weight:800;font-stretch:semi-expanded}
 </style>
-<body><div>bam</div>
+<body><div class="band"></div><div class="plate">Bam</div>
 <script>if (location.hash === '#splash') document.body.className = 'splash'</script>
