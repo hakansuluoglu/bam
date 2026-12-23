@@ -69,6 +69,15 @@ function screen(url: string) {
   }
 }
 
+/** Waits for something to become true instead of sleeping a fixed time: a loaded machine is slow, not wrong. */
+async function until(what: string, check: () => boolean | Promise<boolean>, ms = 20_000): Promise<void> {
+  const deadline = Date.now() + ms
+  while (!(await check())) {
+    if (Date.now() > deadline) throw new Error(`timed out waiting for: ${what}`)
+    await sleep(50)
+  }
+}
+
 const play = (bam: Bam, body: object) =>
   fetch(`${bam.base}/api/play`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json() as Promise<any>)
 
@@ -81,19 +90,20 @@ test('a channel sent to the television stays there while the other screen keeps 
     const poller = setInterval(() => {
       void fetch(`${bam.base}/hls/c/trt-1/index.m3u8?prefer=11&s=phone-1`, { redirect: 'follow' }).then((r) => { polls.push(r.status); return r.arrayBuffer() }).catch(() => {})
     }, 400)
-    await sleep(1500)
+    await until('the phone to be watching', () => phone.bytes > 100_000)
     assert.deepEqual(phone.seen, [200])
-    assert.ok(phone.bytes > 100_000)
     assert.deepEqual(bam.relay.gate.holding(), ['live:11'])
 
     // From the phone: "play ATV on the television". The television then asks for it.
     const answer = await play(bam, { channelId: 'atv', device: 'tv' })
     assert.equal(answer.ok, true)
     const tv = screen(`${bam.base}${answer.playing.src}&s=tv-1`)
+    await until('the television to be watching', () => tv.seen.length > 0 && tv.bytes > 0)
     await sleep(600)
     polls.length = 0
     const seenBefore = phone.seen.length
-    await sleep(5000)
+    await until('the phone to have retried a few times', () => phone.seen.length - seenBefore >= 5 && polls.length >= 5)
+    await sleep(1000)
     clearInterval(poller)
 
     // The television was never interrupted and still holds the connection.
@@ -115,7 +125,7 @@ test('a channel sent to the television stays there while the other screen keeps 
     // A person pressing play on the phone again is a new decision, and wins.
     await phone.stop()
     const again = screen(`${bam.base}/live/c/trt-1.ts?prefer=11&s=phone-2`)
-    await sleep(2500)
+    await until('the phone to have the channel back', () => again.bytes > 0 && tv.seen.length >= 3)
     assert.deepEqual(again.seen, [200])
     assert.deepEqual(bam.relay.gate.holding(), ['live:11'])
     assert.equal(tv.ended, 1)
