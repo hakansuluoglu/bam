@@ -436,14 +436,16 @@ export class Relay {
     let order = [...entryIds.filter((id) => !avoid.has(id)), ...entryIds.filter((id) => avoid.has(id))]
     // An automatic request never moves a channel to another version while somebody else watches it:
     // that would push them out. The retry of a stream that ended by itself joins a version of the
-    // channel that runs now, and so does the retry of a token watching a version another screen watches too.
+    // channel that runs now, and so does the retry of a token watching a version another screen watches
+    // too (another token on it, which may be reconnecting just now, or a player attached).
     const token = who.force ? undefined : who.token
     if (token) {
       const e = this.endedOf(token)
       const running = (id: number) => this.opening.has(id) || !!this.sessions.get(id)?.active
       const shared = (id: number) => {
         const s = this.sessions.get(id)
-        return !!s?.active && s.stats().viewers > 0 && !!this.watching.get(`live:${id}`)?.has(token)
+        const tokens = this.watching.get(`live:${id}`)
+        return !!s?.active && !!tokens?.has(token) && (tokens.size > 1 || s.stats().viewers > 0)
       }
       const first = e && !e.taken ? running : entryIds.some(shared) ? shared : null
       if (first) order = [...order.filter(first), ...order.filter((id) => !first(id))]

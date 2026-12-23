@@ -684,15 +684,15 @@ test('a screen whose channel the provider stopped is not told "taken" when anoth
 })
 
 test('a screen whose channel was closed after it joins that channel on the version another screen chose, and stays on it', async () => {
-  const { bam, done } = await setup({}, { live: { lingerMs: 300 } })
+  const { bam, done } = await setup({}, { live: { lingerMs: 3000 } })
   try {
     const tv = request(`${bam.base}/live/c/trt-1.ts?prefer=11&s=tv-v4`)
     await until('the television to be watching', () => tv.s.bytes > 0)
     await tv.stop()
     await until('the channel to be closed', () => bam.relay.gate.holding().length === 0)
     // The phone deliberately opens the same channel on its other version.
-    const phone = screen(`${bam.base}/live/c/trt-1.ts?prefer=12&s=phone-v4`)
-    await until('the phone to be watching', () => phone.bytes > 0)
+    const phone = request(`${bam.base}/live/c/trt-1.ts?prefer=12&s=phone-v4`)
+    await until('the phone to be watching', () => phone.s.bytes > 0)
     assert.deepEqual(bam.relay.gate.holding(), ['live:12'])
     assert.equal((await check(bam, 'tv-v4')).taken, false)
     // The television's reloads still ask for its own version. They join the one that runs, every time:
@@ -704,12 +704,24 @@ test('a screen whose channel was closed after it joins that channel on the versi
       await back.stop()
       assert.deepEqual(bam.relay.gate.holding(), ['live:12'], `reload ${round}`)
     }
-    const before = phone.bytes
-    await until('the phone to play on', () => phone.bytes > before)
-    assert.deepEqual(phone.seen, [200])
-    assert.equal(phone.ended, 0)
+    const before = phone.s.bytes
+    await until('the phone to play on', () => phone.s.bytes > before)
+    assert.equal(phone.s.ended, false)
     assert.equal((await check(bam, 'phone-v4')).taken, false)
+    // Both players let go at the same moment (the picture froze on both). The television reloads
+    // first: nobody is attached, but the phone is coming back to version 12, so it joins that again.
     await phone.stop()
+    await until('version 12 to have no viewer', () => bam.relay.current().some((s) => s.key === '12' && s.viewers === 0))
+    const first = request(`${bam.base}/live/c/trt-1.ts?prefer=11&s=tv-v4`)
+    await until('the reload to be watching', () => first.s.bytes > 0 || first.s.ended)
+    assert.deepEqual([first.s.status, first.s.entry], [200, '12'])
+    assert.deepEqual(bam.relay.gate.holding(), ['live:12'])
+    assert.equal((await check(bam, 'phone-v4')).taken, false)
+    const phoneBack = request(`${bam.base}/live/c/trt-1.ts?prefer=12&s=phone-v4`)
+    await until('the phone to be watching again', () => phoneBack.s.bytes > 0 || phoneBack.s.ended)
+    assert.deepEqual([phoneBack.s.status, phoneBack.s.entry], [200, '12'])
+    await first.stop()
+    await phoneBack.stop()
   } finally {
     await done()
   }
