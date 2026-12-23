@@ -1,0 +1,169 @@
+// The television shell: decides which screen shows, draws what every screen shares (backdrop,
+// header, toast), owns focus in the header's nav row, and wires server commands to the player.
+//
+// Geri, from the inside out:
+//   1. the player (or any overlay a screen draws) uses it first: it closes itself;
+//   2. a screen uses it for its own inner levels (the live screen: versions back to channels, the
+//      country list back to the groups);
+//   3. at a screen's root it lifts focus to the header's nav row;
+//   4. in the nav row it leaves the app the television's way (platformBack: the exit prompt on
+//      webOS 6 and later, Home before).
+import { useEffect, type ComponentType } from 'react'
+import { copy } from '../../shared/copy'
+import { playbackReport, reportPlayback } from '../../shared/player'
+import { useStore } from '../../shared/react'
+import { localSettings } from '../../shared/settings'
+import { Band, Header, HintRow, ToastHost, toast } from '../ui'
+import type { KeyHandler, ScreenName, ScreenProps, TvKeyEvent } from './contracts'
+import { useRoute } from './index'
+import { installKeys } from './keys'
+import { platformBack } from './platform'
+import { isBrowse } from './router'
+import { bootStore, player, router, session, shellStore } from './runtime'
+import { SCREENS } from './screens'
+import { readStatus } from './status'
+import { focusNav, focusScreen } from './shell'
+
+// --- keys nobody on the screen used --------------------------------------------------------------
+
+const shellKeys: KeyHandler = (event: TvKeyEvent) => {
+  if (bootStore.get().unreachable && event.key === 'ok') {
+    readStatus()
+    return true
+  }
+  if (event.key === 'back') {
+    if (router.back()) return true
+    if (isBrowse(router.current().name)) focusNav()
+    else platformBack()
+    return true
+  }
+  return false
+}
+
+/** "Yayın telefona alındı" when a phone has it now; otherwise what plays elsewhere. */
+function takenLine(by: { kind: string; id: string; name: string } | null): string {
+  const self = session.state.get().device
+  const others = session.state.get().devices.filter((d) => !self || d.id !== self.id)
+  const taker = by
+    ? others.filter((d) => d.state && d.state.item && d.state.item.kind === by.kind && String(d.state.item.id) === String(by.id))[0]
+    : undefined
+  if (taker && taker.kind === 'phone') return copy.takenByPhone
+  return by ? copy.takenElsewhere(by.name) : copy.takenByPhone
+}
+
+let started = false
+
+/** Everything that happens once per page load. */
+function start(): void {
+  if (started) return
+  started = true
+
+  // Pointer mode (DESIGN.md 5.3) ends on any arrow key. That key only ends it: the screen then puts
+  // the last pointed item on the band, and the next arrow moves from there. Registered before the
+  // key module, on the same capturing phase, so the key module never sees this press.
+  window.addEventListener('keydown', (event) => {
+    if (event.keyCode < 37 || event.keyCode > 40 || !shellStore.get().pointer) return
+    shellStore.patch({ pointer: false })
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }, true)
+  installKeys(shellKeys)
+
+  // Pointer mode starts when the Magic Remote's pointer shows or a mouse really moves.
+  let lastX = -1
+  let lastY = -1
+  document.addEventListener('cursorStateChange', (event) => {
+    const detail = (event as CustomEvent<{ visibility?: boolean }>).detail
+    if (detail && detail.visibility) shellStore.patch({ pointer: true })
+  })
+  document.addEventListener('mousemove', (event) => {
+    if (event.screenX === lastX && event.screenY === lastY) return
+    const first = lastX < 0
+    lastX = event.screenX
+    lastY = event.screenY
+    if (!first) shellStore.patch({ pointer: true })
+  })
+
+  // Server commands: the player acts on them; a `play` also brings the player screen to the front.
+  session.on('command', (command) => {
+    player.handleCommand(command)
+    if (command.type === 'play') {
+      if (shellStore.get().focus === 'nav') focusScreen()
+      router.go('player')
+    }
+  })
+  // The catalog changed (first setup from a phone, a refresh): the status is read again, which
+  // also moves the television off the setup screen.
+  session.on('catalog', readStatus)
+  // The shell reports what this screen plays; the player does not.
+  reportPlayback(player, (state) => session.report(state))
+  // The server keeps a screen's last report across a reload or a lost connection, so the page says
+  // at once what it plays now; otherwise phones would show a stale "televizyonda açık".
+  session.on('hello', () => session.report(playbackReport(player.getSnapshot(), player.getProgress())))
+  // A live channel keeps playing under the browse screens. When another screen takes the
+  // connection there, the player screen is not showing to say so: one line does.
+  let lastState = player.getSnapshot().state
+  player.subscribe(() => {
+    const snapshot = player.getSnapshot()
+    const becameTaken = snapshot.state === 'taken' && lastState !== 'taken'
+    lastState = snapshot.state
+    if (!becameTaken || router.current().name === 'player') return
+    const lost = snapshot.startedAt
+    // The screen that took it usually reports what it plays a moment later.
+    setTimeout(() => {
+      const now = player.getSnapshot()
+      if (now.state !== 'taken' || now.startedAt !== lost || router.current().name === 'player') return
+      toast(takenLine(now.takenBy), { lamp: true })
+    }, 1200)
+  })
+  // A screen outside the nav row always gets focus back.
+  router.subscribe(() => {
+    if (shellStore.get().focus === 'nav' && !isBrowse(router.current().name)) focusScreen()
+  })
+
+  session.start()
+  readStatus()
+}
+
+// --- what is drawn ----------------------------------------------------------------------------------
+
+function Unreachable() {
+  return (
+    <>
+      <div className="tv-backdrop" />
+      <div className="tv-wordmark">Bam</div>
+      <Band />
+      <div className="tv-row">{copy.serverUnreachable}</div>
+      <HintRow hints={[{ cap: 'Tamam', text: copy.retryHint }]} left={132} top={964} />
+    </>
+  )
+}
+
+export function App() {
+  useEffect(start, [])
+  const route = useRoute()
+  const shell = useStore(shellStore)
+  const boot = useStore(bootStore)
+  const settings = useStore(localSettings)
+
+  if (!boot.status) {
+    // Before the first answer there is only the page colour and the wordmark: no spinner.
+    return boot.unreachable ? <Unreachable /> : <><div className="tv-backdrop" /><div className="tv-wordmark">Bam</div></>
+  }
+
+  const name: ScreenName = route.name
+  const browse = isBrowse(name)
+  const Screen = SCREENS[name] as ComponentType<ScreenProps<ScreenName>>
+  // The player shows the picture, so it gets no backdrop. Neither does the live screen in the
+  // picture-window build (DESIGN.md 6.6): it must leave that rectangle open and paints its own
+  // background around it.
+  const opaque = name !== 'player' && !(name === 'live' && settings.pictureWindow)
+  return (
+    <>
+      {opaque ? <div className="tv-backdrop" /> : null}
+      <Screen key={router.entry()} params={route.params} />
+      {browse ? <Header current={name} focused={shell.focus === 'nav' ? shell.navItem : null} /> : null}
+      <ToastHost place={name === 'player' ? 'player' : 'browse'} />
+    </>
+  )
+}

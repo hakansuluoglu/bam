@@ -1,0 +1,17 @@
+/* The series page. The headline, the poster and the band sentence come from the wall (films.css);
+   the drums and plates from the kit. */
+
+/* The series' own poster, in the last column of the wall's grid, on the line. */
+.series-poster { position: absolute; left: 1620px; top: 407px; width: 204px; height: 306px; }
+
+/* The episode drum shows one row above the band: the headline sits where the others would be.
+   The clip is a box with overflow hidden; the stage inside it keeps the kit's coordinates. */
+.series-episodes { position: absolute; left: 0; top: 404px; width: 1920px; height: 676px; overflow: hidden; pointer-events: none; }
+.series-episodes-stage { position: absolute; left: 0; top: -404px; width: 1920px; height: 1080px; }
+.series-episodes .drum-row, .series-episodes .drum-on, .series-episodes .drum-rp { pointer-events: auto; }
+/* Stands in for the drum's own top scrim, which the clip cuts away: more episodes above. */
+.series-scrim { position: absolute; left: 431px; top: 404px; width: 660px; height: 72px; background: linear-gradient(to top, rgba(16, 42, 48, 0) 0, rgba(16, 42, 48, .6) 100%); opacity: 0; transition: opacity 100ms linear; pointer-events: none; }
+.series-scrim--on { opacity: 1; }
+/* Room for the note beside the title: "İzlendi 48 dk" or "26 dk kaldı 48 dk" on the right. */
+.series-episodes .drum--channel .drum-row .drum-label { max-width: 360px; }
+.series-episodes .drum--channel .drum-on .drum-label { max-width: 612px; }

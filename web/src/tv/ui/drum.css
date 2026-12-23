@@ -1,0 +1,69 @@
+/* Drums (DESIGN.md 6.1): text rows at a fixed pitch above and below the band. Rows are never
+   recoloured by distance; one fixed scrim per edge does that. */
+
+/* The clip stays put; the strip inside it is what slides during a turn. */
+.drum-clip { position: absolute; overflow: hidden; }
+.drum-strip { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+
+.drum-row { position: absolute; left: 0; right: 0; height: 72px; line-height: 72px; padding-left: 36px; font-weight: 500; color: var(--satir); white-space: nowrap; }
+.drum-label { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
+.drum-note { position: absolute; right: 0; top: 0; font-size: 24px; color: var(--sis); }
+.drum-lamp { position: absolute; left: 4px; top: 0; }
+.drum-lamp .lamp { vertical-align: middle; position: relative; top: -2px; }
+.drum-glyph { position: absolute; left: 0; top: 23px; width: 26px; height: 26px; }
+.drum-digit { position: absolute; left: 0; top: 0; font-size: 24px; color: var(--sis); }
+
+.drum--group .drum-row, .drum--category .drum-row { font-size: 30px; }
+.drum--channel .drum-row, .drum--switcher .drum-row { font-size: 34px; }
+/* Leaves room for the right-aligned note ("3 sürüm"). */
+.drum--channel .drum-label { max-width: 480px; }
+.drum--switcher .drum-label { max-width: 270px; }
+
+/* Version rows sit on bant, where sis is not allowed: label and figures are satir. */
+.drum--version .drum-row { height: 56px; line-height: 56px; font-size: 28px; font-weight: 600; }
+.drum--version .drum-label { max-width: 154px; }
+.drum-fig { position: absolute; top: 0; font-size: 26px; font-weight: 500; }
+/* Resolution at 1290, codec at 1440, bitrate at 1556: the strip starts 36 before the label at 1128. */
+.drum-fig--1 { left: 198px; }
+.drum-fig--2 { left: 348px; }
+.drum-fig--3 { left: 464px; }
+
+/* The item on the band while the plate is elsewhere: "selected", bold fildisi text, no fill. */
+.drum-on { position: absolute; top: 500px; height: 120px; line-height: 120px; padding-left: 36px; font-size: 38px; font-weight: 800; color: var(--fildisi); white-space: nowrap; }
+.drum-on .drum-label { max-width: 100%; }
+.drum-on .drum-glyph { top: 47px; }
+.drum-on .drum-digit { line-height: 120px; }
+.drum-on .drum-note { display: none; }
+.drum--channel .drum-on .drum-label { max-width: 612px; }
+.drum--category .drum-on { font-size: 34px; }
+.drum--version .drum-on .drum-label { max-width: 158px; }
+/* Long version labels step narrower before they would be cut (ladder.ts, versionBand). */
+.drum--version .drum-on .drum-label--2 { font-family: var(--font-condensed); }
+.drum--version .drum-on .drum-label--3 { font-family: var(--font-extracondensed); font-size: 34px; }
+.drum--version .drum-on .drum-fig { font-size: 30px; font-weight: 500; }
+.drum-on--in { animation: drum-fade-in 100ms linear; }
+.drum-on--out { animation: drum-fade-out 100ms linear forwards; }
+@keyframes drum-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes drum-fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+.drum-scrim { position: absolute; opacity: 0; transition: opacity 100ms linear; pointer-events: none; }
+.drum-scrim--on { opacity: 1; }
+.drum-scrim--top { background: linear-gradient(to top, rgba(16, 42, 48, 0) 0, rgba(16, 42, 48, .6) 100%); }
+.drum-scrim--bottom { background: linear-gradient(to bottom, rgba(16, 42, 48, 0) 0, rgba(16, 42, 48, .6) 100%); }
+.drum--version .drum-scrim--top { background: linear-gradient(to top, rgba(27, 66, 74, 0) 0, rgba(27, 66, 74, .45) 100%); }
+.drum--version .drum-scrim--bottom { background: linear-gradient(to bottom, rgba(27, 66, 74, 0) 0, rgba(27, 66, 74, .45) 100%); }
+
+/* The row plate of pointer mode (DESIGN.md 5.3). */
+.drum-rp { position: absolute; border-radius: 4px; background: var(--fildisi); color: var(--murekkep); white-space: nowrap; overflow: hidden; }
+.drum-rp-name { position: absolute; left: 24px; top: 0; max-width: 460px; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-semiexpanded); font-size: 44px; font-weight: 800; letter-spacing: -.012em; }
+.drum-rp--switcher .drum-rp-name { max-width: 360px; }
+.drum-rp-note { position: absolute; right: 24px; top: 0; font-size: 24px; font-weight: 600; color: var(--murekkep-2); }
+.drum-rp-note .lamp-socket { margin-right: 12px; position: relative; top: -2px; }
+.drum-rp-title { position: absolute; left: 24px; top: 0; max-width: 264px; overflow: hidden; text-overflow: ellipsis; font-size: 34px; font-weight: 800; }
+.drum-rp-label { position: absolute; left: 24px; top: 0; max-width: 156px; overflow: hidden; text-overflow: ellipsis; font-size: 34px; font-weight: 800; }
+.drum-rp-label--2 { font-family: var(--font-condensed); }
+.drum-rp-label--3 { font-family: var(--font-extracondensed); font-size: 30px; }
+.drum-rp-fig { position: absolute; top: 0; font-size: 26px; font-weight: 600; }
+.drum-rp-fig--1 { left: 186px; }
+.drum-rp-fig--2 { left: 336px; }
+.drum-rp-fig--3 { left: 452px; }

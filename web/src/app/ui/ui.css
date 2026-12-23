@@ -1,0 +1,285 @@
+/* The phone and desktop kit (DESIGN.md 6.11 to 6.14). Sizes are the phone scale of section 3 on the
+   393 x 852 frame; the column is at most 480 wide, so nothing here needs another width. */
+
+/* --- buttons (6.11) ------------------------------------------------------------------------- */
+.ui-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 4px;
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex: none;
+  transition: transform 90ms var(--ease-out);
+}
+.ui-btn:active { transform: scale(.97); }
+.ui-btn:disabled { opacity: .4; cursor: default; }
+.ui-btn:disabled:active { transform: none; }
+.ui-btn--solid { background: var(--murekkep); color: var(--fildisi); }
+.ui-btn--outline { border: 2px solid var(--murekkep); color: var(--murekkep); }
+.ui-btn--line { border: 2px solid var(--fildisi); color: var(--fildisi); padding: 0 14px; font-size: 15px; }
+.ui-btn[aria-busy="true"] { cursor: default; }
+.ui-btn[aria-busy="true"]:active { transform: none; }
+
+/* "TV'de aç" keeps one box whatever its label says. */
+.ui-tvbtn { min-width: 96px; }
+
+/* --- the lamp (5.2): 12 px in rows, a 20 px socket with a 10 px disc on the plate -------------- */
+.ui-lamp { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--kehribar); margin-right: 8px; }
+.ui-socket { position: relative; display: inline-block; flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--murekkep); margin-right: 8px; }
+.ui-socket::after { content: ""; position: absolute; left: 5px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--kehribar); }
+
+/* Where the TV button would be, on the row that is on the television. */
+.ui-ontv { display: inline-flex; flex: none; align-items: center; height: 44px; padding-right: 8px; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--fildisi); white-space: nowrap; }
+
+/* --- the plate on its band (6.14): plate top 104, band top 124 ---------------------------------- */
+.ui-remote { position: relative; height: 250px; }
+.ui-band { position: absolute; left: 0; right: 0; top: 20px; height: 210px; background: var(--bant); }
+/* In a window wider than the column the line still runs edge to edge, as on the television. */
+@media (min-width: 481px) { .ui-band { left: calc(50% - 50vw); right: calc(50% - 50vw); } }
+.ui-band--text { display: flex; flex-direction: column; justify-content: center; padding: 0 28px; }
+@media (min-width: 481px) { .ui-band--text { padding: 0 calc(50vw - 50% + 28px); } }
+.ui-band-text { font-size: 18px; line-height: 24px; font-weight: 600; color: var(--fildisi); }
+.ui-band-action { align-self: flex-start; margin-top: 16px; }
+
+.ui-plate {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 0;
+  height: 250px;
+  padding: 16px;
+  border-radius: 6px;
+  background: var(--fildisi);
+  color: var(--murekkep);
+}
+.ui-where { display: flex; align-items: center; height: 22px; font-size: 15px; line-height: 22px; font-weight: 700; white-space: nowrap; overflow: hidden; }
+.ui-what { display: flex; align-items: center; height: 72px; margin-top: 12px; }
+.ui-what-text { flex: 1 1 auto; min-width: 0; }
+
+/* The name ladder: the box stays 34 high; each step is narrower, the last one ends in an ellipsis. */
+.ui-plate-name {
+  height: 34px;
+  font-size: 31px;
+  line-height: 34px;
+  font-weight: 800;
+  font-stretch: semi-expanded;
+  letter-spacing: -.012em;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ui-plate-name--1 { font-size: 27px; font-stretch: normal; }
+.ui-plate-name--2 { font-size: 24px; font-stretch: condensed; letter-spacing: 0; }
+.ui-plate-name--3, .ui-plate-name--4 { font-size: 22px; font-stretch: extra-condensed; letter-spacing: 0; }
+.ui-plate-name--4 { text-overflow: ellipsis; }
+
+.ui-info { height: 22px; margin-top: 4px; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--murekkep-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-info span { margin-right: 12px; }
+.ui-info span:last-child { margin-right: 0; }
+.ui-rule {
+  height: 42px;
+  margin-top: 12px;
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 500;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.ui-acts { display: flex; margin-top: 14px; }
+.ui-acts .ui-btn { margin-right: 10px; }
+
+/* --- the channel mark on the plate (6.3): 72 x 72 murekkep ------------------------------------ */
+.ui-mark {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex: none;
+  width: 72px;
+  height: 72px;
+  margin-right: 14px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--murekkep);
+  color: var(--fildisi);
+  text-align: center;
+}
+.ui-mark-stem { display: block; margin: 8px 4px 0; font-size: 14px; line-height: 15px; font-weight: 700; font-stretch: condensed; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-mark-fig { display: block; font-size: 44px; line-height: 44px; font-weight: 900; font-stretch: expanded; white-space: nowrap; }
+.ui-mark-fig--2 { font-size: 26px; line-height: 44px; }
+.ui-mark-fig--3 { font-size: 22px; line-height: 44px; font-weight: 800; font-stretch: condensed; }
+.ui-mark-fig--4 { font-size: 17px; line-height: 44px; font-weight: 800; font-stretch: extra-condensed; }
+.ui-mark-fig--alone { margin: auto 0; }
+.ui-mark-logo { position: absolute; left: 12px; top: 12px; width: 48px; height: 48px; object-fit: contain; }
+.ui-mark-logo--loading { opacity: 0; }
+
+/* --- the search field (6.12) ----------------------------------------------------------------- */
+/* It sticks under the status area once the list scrolls, so search is always one tap away. */
+.ui-searchbar { position: sticky; top: calc(var(--status) - 6px); z-index: 10; padding: 14px 12px 6px; background: var(--kadran); }
+.ui-search { display: flex; align-items: center; height: 52px; padding: 0 4px 0 16px; border-radius: 4px; background: var(--bant); }
+.ui-search-glyph { flex: none; color: var(--sis); }
+.ui-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 52px;
+  margin: 0 8px 0 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--fildisi);
+  caret-color: var(--fildisi);
+  font: inherit;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  -webkit-appearance: none;
+  appearance: none;
+}
+/* On bant the placeholder may not be sis (5.9 : 1): satir, and lighter than typed text. */
+.ui-search-input::placeholder { color: var(--satir); font-weight: 500; opacity: 1; }
+.ui-search-input::-webkit-search-decoration,
+.ui-search-input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.ui-search-input:focus-visible { outline: 0; }
+.ui-search-clear { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; color: var(--sis); }
+
+/* --- list rows (6.14) ------------------------------------------------------------------------ */
+.ui-head { margin: 24px 0 2px; font-size: 15px; line-height: 22px; font-weight: 800; color: var(--fildisi); }
+.ui-note { padding: 14px 0; font-size: 15px; line-height: 22px; font-weight: 500; color: var(--sis); }
+
+.ui-row { border-bottom: 1px solid var(--bant); }
+.ui-row:last-child { border-bottom: 0; }
+.ui-row-line { display: flex; align-items: center; min-height: 60px; }
+.ui-row-main { display: flex; flex-direction: column; justify-content: center; flex: 1 1 auto; min-width: 0; min-height: 60px; padding-right: 8px; text-align: left; }
+.ui-row-name { display: block; font-size: 18px; line-height: 23px; font-weight: 700; color: var(--fildisi); white-space: nowrap; overflow: hidden; }
+.ui-row-name--1, .ui-row-name--2 { font-stretch: condensed; }
+.ui-row-name--2 { text-overflow: ellipsis; }
+.ui-row-sub { display: block; font-size: 14px; line-height: 19px; font-weight: 500; color: var(--sis); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-row-main:focus-visible, .ui-ver-main:focus-visible, .ui-group:focus-visible, .ui-pick:focus-visible, .ui-fav:focus-visible { outline-offset: -3px; }
+.ui-row-more { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin-right: 6px; color: var(--sis); }
+.ui-row-chev { transition: transform 140ms var(--ease-out); }
+.ui-row-chev--open { transform: rotate(180deg); }
+.ui-row-go { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; color: var(--sis); }
+.ui-row--open { border-bottom-color: transparent; }
+
+/* An opened row: its versions on bant, so they cannot be read across from the rows around them. */
+.ui-panel {
+  margin: 0 0 12px -16px;
+  padding: 2px 0 2px 16px;
+  background: var(--bant);
+  /* Brought into view clear of the sticky field above and the transport keys and tab bar below. */
+  scroll-margin-top: calc(var(--status) + 80px);
+  scroll-margin-bottom: calc(var(--tabs) + var(--home) + 106px);
+}
+.ui-ver { display: flex; align-items: center; min-height: 60px; padding-right: 8px; border-bottom: 1px solid var(--kadran); }
+.ui-ver-main { display: flex; flex-direction: column; justify-content: center; flex: 1 1 auto; min-width: 0; min-height: 60px; padding-right: 8px; text-align: left; }
+.ui-ver-label { font-size: 16px; line-height: 21px; font-weight: 700; color: var(--fildisi); }
+.ui-ver-facts { display: block; font-size: 14px; line-height: 19px; font-weight: 500; color: var(--satir); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-ver-facts span { margin-right: 10px; }
+.ui-ver-facts span:last-child { margin-right: 0; }
+.ui-fav { display: flex; align-items: center; width: 100%; height: 52px; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--fildisi); text-align: left; }
+.ui-fav svg { margin-right: 10px; flex: none; }
+
+/* Groups and countries: the way into a list. */
+.ui-group { display: flex; align-items: center; width: 100%; min-height: 56px; text-align: left; }
+.ui-group-name { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; font-size: 18px; line-height: 23px; font-weight: 600; color: var(--satir); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-group-count { flex: none; margin-left: 12px; font-size: 14px; line-height: 19px; font-weight: 500; color: var(--sis); }
+.ui-group-go { flex: none; margin: 0 13px 0 8px; color: var(--sis); }
+
+/* --- transport keys (6.11, 6.14): top 676 on the 852 frame, above the tab bar -------------------- */
+.ui-transport {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--tabs) + var(--home));
+  z-index: 10;
+  width: 100%;
+  max-width: 480px;
+  height: 94px;
+  padding: 10px 12px 0;
+  background: var(--kadran);
+  transform: translateX(-50%);
+}
+/* A short window (a laptop, a phone on its side) has no room for the keys while someone types. */
+@media (max-height: 600px) { .app-shell:has(.ui-search-input:focus) .ui-transport { visibility: hidden; } }
+.ui-keys { display: flex; justify-content: space-between; }
+.ui-pair { display: flex; }
+.ui-key { display: block; width: 66px; text-align: center; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--satir); }
+.ui-key-face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 66px;
+  height: 56px;
+  margin-bottom: 8px;
+  border-radius: 4px;
+  background: var(--bant);
+  color: var(--fildisi);
+  transition: transform 90ms var(--ease-out);
+}
+.ui-key-label { display: block; white-space: nowrap; }
+.ui-pair .ui-key + .ui-key { margin-left: 2px; }
+.ui-pair .ui-key:first-child .ui-key-face { border-radius: 4px 0 0 4px; }
+.ui-pair .ui-key:last-child .ui-key-face { border-radius: 0 4px 4px 0; }
+.ui-key:active .ui-key-face { transform: scale(.96); }
+.ui-key:disabled { opacity: .4; cursor: default; }
+.ui-key:disabled:active .ui-key-face { transform: none; }
+.ui-key:focus-visible { outline-offset: 0; }
+
+/* --- toast (6.13): left 12, right 12, top 58, 48 high ------------------------------------------- */
+.ui-toast-wrap { position: fixed; left: 50%; top: calc(var(--status) + 4px); z-index: 30; width: 100%; max-width: 480px; padding: 0 12px; transform: translateX(-50%); pointer-events: none; }
+.ui-toast {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  padding: 0 16px;
+  border-radius: 4px;
+  background: var(--bant);
+  color: var(--fildisi);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  opacity: 1;
+  transition: opacity 200ms var(--ease-in);
+  animation: ui-toast-in 160ms var(--ease-out) backwards;
+}
+.ui-toast--out { opacity: 0; }
+.ui-toast-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes ui-toast-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+/* --- sheet ----------------------------------------------------------------------------------- */
+.ui-sheet-wrap { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 40; }
+.ui-sheet-scrim { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(10, 29, 33, .72); opacity: 0; transition: opacity 100ms linear; }
+.ui-sheet {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 100%;
+  max-width: 480px;
+  max-height: 80vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 12px calc(var(--home) + 8px) 28px;
+  border-top: 1px solid var(--bant);
+  background: var(--kadran);
+  transform: translate(-50%, 100%);
+  transition: transform 120ms var(--ease-in);
+  outline: 0;
+}
+.ui-sheet-wrap--shown .ui-sheet-scrim { opacity: 1; }
+.ui-sheet-wrap--shown .ui-sheet { transform: translate(-50%, 0); transition: transform 160ms var(--ease-out); }
+.ui-sheet-head { display: flex; align-items: center; height: 64px; border-bottom: 1px solid var(--bant); }
+.ui-sheet-title { flex: 1 1 auto; min-width: 0; font-size: 22px; line-height: 28px; font-weight: 800; font-stretch: semi-expanded; letter-spacing: -.012em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-sheet-close { flex: none; height: 44px; padding: 0 4px 0 16px; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--fildisi); }
+.ui-pick { display: flex; align-items: center; width: 100%; min-height: 64px; border-bottom: 1px solid var(--bant); text-align: left; }
+.ui-pick:last-child { border-bottom: 0; }
+.ui-pick-text { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+.ui-pick-label { font-size: 18px; line-height: 23px; font-weight: 700; color: var(--fildisi); }
+.ui-pick .ui-ver-facts { color: var(--sis); }
+.ui-pick-on { display: inline-flex; align-items: center; flex: none; padding-right: 8px; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--fildisi); }

@@ -1,0 +1,215 @@
+/* The setup page (DESIGN.md 8; section 3 "Desktop scale (setup page)"; 6.11 setup submit; 6.12
+   setup field). A normal document, max width 1280, padding 56 96. The plate sits on a full-width
+   band 28 shorter than it; under 760 wide the plate's parts stack and the smaller steps apply. */
+
+.setup { max-width: 1280px; margin: 0 auto; padding: 56px 96px 96px; }
+.setup-wordmark { display: block; font-size: 34px; line-height: 40px; font-weight: 900; font-stretch: expanded; letter-spacing: -.01em; }
+
+/* The heading grows upwards from a fixed line, so the band under it stays at the same height on
+   every step of the page (y 358 at this width, as in design/final/setup.png). */
+.setup-head { display: flex; flex-direction: column; justify-content: flex-end; min-height: 108px; margin-top: 110px; }
+.setup-title { font-size: 46px; line-height: 54px; font-weight: 800; font-stretch: semi-expanded; letter-spacing: -.012em; }
+.setup-title:focus, .setup-title:focus-visible { outline: 0; }
+
+.setup-line { position: relative; margin-top: 44px; }
+.setup-line::before { content: ""; position: absolute; left: calc(50% - 50vw); right: calc(50% - 50vw); top: 14px; bottom: 14px; background: var(--bant); }
+
+.setup-plate {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 112px;
+  padding: 14px 14px 14px 28px;
+  border-radius: 6px;
+  background: var(--fildisi);
+  color: var(--murekkep);
+}
+
+/* --- the field (6.12): no inner border, no focus ring; the plate is the field --------------------- */
+.setup-entry { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; }
+.setup-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  height: 84px;
+  margin: 0 20px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--murekkep);
+  caret-color: var(--murekkep);
+  font: inherit;
+  font-size: 25px;
+  line-height: 40px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.setup-input::placeholder { color: var(--murekkep-2); opacity: 1; }
+.setup-input:focus, .setup-input:focus-visible { outline: 0; }
+
+/* The text area of the narrow layout: as tall as the link, which wraps anywhere (it has no spaces). */
+.setup-input--area { display: block; resize: none; overflow: hidden; white-space: pre-wrap; word-break: break-all; }
+
+/* The field's buttons: the one-tap paste (touch screens), "Vazgeç" while confirming, the submit. */
+.setup-buttons { display: flex; flex: none; }
+
+/* --- buttons on the plate (6.11 setup submit) ------------------------------------------------- */
+.setup-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: 84px;
+  padding: 0 34px;
+  border-radius: 4px;
+  font-size: 24px;
+  line-height: 28px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: transform 90ms var(--ease-out);
+}
+.setup-btn + .setup-btn { margin-left: 12px; }
+.setup-btn--solid { background: var(--murekkep); color: var(--fildisi); }
+.setup-btn--outline { border: 2px solid var(--murekkep); color: var(--murekkep); }
+.setup-btn:active { transform: scale(.97); }
+.setup-btn[aria-busy="true"], .setup-btn:disabled { cursor: default; }
+.setup-btn[aria-busy="true"]:active, .setup-btn:disabled:active { transform: none; }
+.setup-btn:disabled { opacity: .4; }
+/* On the plate a ring in the button's own text colour would vanish on the solid one. */
+.setup-btn:focus-visible { outline: 3px solid var(--murekkep); outline-offset: 3px; }
+
+/* --- facts on the plate: a small label over one line --------------------------------------------- */
+.setup-fact { display: flex; flex-direction: column; justify-content: center; flex: 1 1 auto; min-width: 0; margin-right: 20px; }
+.setup-label { display: block; font-size: 16px; line-height: 20px; font-weight: 600; color: var(--murekkep-2); }
+.setup-value { display: block; font-size: 25px; line-height: 40px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.setup-plate-text { flex: 1 1 auto; min-width: 0; margin-right: 24px; font-size: 25px; line-height: 36px; font-weight: 500; }
+.setup-counter { flex: none; padding-right: 20px; font-size: 24px; line-height: 34px; font-weight: 600; color: var(--murekkep-2); }
+
+/* Two labelled fields and a button: the television's address and its passphrase. */
+.setup-field { display: flex; flex-direction: column; justify-content: center; min-width: 0; height: 84px; margin-right: 36px; }
+.setup-field--host { flex: 0 1 340px; }
+.setup-field--code { flex: 1 1 auto; }
+.setup-field .setup-input { flex: none; height: 40px; margin: 0; }
+.setup-input--code { letter-spacing: .08em; }
+.setup-input--code::placeholder { letter-spacing: 0; }
+
+/* --- under the band ---------------------------------------------------------------------------- */
+.setup-body { margin-top: 40px; max-width: 760px; }
+.setup-text { font-size: 22px; line-height: 34px; font-weight: 500; color: var(--satir); }
+/* A sentence to read now (a refusal, a warning, an answer): primary ink and a heavier cut, never a colour of its own. */
+.setup-text--say { color: var(--fildisi); font-weight: 600; }
+.setup-note { margin-top: 14px; font-size: 18px; line-height: 28px; color: var(--sis); }
+
+.setup-acts { display: flex; flex-wrap: wrap; margin-top: 28px; }
+/* The outline button on kadran (6.11 "TV'de aç"), at the setup page's scale. */
+.setup-act {
+  display: inline-flex;
+  align-items: center;
+  height: 52px;
+  margin: 0 12px 12px 0;
+  padding: 0 20px;
+  border: 2px solid var(--fildisi);
+  border-radius: 4px;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+  color: var(--fildisi);
+  white-space: nowrap;
+  transition: transform 90ms var(--ease-out);
+}
+.setup-act:active { transform: scale(.97); }
+.setup-act[aria-busy="true"] { cursor: default; }
+.setup-act[aria-busy="true"]:active { transform: none; }
+
+/* The steps at the television: a real sequence, so numbered. */
+.setup-steps { list-style: none; margin: 0; padding: 0; }
+.setup-step { display: flex; padding: 14px 0; border-bottom: 1px solid var(--bant); }
+.setup-step:first-child { padding-top: 0; }
+.setup-step-n { flex: none; width: 48px; font-size: 22px; line-height: 34px; font-weight: 800; font-stretch: semi-expanded; color: var(--fildisi); }
+.setup-step-text { flex: 1 1 auto; min-width: 0; font-size: 22px; line-height: 34px; color: var(--satir); }
+.setup-steps + .setup-note { margin-top: 20px; }
+
+/* The install as it runs: one row per step, a drawn mark for its state (shape, not colour). */
+.setup-job { list-style: none; margin: 28px 0 0; padding: 0; }
+.setup-job:first-child { margin-top: 0; }
+.setup-job-step { display: flex; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--bant); }
+.setup-job:first-child .setup-job-step:first-child { padding-top: 0; }
+.setup-job-mark { display: flex; align-items: center; flex: none; width: 48px; height: 34px; color: var(--satir); }
+.setup-mark { display: block; }
+.setup-mark--now { width: 14px; height: 14px; margin-left: 4px; border-radius: 2px; background: var(--fildisi); }
+.setup-job-text { flex: 1 1 auto; min-width: 0; }
+.setup-job-label { display: block; font-size: 22px; line-height: 34px; font-weight: 500; color: var(--satir); }
+.setup-job-detail { display: block; font-size: 18px; line-height: 28px; color: var(--sis); overflow-wrap: anywhere; }
+.setup-job-step--running .setup-job-label { color: var(--fildisi); font-weight: 700; }
+.setup-job-step--waiting .setup-job-label { color: var(--sis); }
+.setup-job-step--failed .setup-job-mark, .setup-job-step--failed .setup-job-label { color: var(--fildisi); }
+.setup-job-step--failed .setup-job-label { font-weight: 700; }
+.setup-job-step--failed .setup-job-detail { color: var(--satir); }
+.setup-job-step--skipped .setup-job-mark, .setup-job-step--skipped .setup-job-label { color: var(--sis); }
+.setup-job + .setup-note, .setup-job + .setup-acts { margin-top: 20px; }
+
+/* Several televisions answered: pick the one whose address the Developer Mode app shows. */
+.setup-hosts { display: flex; flex-wrap: wrap; margin-top: 16px; }
+.setup-host {
+  height: 52px;
+  margin: 0 12px 12px 0;
+  padding: 0 20px;
+  border: 2px solid var(--sis);
+  border-radius: 4px;
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--satir);
+}
+.setup-host--picked { border-color: var(--fildisi); color: var(--fildisi); font-weight: 800; }
+
+.setup-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* --- under 760 wide: the plate's parts stack, the smaller type steps of section 3 ------------------ */
+@media (max-width: 759px) {
+  .setup { padding: calc(var(--status) + 6px) 20px 48px; }
+  .setup-wordmark { font-size: 26px; line-height: 32px; }
+  .setup-head { min-height: 76px; margin-top: 40px; }
+  .setup-title { font-size: 32px; line-height: 38px; }
+  .setup-line { margin-top: 28px; }
+
+  .setup-plate { flex-direction: column; align-items: stretch; padding: 14px; }
+  .setup-entry { margin-bottom: 10px; }
+  .setup-input { height: auto; margin: 0; padding: 8px 6px; font-size: 18px; line-height: 28px; }
+  .setup-btn { height: 60px; padding: 0 20px; font-size: 20px; line-height: 24px; }
+  .setup-plate > .setup-btn + .setup-btn { margin: 10px 0 0; }
+  /* Paste or "Vazgeç" keeps its size; the submit takes the rest of the row. */
+  .setup-buttons .setup-btn + .setup-btn { margin-left: 10px; }
+  .setup-buttons .setup-btn:last-child { flex: 1 1 auto; }
+
+  .setup-fact { margin: 0 0 12px; padding: 4px 6px 0; }
+  .setup-label { font-size: 14px; line-height: 18px; }
+  .setup-value { font-size: 18px; line-height: 28px; white-space: normal; overflow-wrap: anywhere; }
+  .setup-plate-text { margin: 4px 6px 14px; font-size: 18px; line-height: 26px; }
+  .setup-counter { position: absolute; top: 18px; right: 20px; padding: 0; font-size: 15px; line-height: 18px; }
+  .setup-plate--info .setup-fact:last-child { margin-bottom: 0; }
+
+  /* Stacked, a field is as tall as its label and line; the desktop widths would become heights. */
+  .setup-field { flex: none; height: auto; margin: 0 0 10px; padding: 4px 6px 0; }
+  .setup-field + .setup-field { padding-top: 10px; border-top: 1px solid var(--satir); }
+  .setup-field .setup-input { height: auto; padding: 2px 0 6px; }
+
+  .setup-body { margin-top: 28px; }
+  .setup-text { font-size: 18px; line-height: 28px; }
+  .setup-note { margin-top: 12px; font-size: 16px; line-height: 24px; }
+  .setup-acts { margin-top: 20px; }
+  .setup-act { height: 44px; margin: 0 10px 10px 0; padding: 0 14px; font-size: 15px; line-height: 20px; }
+
+  .setup-step { padding: 12px 0; }
+  .setup-step-n { width: 32px; font-size: 18px; line-height: 28px; }
+  .setup-step-text { font-size: 18px; line-height: 28px; }
+
+  .setup-job-mark { width: 32px; height: 28px; }
+  .setup-job-label { font-size: 18px; line-height: 28px; }
+  .setup-job-detail { font-size: 15px; line-height: 22px; }
+  .setup-host { height: 44px; padding: 0 14px; font-size: 16px; }
+}

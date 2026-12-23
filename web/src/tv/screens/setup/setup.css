@@ -1,0 +1,25 @@
+/* The television's setup screen. One text column at x 132 (the group column of the live screen),
+   the address on the band, the QR plate centred on the band at the right edge of the safe area.
+   Lines above and below the band sit on the 72 px row centres (440 above, 680 / 824 below). */
+
+.setup-wordmark { position: absolute; left: 96px; top: 54px; font-family: var(--font-expanded); font-size: 40px; line-height: 44px; font-weight: 900; letter-spacing: -.01em; color: var(--fildisi); }
+
+.setup-head { position: absolute; left: 132px; top: 262px; font-family: var(--font-semiexpanded); font-size: 56px; line-height: 68px; font-weight: 800; letter-spacing: -.012em; color: var(--fildisi); white-space: nowrap; }
+.setup-lead { position: absolute; left: 132px; top: 418px; font-size: 30px; line-height: 44px; font-weight: 500; color: var(--satir); white-space: nowrap; }
+
+/* The address, written to be typed from the sofa: the plate-name ladder, fildisi on the band. */
+.setup-address { position: absolute; left: 132px; top: 500px; height: 120px; line-height: 120px; font-weight: 800; color: var(--fildisi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.setup-address--1 { font-family: var(--font-semiexpanded); font-size: 62px; letter-spacing: -.012em; }
+.setup-address--2 { font-family: var(--font); font-size: 54px; }
+.setup-address--3 { font-family: var(--font-condensed); font-size: 48px; }
+.setup-address--4 { font-family: var(--font-extracondensed); font-size: 44px; }
+
+/* The plate: fildisi, radius 4, centred on the band like the film plate. The code inside keeps its quiet zone. */
+.setup-qr { position: absolute; border-radius: 4px; background: var(--fildisi); overflow: hidden; }
+
+.setup-body { position: absolute; left: 132px; top: 658px; width: 1180px; font-size: 30px; line-height: 44px; font-weight: 500; color: var(--satir); }
+.setup-note { position: absolute; left: 132px; top: 806px; width: 1180px; font-size: 24px; line-height: 36px; font-weight: 500; color: var(--sis); }
+
+/* A state written on the band (downloading, unreachable): the label on the line, 38 / 800. */
+.setup-line { position: absolute; left: 132px; top: 500px; height: 120px; line-height: 120px; font-size: 38px; font-weight: 800; color: var(--fildisi); white-space: nowrap; }
+.setup-elapsed { position: absolute; right: 96px; top: 500px; height: 120px; line-height: 120px; font-size: 30px; font-weight: 500; color: var(--fildisi); white-space: nowrap; }

@@ -1,0 +1,14 @@
+/* The colour and motion tokens of DESIGN.md sections 2 and 7. The same on every screen. */
+:root {
+  --kadran: #102A30;     /* every opaque surface: page, switcher panel */
+  --bant: #1B424A;       /* the line (band); inset surfaces: search field, transport keys, banner mark, toast */
+  --fildisi: #F3EEDF;    /* the plate; text on the band; primary text */
+  --murekkep: #0A1D21;   /* text on the plate; the mark block; solid buttons on the plate */
+  --murekkep-2: #2F4346; /* secondary text on the plate */
+  --satir: #D1D1C5;      /* list rows that are not on the line; body text on kadran */
+  --sis: #AEC3C0;        /* secondary text on kadran only */
+  --kehribar: #FFB01F;   /* the lamp: this is on air now. Nothing else */
+
+  --ease-out: cubic-bezier(.2, 0, 0, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+}

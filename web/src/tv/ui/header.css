@@ -1,0 +1,15 @@
+/* Header row: top 54, height 44. Wordmark x 96, nav from x 455, chip right-aligned to 1704, clock to 1824. */
+.hdr-wordmark { position: absolute; left: 96px; top: 54px; font-family: var(--font-expanded); font-size: 40px; line-height: 44px; font-weight: 900; letter-spacing: -.01em; color: var(--fildisi); }
+.hdr-nav { position: absolute; left: 455px; top: 54px; width: 640px; height: 44px; font-size: 28px; line-height: 44px; font-weight: 500; color: var(--sis); white-space: nowrap; }
+.hdr-item { position: absolute; top: 0; }
+.hdr-item--here { color: var(--fildisi); font-weight: 700; }
+.hdr-item--here::after { content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 4px; background: var(--fildisi); }
+/* Focus in the nav row is the plate, like everywhere else: a fildisi slab behind the item. The
+   slab is drawn outside the item's box so the row does not move. */
+.hdr-item--focus { color: var(--murekkep); font-weight: 700; z-index: 1; }
+.hdr-item--focus::before { content: ""; position: absolute; left: -16px; right: -16px; top: -6px; bottom: -6px; border-radius: 4px; background: var(--fildisi); z-index: -1; }
+.hdr-item--focus::after { display: none; }
+.hdr-clock { position: absolute; right: 96px; top: 54px; font-size: 28px; line-height: 44px; font-weight: 500; color: var(--sis); }
+.hdr-onair { position: absolute; right: 216px; top: 54px; font-size: 28px; line-height: 44px; font-weight: 500; color: var(--sis); white-space: nowrap; }
+.hdr-onair b { color: var(--fildisi); font-weight: 700; }
+.hdr-onair .lamp { margin-right: 14px; }

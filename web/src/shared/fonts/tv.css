@@ -1,0 +1,13 @@
+/* Television fonts: static cuts only. Chromium 53 has no variable fonts and ignores the font-stretch
+   descriptor, so each width is its own family name and TV CSS switches font-family to change width.
+   Use the --font-* custom properties of tv/app/base.css rather than these names. */
+@font-face { font-family: "Archivo"; font-weight: 500; font-style: normal; font-display: block; src: url("./archivo-500.woff2") format("woff2"); }
+@font-face { font-family: "Archivo"; font-weight: 600; font-style: normal; font-display: block; src: url("./archivo-600.woff2") format("woff2"); }
+@font-face { font-family: "Archivo"; font-weight: 700; font-style: normal; font-display: block; src: url("./archivo-700.woff2") format("woff2"); }
+@font-face { font-family: "Archivo"; font-weight: 800; font-style: normal; font-display: block; src: url("./archivo-800.woff2") format("woff2"); }
+@font-face { font-family: "Archivo SemiExpanded"; font-weight: 800; font-style: normal; font-display: block; src: url("./archivo-semiexpanded-800.woff2") format("woff2"); }
+@font-face { font-family: "Archivo Expanded"; font-weight: 900; font-style: normal; font-display: block; src: url("./archivo-expanded-900.woff2") format("woff2"); }
+@font-face { font-family: "Archivo Condensed"; font-weight: 500; font-style: normal; font-display: block; src: url("./archivo-condensed-500.woff2") format("woff2"); }
+@font-face { font-family: "Archivo Condensed"; font-weight: 700; font-style: normal; font-display: block; src: url("./archivo-condensed-700.woff2") format("woff2"); }
+@font-face { font-family: "Archivo Condensed"; font-weight: 800; font-style: normal; font-display: block; src: url("./archivo-condensed-800.woff2") format("woff2"); }
+@font-face { font-family: "Archivo ExtraCondensed"; font-weight: 800; font-style: normal; font-display: block; src: url("./archivo-extracondensed-800.woff2") format("woff2"); }

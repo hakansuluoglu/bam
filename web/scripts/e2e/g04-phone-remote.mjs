@@ -1,0 +1,82 @@
+// Gate G4: the phone is the remote. Search on the phone, tap "TV'de aç": the television page plays
+// it and the phone's plate shows it. Then the same channel's RAW version is sent from a search for
+// "trt 1 raw" (a change of version while the television plays the channel: the television must end
+// up playing RAW, not stopped). Last, Durdur on the phone stops the television.
+//
+//   node scripts/e2e/g04-phone-remote.mjs --url http://localhost:8880
+import { api, deviceId, expect, launch, openPhone, openTv, run, waitFor } from './lib.mjs'
+import { deviceOf, noConsoleErrors } from './gate-lib.mjs'
+import { pictureMoves, playerState, until } from './tv-player-lib.mjs'
+
+async function search(page, text) {
+  await page.click('.ui-search-input')
+  await page.fill('.ui-search-input', '')
+  await page.keyboard.type(text, { delay: 40 })
+  await page.waitForFunction(
+    (q) => new URLSearchParams(location.search).get('q') === q && !!document.querySelector('.search:not([aria-busy]) .ui-row[data-key^="live:"]'),
+    text,
+    { timeout: 10000 },
+  )
+}
+
+run('G4 the phone sends a search result to the television, switches its version and stops it', async ({ base }) => {
+  const browser = await launch()
+  const tv = await openTv(browser, base, { floor: false })
+  const tvId = await waitFor(() => deviceId(tv.page, 'tv'), (id) => !!id, { what: 'the television page to register' })
+  await tv.page.waitForTimeout(800)
+  const phone = await openPhone(browser, base)
+  const page = phone.page
+  await waitFor(() => deviceId(page, 'phone'), (id) => !!id, { what: 'the phone page to register' })
+
+  // --- search, "TV'de aç" ---
+  await search(page, 'trt 1')
+  const first = page.locator('.ui-row[data-key^="live:"]').first()
+  const key = await first.getAttribute('data-key')
+  const channelId = key.slice('live:'.length)
+  const name = (await first.locator('.ui-row-name').textContent()).trim()
+  const tapped = Date.now()
+  await first.locator('.ui-tvbtn').click()
+  expect((await pictureMoves(tv.page, { seconds: 0.5, timeout: 12000 })) >= 0, `the television plays "${name}" (${Date.now() - tapped} ms after the tap)`)
+  const on = await until(() => playerState(tv.page), (s) => !!s && s.state === 'playing' && s.item === channelId, { what: 'the television playing it', timeout: 5000 })
+  expect(/^Telefondan açıldı/.test(on.value.how || ''), `the provenance line says "${on.value.how}"`)
+  await page.waitForSelector('.ui-plate', { timeout: 10000 })
+  const plateName = (await page.locator('.ui-plate-name').textContent()).trim()
+  const where = (await page.locator('.ui-where').textContent()).trim()
+  expect(plateName === name, `the phone's plate shows "${plateName}"`)
+  expect(/televizyon/i.test(where), `and where: "${where}"`)
+  await page.waitForSelector(`.ui-row[data-key="${key}"] .ui-ontv`, { timeout: 8000 })
+  expect(true, 'the result row reads "TV\'de açık"')
+
+  // --- the RAW version of the same channel, from a search that names it ---
+  const detail = (await api(base, `/api/channels/${encodeURIComponent(channelId)}`)).body
+  const raw = detail.variants.find((v) => v.tags.indexOf('raw') >= 0)
+  if (raw && raw.id !== on.value.variant * 1) {
+    await search(page, 'trt 1 raw')
+    const button = `.ui-row[data-key="${key}"] .ui-tvbtn:not(.ui-tvbtn--opening)`
+    await page.waitForSelector(button, { timeout: 15000 })
+    await page.locator(button).click()
+    const switched = await until(() => playerState(tv.page), (s) => !!s && s.state === 'playing' && Number(s.variant) === raw.id, { what: 'the television on the RAW version', timeout: 15000 })
+    expect(true, `the television switched to ${switched.value.name} (${raw.label})`)
+    await tv.page.waitForTimeout(4000)
+    const still = await playerState(tv.page)
+    expect(!!still && still.state === 'playing' && Number(still.variant) === raw.id, `four seconds later it still plays RAW (state ${still && still.state}): a change of version is not "taken"`)
+    expect((await pictureMoves(tv.page, { timeout: 5000 })) >= 0, 'and the picture moves')
+  } else {
+    console.log('  ..  no RAW version on this channel: version step skipped')
+  }
+
+  // --- Durdur on the phone ---
+  await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur())
+  await page.getByRole('button', { name: 'Durdur' }).click()
+  await until(() => playerState(tv.page), (s) => !s, { what: 'the television player to close', timeout: 8000 })
+  const v = await tv.page.evaluate(() => {
+    const e = document.querySelector('video')
+    return { networkState: e.networkState, src: e.getAttribute('src'), children: e.children.length }
+  })
+  expect(v.src === null && v.children === 0, `Durdur on the phone stopped the television (its video is empty: ${JSON.stringify(v)})`)
+  await until(() => deviceOf(base, tvId), (d) => !!d && (!d.state || d.state.status === 'idle'), { what: 'the television to report idle', timeout: 8000 })
+  await page.waitForSelector('.ui-plate', { state: 'detached', timeout: 8000 })
+  expect(true, 'the phone shows nothing on air')
+  noConsoleErrors()
+  await browser.close()
+})

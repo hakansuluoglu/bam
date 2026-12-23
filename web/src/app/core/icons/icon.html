@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8">
+<!-- Source of the phone and desktop app's home-screen icons (icon-180/192/512.png beside this file):
+     the plate on the band, the same picture as the television app's icon. Rendered with the
+     bundled variable font so the icons never depend on a font service. -->
+<style>
+  @font-face { font-family: "Archivo"; font-weight: 100 900; font-stretch: 62% 125%;
+               src: url("../../../shared/fonts/archivo-variable.woff2") format("woff2"); font-display: block; }
+  html, body { margin: 0; height: 100%; background: #102A30; overflow: hidden }
+  .band { position: absolute; left: 0; right: 0; top: 34%; height: 32%; background: #1B424A }
+  .plate { position: absolute; left: 10%; right: 10%; top: 27%; height: 46%; background: #F3EEDF; border-radius: 4%;
+           color: #0A1D21; font: 900 23vw/1 "Archivo", sans-serif; font-stretch: expanded; letter-spacing: -.01em;
+           display: flex; align-items: center; justify-content: center }
+</style>
+<body><div class="band"></div><div class="plate">Bam</div>

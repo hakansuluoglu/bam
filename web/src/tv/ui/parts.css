@@ -1,0 +1,41 @@
+/* Small parts of the kit: band, lamp, channel mark, key cap and hint row, toast. */
+
+.band { position: absolute; top: 500px; height: 120px; background: var(--bant); }
+
+.lamp { display: inline-block; width: 16px; height: 16px; border-radius: 50%; background: var(--kehribar); }
+.lamp-socket { display: inline-block; width: 30px; height: 30px; border-radius: 50%; background: var(--murekkep); vertical-align: middle; text-align: center; line-height: 30px; }
+.lamp-socket .lamp { vertical-align: middle; position: relative; top: -2px; }
+
+.mark { position: relative; overflow: hidden; border-radius: 2px; color: var(--fildisi); text-align: center; white-space: nowrap; }
+.mark--112 { width: 112px; height: 112px; }
+.mark--96 { width: 96px; height: 96px; }
+.mark--murekkep { background: var(--murekkep); }
+.mark--bant { background: var(--bant); }
+.mark-stem { display: block; margin: 12px 8px 0; font-family: var(--font-condensed); font-size: 22px; line-height: 24px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.mark--96 .mark-stem { margin: 9px 6px 0; }
+.mark-fig { display: block; }
+.mark-fig--1 { font-family: var(--font-expanded); font-weight: 900; font-size: 68px; line-height: 68px; }
+.mark-fig--2 { font-family: var(--font-expanded); font-weight: 900; font-size: 40px; line-height: 68px; }
+.mark-fig--3 { font-family: var(--font-condensed); font-weight: 800; font-size: 34px; line-height: 68px; }
+.mark-fig--4 { font-family: var(--font-extracondensed); font-weight: 800; font-size: 26px; line-height: 68px; }
+.mark--96 .mark-fig--1 { font-size: 58px; line-height: 58px; }
+.mark--96 .mark-fig--2 { font-size: 34px; line-height: 58px; }
+.mark--96 .mark-fig--3 { font-size: 30px; line-height: 58px; }
+.mark--96 .mark-fig--4 { font-size: 24px; line-height: 58px; }
+/* A one-word name has no stem: the figure sits in the middle of the block. */
+.mark--112 .mark-fig--alone { line-height: 112px; }
+.mark--96 .mark-fig--alone { line-height: 96px; }
+.mark-logo { position: absolute; left: 12px; top: 12px; object-fit: contain; }
+.mark--112 .mark-logo { width: 88px; height: 88px; }
+.mark--96 .mark-logo { width: 72px; height: 72px; }
+.mark-logo--loading { visibility: hidden; }
+
+.cap { display: inline-block; height: 38px; line-height: 34px; padding: 0 10px; margin-right: 10px; border: 2px solid var(--sis); border-radius: 4px; font-size: 22px; font-weight: 700; color: var(--fildisi); vertical-align: middle; position: relative; top: -2px; }
+.hint { position: absolute; height: 44px; line-height: 44px; font-size: 24px; font-weight: 500; color: var(--sis); white-space: nowrap; }
+.hint-item { display: inline-block; margin-right: 28px; }
+
+.toast { position: absolute; height: 72px; max-width: 1100px; padding: 0 28px; border-radius: 4px; background: var(--bant); color: var(--fildisi); font-size: 28px; line-height: 72px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transform: translateY(12px); transition: opacity 200ms var(--ease-in), transform 200ms var(--ease-in); }
+.toast--browse { left: 455px; top: 954px; }
+.toast--player { left: 96px; top: 54px; }
+.toast--on { opacity: 1; transform: translateY(0); transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out); }
+.toast .lamp { margin-right: 14px; }

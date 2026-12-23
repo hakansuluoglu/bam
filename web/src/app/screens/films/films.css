@@ -1,0 +1,42 @@
+/* A film's page and a series' page: the name, the facts, the poster on a band with the ways to
+   watch beside it, Listem, the plot. The band runs edge to edge of the window, as on the Kumanda tab. */
+.film { padding-bottom: 36px; }
+.film .lib-head { margin-bottom: 0; }
+.film-title {
+  margin-top: 2px;
+  font-size: 26px;
+  line-height: 31px;
+  font-weight: 800;
+  font-stretch: semi-expanded;
+  letter-spacing: -.012em;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
+}
+.film-facts { display: block; margin-top: 6px; font-size: 15px; line-height: 22px; font-weight: 500; color: var(--sis); }
+.film-facts > span { display: inline-block; margin-right: 16px; }
+.film-facts > span:last-child { margin-right: 0; }
+
+/* .lib leaves 28 at the left and 12 at the right inside a column of at most 480: these margins reach
+   the window's edges at any width, and the padding brings the content back to the column. */
+.film-band {
+  display: flex;
+  align-items: flex-start;
+  margin: 20px calc(50% - 50vw + 8px) 0 calc(50% - 50vw - 8px);
+  padding: 20px calc(50vw - 50% - 8px) 20px calc(50vw - 50% + 8px);
+  background: var(--bant);
+}
+.film-acts { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; margin-left: 16px; }
+.film-btn { width: 100%; margin-bottom: 10px; }
+.film-btn:last-child { margin-bottom: 0; }
+.film-acts .ui-ontv { height: 44px; }
+.film-where { margin-bottom: 12px; font-size: 14px; line-height: 19px; font-weight: 600; color: var(--satir); }
+.film-line { margin-bottom: 14px; font-size: 15px; line-height: 21px; font-weight: 600; color: var(--fildisi); }
+
+.film-plot { max-width: 62ch; margin-top: 6px; font-size: 16px; line-height: 24px; font-weight: 500; color: var(--fildisi); }
+.film-where-at { display: block; margin-top: 2px; }
+.film-plot--short { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.film-more { height: 44px; padding: 0; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--fildisi); text-decoration: underline; text-underline-offset: 3px; }
+.film-line-why { display: block; margin-top: 4px; font-weight: 500; color: var(--satir); }

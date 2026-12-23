@@ -1,0 +1,38 @@
+/* A series' seasons and episodes. Seasons are words with a rule under the chosen one (no pills). */
+.series-seasons {
+  display: flex;
+  margin: 20px -12px 0 -28px;
+  padding: 0 12px 0 20px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--bant);
+}
+.series-seasons::-webkit-scrollbar { display: none; }
+.series-season {
+  position: relative;
+  flex: none;
+  height: 48px;
+  padding: 0 8px;
+  margin-right: 8px;
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--sis);
+  white-space: nowrap;
+}
+.series-season--on { color: var(--fildisi); }
+.series-season--on::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 3px; background: var(--fildisi); }
+.series-season:focus-visible { outline-offset: -3px; }
+
+.series-line { margin-top: 14px; font-size: 15px; line-height: 21px; font-weight: 500; color: var(--sis); }
+
+.series-episodes { margin-top: 4px; }
+.series-ep { display: flex; align-items: center; min-height: 68px; border-bottom: 1px solid var(--bant); }
+.series-ep:last-child { border-bottom: 0; }
+.series-ep-main { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; min-height: 68px; padding-right: 8px; text-align: left; }
+button.series-ep-main:active { transform: scale(.99); }
+.series-ep-main:focus-visible { outline-offset: -3px; }
+div.series-ep-main .lib-row-name { color: var(--satir); }
+/* The episode the household was in the middle of, when the page was opened from "Kaldığın yerden". */
+.series-ep--focus { margin-left: -16px; padding-left: 12px; border-left: 4px solid var(--fildisi); }

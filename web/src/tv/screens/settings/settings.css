@@ -1,0 +1,40 @@
+/* The television's settings screen. Rows turn in the channel drum (x 455) with their sections in
+   the group drum (x 132); the row on the band is the plate at the channel plate's place (left 431,
+   660 wide), the one fildisi rectangle on the screen. Its explanation sits on the band at x 1128,
+   where the live screen shows versions. */
+
+.settings-plate { position: absolute; left: 431px; top: 484px; width: 660px; height: 152px; opacity: 1; transition: opacity 100ms linear; }
+.settings-plate--off { opacity: 0; pointer-events: none; }
+.settings-face { position: absolute; left: 0; top: 0; width: 100%; height: 152px; border-radius: 4px; background: var(--fildisi); color: var(--murekkep); white-space: nowrap; }
+.settings-face--press { animation: settings-press 90ms linear; }
+@keyframes settings-press { 0% { transform: scale(1); } 50% { transform: scale(.97); } 100% { transform: scale(1); } }
+.settings-body { position: absolute; left: 0; top: 0; width: 100%; height: 152px; animation: settings-in 100ms linear; }
+@keyframes settings-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Label and value share one line and one type step (fit.ts); past the last step the label is cut. */
+.settings-line { position: absolute; left: 24px; right: 24px; top: 14px; height: 72px; line-height: 72px; display: flex; font-weight: 800; }
+.settings-line--1 { font-family: var(--font-semiexpanded); font-size: 50px; letter-spacing: -.012em; }
+.settings-line--2 { font-family: var(--font); font-size: 44px; }
+.settings-line--3 { font-family: var(--font-condensed); font-size: 40px; }
+.settings-line--4 { font-family: var(--font-extracondensed); font-size: 36px; }
+.settings-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.settings-value { flex: 0 0 auto; margin-left: 32px; }
+
+/* Sol and Sağ change this value. An arrow at the end of the range stays, faint, so the pair never jumps. */
+.settings-arrow { display: inline-block; width: 0; height: 0; border-top: 11px solid transparent; border-bottom: 11px solid transparent; vertical-align: middle; position: relative; top: -3px; }
+.settings-arrow--left { border-right: 14px solid var(--murekkep); margin-right: 14px; }
+.settings-arrow--right { border-left: 14px solid var(--murekkep); margin-left: 14px; }
+.settings-arrow--end { opacity: .2; }
+
+.settings-sub { position: absolute; left: 24px; top: 94px; max-width: 612px; overflow: hidden; text-overflow: ellipsis; font-size: 26px; line-height: 34px; font-weight: 600; }
+
+/* What the row on the band does, on the band beside the plate: banner-line type, satir. */
+.settings-explain { position: absolute; left: 1128px; width: 696px; font-size: 26px; line-height: 38px; font-weight: 500; color: var(--satir); animation: settings-in 100ms linear; }
+.settings-explain div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* The section of the row on the band, "selected" on the band like the live screen's group. */
+.settings-section { position: absolute; left: 132px; top: 500px; height: 120px; line-height: 120px; font-size: 38px; font-weight: 800; color: var(--fildisi); white-space: nowrap; animation: settings-in 100ms linear; }
+
+/* A state that needs a decision is a full row on the band, with one sentence under it. */
+.settings-state { position: absolute; left: 455px; top: 500px; height: 120px; line-height: 120px; font-size: 38px; font-weight: 800; color: var(--fildisi); white-space: nowrap; }
+.settings-note { position: absolute; left: 455px; top: 658px; width: 1300px; font-size: 30px; line-height: 44px; font-weight: 500; color: var(--satir); }

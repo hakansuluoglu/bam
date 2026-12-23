@@ -1,0 +1,6 @@
+/* Kanallar. Lists sit where the Kumanda tab's results sit: text at x 28, buttons 12 from the edge. */
+.live { padding: 0 12px 0 28px; }
+.live--root { padding-top: 10px; }
+.live-head { display: flex; align-items: center; height: 56px; margin: 8px 0 4px -20px; }
+.live-back { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin-right: 4px; color: var(--fildisi); }
+.live-title { flex: 1 1 auto; min-width: 0; font-size: 24px; line-height: 30px; font-weight: 800; font-stretch: semi-expanded; letter-spacing: -.012em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

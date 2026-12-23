@@ -1,0 +1,36 @@
+{
+  "name": "bam-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "check:tv": "node scripts/check-tv.mjs",
+    "shot": "node scripts/shot.mjs",
+    "e2e": "node scripts/e2e/gates.mjs",
+    "e2e:example": "node scripts/e2e/tv-registers.mjs"
+  },
+  "dependencies": {
+    "@noriginmedia/norigin-spatial-navigation-core": "4.2.1",
+    "@noriginmedia/norigin-spatial-navigation-react": "3.3.0",
+    "@tanstack/react-virtual": "3.15.4",
+    "hls.js": "1.7.5",
+    "mpegts.js": "1.8.2",
+    "qrcode-generator": "2.0.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-legacy": "8.2.7",
+    "es-check": "9.9.2",
+    "playwright-core": "1.66.1",
+    "terser": "5.51.4",
+    "typescript": "7.1.2",
+    "vite": "8.4.5"
+  }
+}

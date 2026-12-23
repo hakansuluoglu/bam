@@ -1,0 +1,26 @@
+/* The live screen (DESIGN.md 4 and 6.1 to 6.6). Everything is placed on the 1920 x 1080 stage. */
+
+/* The versions block: one bant shape joined to the band, always there, never resized, so version
+   rows cannot be read across from the channel rows beside them. */
+.live-block { position: absolute; left: 1104px; top: 348px; width: 816px; height: 588px; background: var(--bant); }
+
+/* The favourite star at the end of the band. */
+.live-star { position: absolute; left: 1784px; top: 540px; width: 40px; height: 40px; }
+
+/* A list with nothing in it, or a list that could not be loaded: a sentence on the band where the
+   channel would be. Never a toast: the plate stays on the group, where Tamam acts. */
+.live-empty { position: absolute; left: 455px; top: 500px; width: 612px; height: 120px; display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; font-size: 30px; line-height: 38px; font-weight: 600; color: var(--fildisi); }
+
+/* The picture window: card build. */
+.live-card { position: absolute; left: 1444px; top: 118px; width: 380px; height: 214px; background: var(--bant); }
+.live-card-mark { position: absolute; left: 24px; top: 24px; }
+.live-card-name { position: absolute; left: 144px; top: 24px; height: 56px; line-height: 56px; max-width: 212px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; color: var(--fildisi); }
+.live-card-name--1 { font-family: var(--font-semiexpanded); font-size: 44px; letter-spacing: -.012em; }
+.live-card-name--2 { font-family: var(--font); font-size: 38px; }
+.live-card-name--3, .live-card-name--4 { font-family: var(--font-condensed); font-size: 34px; }
+.live-card-ver { position: absolute; left: 144px; top: 84px; font-size: 26px; line-height: 34px; font-weight: 600; color: var(--satir); white-space: nowrap; }
+.live-card-now { position: absolute; left: 24px; top: 150px; width: 332px; font-size: 24px; line-height: 32px; font-weight: 500; color: var(--satir); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* The picture window: window build. The page is opaque everywhere except the rectangle the video
+   shows through, so it is painted from four kadran pieces around it. */
+.live-bg { position: absolute; background: var(--kadran); }

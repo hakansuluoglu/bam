@@ -1,0 +1,69 @@
+/* Filmler and Diziler lists. Text sits where the Kumanda tab's results sit (x 28), buttons 12 from
+   the edge; rows keep the list row type sizes (DESIGN.md 6.14) and add the poster at the left. */
+.lib { padding: 0 12px 0 28px; }
+.lib--root { padding-top: 10px; padding-bottom: 24px; }
+
+.lib-head { display: flex; align-items: center; height: 56px; margin: 8px 0 4px -20px; }
+.lib-back { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin-right: 4px; color: var(--fildisi); }
+.lib-title { flex: 1 1 auto; min-width: 0; font-size: 24px; line-height: 30px; font-weight: 800; font-stretch: semi-expanded; letter-spacing: -.012em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib-head-meta { flex: none; margin-left: 12px; font-size: 14px; line-height: 19px; font-weight: 500; color: var(--sis); }
+
+/* --- rows: 88 high plus the 1 px rule ------------------------------------------------------------- */
+.lib-rows .lib-row:last-child { border-bottom: 0; }
+.lib-row { display: flex; align-items: center; height: 89px; border-bottom: 1px solid var(--bant); }
+.lib-row-main { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; height: 88px; padding-right: 8px; text-align: left; transition: transform 90ms var(--ease-out); }
+.lib-row-main:active { transform: scale(.99); }
+.lib-row-main:focus-visible { outline-offset: -3px; }
+.lib-row-text { display: flex; flex-direction: column; justify-content: center; flex: 1 1 auto; min-width: 0; }
+.lib-row-name { display: block; font-size: 18px; line-height: 23px; font-weight: 700; color: var(--fildisi); white-space: nowrap; overflow: hidden; }
+.lib-row-name--1, .lib-row-name--2 { font-stretch: condensed; }
+.lib-row-name--2 { text-overflow: ellipsis; }
+.lib-row-sub { display: block; margin-top: 2px; font-size: 14px; line-height: 19px; font-weight: 500; color: var(--sis); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib-row-sub > span { margin-right: 12px; }
+.lib-row-sub > span:last-child { margin-right: 0; }
+.lib-row-go { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; color: var(--sis); }
+.lib-row-go--alone { margin-left: 8px; }
+
+/* How far into a half-watched film: a 3 px line on bant, fildisi as far as the household got. */
+.lib-progress { display: block; position: relative; height: 3px; margin-top: 9px; max-width: 220px; overflow: hidden; background: var(--bant); }
+.lib-progress-fill { position: absolute; left: 0; top: 0; width: 100%; height: 3px; background: var(--fildisi); transform-origin: 0 0; }
+
+/* A row whose page is still on its way: the same box in bant. */
+.lib-row--pending .lib-row-text { padding-right: 8px; }
+.lib-poster--pending { background: var(--bant); }
+.lib-pending-line { display: block; width: 62%; height: 12px; border-radius: 2px; background: var(--bant); }
+.lib-pending-line--short { width: 34%; margin-top: 10px; }
+
+/* --- the paged list: rows placed by the window virtualizer ----------------------------------------- */
+.lib-list { position: relative; }
+.lib-slot { position: absolute; left: 0; right: 0; top: 0; }
+.lib-error { padding-bottom: 16px; }
+
+/* --- the poster and its typographic stand-in (DESIGN.md 6.9) ---------------------------------------- */
+.lib-poster { position: relative; display: block; flex: none; overflow: hidden; border-radius: 2px; color: #f1ead8; }
+.lib-poster--row { width: 48px; height: 72px; margin-right: 14px; }
+.lib-poster--big { width: 96px; height: 144px; }
+.lib-poster--page { width: 132px; height: 198px; }
+.lib-poster-title { position: absolute; left: 5px; right: 4px; bottom: 5px; font-weight: 800; letter-spacing: -.01em; overflow: hidden; overflow-wrap: normal; -webkit-hyphens: none; hyphens: none; }
+.lib-poster--row .lib-poster-title { font-size: 9px; line-height: 10px; max-height: 40px; }
+.lib-poster--big .lib-poster-title { left: 8px; right: 6px; bottom: 8px; font-size: 15px; line-height: 16px; max-height: 96px; }
+.lib-poster--page .lib-poster-title { left: 12px; right: 10px; bottom: 12px; font-size: 20px; line-height: 21px; max-height: 126px; }
+.lib-poster-img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 160ms var(--ease-out); }
+.lib-poster-img--wait { opacity: 0; }
+
+.lib-field--1 { background: radial-gradient(circle at 66% 40%, #e8b650 0 17%, rgba(0, 0, 0, 0) 17.4%), linear-gradient(180deg, #27506f 0 62%, #143349 62% 100%); }
+.lib-field--2 { background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0 56%, #8f3020 56% 100%), linear-gradient(90deg, #d08a76 0 58%, #22414a 58% 100%); }
+.lib-field--3 { background: repeating-linear-gradient(118deg, #b4432e 0 12%, #8f3020 12% 16%); }
+.lib-field--4 { background: repeating-linear-gradient(180deg, #44294d 0 10%, #6a4a73 10% 11%); }
+.lib-field--5 { background: linear-gradient(155deg, #5f9a96 0 46%, #bcd3cc 46% 50%, #2f6f6d 50% 100%); }
+.lib-field--6 { background: repeating-linear-gradient(90deg, #2a6f70 0 14%, #3b8a88 14% 21%, #1f5a5d 21% 33%); }
+.lib-field--7 { background: #c2583f; }
+.lib-field--8 { background: linear-gradient(90deg, rgba(0, 0, 0, 0) 0 84%, #cfc8ae 84% 88%, rgba(0, 0, 0, 0) 88%), linear-gradient(180deg, #5d7141, #3d4f2a); }
+.lib-field--9 { background: radial-gradient(circle at 96% 38%, #17325f 0 46%, rgba(0, 0, 0, 0) 46.4%), #6f95bf; }
+.lib-field--10 { background: linear-gradient(90deg, #7c3c22 0 50%, #1a1512 50% 100%); }
+.lib-field--11 { background: linear-gradient(118deg, #a8861a 0 50%, #8a1c2a 50% 100%); }
+
+/* --- Listem switch --------------------------------------------------------------------------------- */
+.lib-list-switch { display: flex; align-items: center; height: 52px; margin-top: 8px; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--fildisi); text-align: left; }
+.lib-list-switch svg { flex: none; margin-right: 10px; }
+.lib-list-switch:focus-visible { outline-offset: 2px; }

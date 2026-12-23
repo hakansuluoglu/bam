@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bam</title>
+<!-- The page colour before any file has loaded, so the television never flashes white. -->
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#102A30}</style>
+</head>
+<body>
+<!-- The one media element of the television app, for its whole life. It sits under the stage and
+     is never created, removed, transformed, clipped or faded by code. Only the player sets its source. -->
+<video id="video"></video>
+<div id="stage"></div>
+<script type="module" src="/src/tv/main.tsx"></script>
+</body>
+</html>

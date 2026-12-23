@@ -1,0 +1,100 @@
+/* The phone and desktop page: tokens, the variable font, the layout shell (DESIGN.md section 8). */
+@import "../../shared/tokens.css";
+@import "../../shared/fonts/app.css";
+
+:root {
+  --font: "Archivo", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  /* DESIGN.md 6.14 measures the phone on a 393 x 852 screen that includes a 54 px status area at
+     the top and a 34 px home area at the bottom (a Home Screen web app on a current iPhone). The
+     shell always keeps both, at least that tall, so every position in the spec (plate top 104,
+     band top 124, toast top 58, transport top 676, tab bar 82) holds as written. */
+  --status: max(54px, env(safe-area-inset-top, 0px));
+  --home: max(34px, env(safe-area-inset-bottom, 0px));
+  /* The tab bar's own height, above the home area. */
+  --tabs: 48px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+/* No rubber band past the ends of the page: the shell's fixed parts (status area, transport keys,
+   tab bar) would otherwise drift against the page on an iPhone. */
+html { background: var(--kadran); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior-y: none; overflow-x: clip; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--kadran);
+  color: var(--fildisi);
+  font-family: var(--font);
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 22px;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+h1, h2, h3, p { margin: 0; }
+
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+
+/* Keyboard focus: an outline in the control's own text colour (DESIGN.md 6.11). */
+:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
+}
+
+/* The one media element. Hidden until the player screen shows it; app-player styles it there. */
+#video { display: none; }
+
+/* Phone layout: one column, at most 480 wide, centred in wider windows. */
+.app-shell {
+  position: relative;
+  max-width: 480px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding-bottom: calc(var(--tabs) + var(--home));
+}
+
+/* The status area stays covered while the page scrolls under it (a Home Screen app draws the clock
+   over the page). */
+.app-statusbar { position: fixed; left: 0; right: 0; top: 0; z-index: 20; height: var(--status); background: var(--kadran); }
+
+/* The Kumanda tab also keeps its transport keys (94 high) above the tab bar. */
+.app-shell--remote { padding-bottom: calc(var(--tabs) + var(--home) + 94px + 24px); }
+
+/* Status area plus the wordmark row; it ends at y 104 (with a 54 px status area), where the plate starts. */
+.app-head { position: relative; height: calc(var(--status) + 50px); padding: calc(var(--status) + 6px) 20px 0; }
+/* Ayarlar at the end of the wordmark row: tab type (14 / 600, sis), a 44 px target centred on the wordmark. */
+.app-head-link { position: absolute; right: 8px; top: var(--status); height: 44px; padding: 0 12px; border: 0; background: none; color: var(--sis); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.app-head-link--here { color: var(--fildisi); font-weight: 800; }
+.app-head-link:focus-visible { outline: 3px solid var(--sis); outline-offset: -3px; }
+.app-wordmark { display: block; font-size: 26px; line-height: 32px; font-weight: 900; font-stretch: expanded; letter-spacing: -.01em; }
+
+.app-main { display: block; }
+/* Lists start at x 28 (text) and end 12 from the right edge (buttons), as the result rows of 6.14. */
+.app-shell--remote .app-main { padding: 6px 12px 0 28px; }
+
+.app-tabs {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  width: 100%;
+  max-width: 480px;
+  transform: translateX(-50%);
+  height: calc(var(--tabs) + var(--home));
+  padding: 0 12px var(--home);
+  display: flex;
+  background: var(--kadran);
+  border-top: 1px solid var(--bant);
+  z-index: 10;
+}
+.app-tab { position: relative; flex: 1 1 0; height: var(--tabs); font-size: 14px; line-height: var(--tabs); font-weight: 600; color: var(--sis); text-align: center; }
+.app-tab--here { font-weight: 800; color: var(--fildisi); }
+/* The open tab: a 3 px fildisi bar over it (DESIGN.md 5.2), inset 14 from the tab's sides. */
+.app-tab--here::before { content: ""; position: absolute; left: 14px; right: 14px; top: -1px; height: 3px; background: var(--fildisi); }
+.app-tab:focus-visible { outline-offset: -3px; }

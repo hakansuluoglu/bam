@@ -1,0 +1,10 @@
+/* Phone and desktop fonts: the one variable file. Widths are chosen with font-stretch
+   (extra-condensed | condensed | normal | semi-expanded | expanded), weights with font-weight. */
+@font-face {
+  font-family: "Archivo";
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-style: normal;
+  font-display: swap;
+  src: url("./archivo-variable.woff2") format("woff2");
+}

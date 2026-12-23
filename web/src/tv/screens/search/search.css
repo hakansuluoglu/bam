@@ -1,0 +1,25 @@
+/* The television's search screen. The field is the search plate on the band (left 431, 1393 wide,
+   DESIGN.md 6.12); the input that receives the television's keyboard lies over the plate's text area.
+   Results turn below in the channel drum (x 455); their section column is the group drum (x 132). */
+
+.search-field { position: absolute; left: 455px; top: 484px; width: 1345px; height: 152px; opacity: 1; transition: opacity 100ms linear; }
+.search-field--off { opacity: 0; pointer-events: none; }
+
+/* No inner border and no focus ring: the plate is the focus. */
+.search-input { position: absolute; left: 0; top: 0; width: 100%; height: 152px; margin: 0; padding: 0 220px 0 0; border: 0; border-radius: 0; outline: 0; background: transparent; -webkit-appearance: none; font-family: var(--font-semiexpanded); font-size: 50px; font-weight: 800; letter-spacing: -.012em; color: var(--murekkep); }
+.search-input::-webkit-input-placeholder { color: var(--murekkep-2); opacity: 1; }
+.search-input::placeholder { color: var(--murekkep-2); opacity: 1; }
+
+/* How many results wait below, at the plate's right end. */
+.search-count { position: absolute; right: 0; top: 0; height: 152px; line-height: 152px; font-size: 26px; font-weight: 600; color: var(--murekkep-2); white-space: nowrap; }
+
+/* The section of the item on the band, "selected" on the band like the live screen's group. */
+.search-section { position: absolute; left: 132px; top: 500px; height: 120px; line-height: 120px; font-size: 38px; font-weight: 800; color: var(--fildisi); white-space: nowrap; animation: search-in 100ms linear; }
+@keyframes search-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Sentences under the band when there is nothing to turn: first line centred on the first row (y 680). */
+.search-note { position: absolute; left: 455px; top: 658px; width: 1300px; font-size: 30px; line-height: 44px; font-weight: 500; color: var(--satir); }
+.search-note--strong div:first-child { color: var(--fildisi); font-weight: 600; }
+
+/* A state that needs a decision is a full row on the band. */
+.search-line { position: absolute; left: 455px; top: 500px; height: 120px; line-height: 120px; font-size: 38px; font-weight: 800; color: var(--fildisi); white-space: nowrap; }

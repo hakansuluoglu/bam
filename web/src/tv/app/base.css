@@ -1,0 +1,46 @@
+/* The television page: tokens, fonts, the stage. Chromium 53 is the floor for everything in TV CSS:
+   see ARCHITECTURE.md, "TV CSS rules". */
+@import "../../shared/tokens.css";
+@import "../../shared/fonts/tv.css";
+
+:root {
+  /* Width is chosen by family on the television (no font-stretch on Chromium 53). */
+  --font: "Archivo", "LG Smart UI", sans-serif;
+  --font-semiexpanded: "Archivo SemiExpanded", "LG Smart UI", sans-serif;
+  --font-expanded: "Archivo Expanded", "LG Smart UI", sans-serif;
+  --font-condensed: "Archivo Condensed", "LG Smart UI", sans-serif;
+  --font-extracondensed: "Archivo ExtraCondensed", "LG Smart UI", sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body { width: 100%; height: 100%; overflow: hidden; background: var(--kadran); }
+
+body {
+  position: relative;
+  font-family: var(--font);
+  font-weight: 500;
+  color: var(--fildisi);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+/* The one media element, under all interface. Only left/top/width/height ever change (platform.ts
+   and the picture window); nothing else may be set on it or on an ancestor. */
+#video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: #000; }
+
+/* The stage: authored at 1920 x 1080, scaled as a whole by platform.ts. The video is its sibling,
+   not its child, so the scale never touches it. */
+#stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; transform-origin: 0 0; }
+
+/* Browse screens are opaque: the picture keeps playing underneath and only the player shows it. */
+.tv-backdrop { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: var(--kadran); }
+
+/* A message that needs a decision is a full row on the band, never a toast. */
+.tv-row { position: absolute; left: 132px; top: 500px; height: 120px; line-height: 120px; font-size: 38px; font-weight: 800; color: var(--fildisi); white-space: nowrap; }
+
+.tv-wordmark { position: absolute; left: 96px; top: 54px; font-family: var(--font-expanded); font-size: 40px; line-height: 44px; font-weight: 900; letter-spacing: -.01em; }
+

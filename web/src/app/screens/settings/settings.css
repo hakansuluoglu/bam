@@ -1,0 +1,67 @@
+/* Ayarlar: a phone list (DESIGN.md 6.14, phone scale of section 3). Text at x 28, actions 12 from
+   the right edge, as on the other list screens. */
+.settings { padding: 0 12px 40px 28px; }
+.settings-head { display: flex; align-items: center; height: 56px; margin: 8px 0 4px -20px; }
+.settings-back { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin-right: 4px; color: var(--fildisi); }
+.settings-title { flex: 1 1 auto; min-width: 0; font-size: 24px; line-height: 30px; font-weight: 800; font-stretch: semi-expanded; letter-spacing: -.012em; }
+
+.settings-section + .settings-section { margin-top: 12px; }
+
+.settings-row { border-bottom: 1px solid var(--bant); }
+.settings-row:last-child { border-bottom: 0; }
+.settings-row-line { display: flex; align-items: center; min-height: 64px; padding: 10px 0; }
+.settings-fact { display: flex; flex-direction: column; justify-content: center; flex: 1 1 auto; min-width: 0; padding-right: 12px; }
+.settings-label { font-size: 14px; line-height: 19px; font-weight: 500; color: var(--sis); }
+.settings-value { font-size: 18px; line-height: 23px; font-weight: 700; color: var(--fildisi); overflow-wrap: anywhere; }
+.settings-sub { font-size: 14px; line-height: 19px; font-weight: 500; color: var(--sis); }
+.settings-onair { display: flex; align-items: center; margin-top: 4px; font-size: 14px; line-height: 19px; font-weight: 700; color: var(--fildisi); }
+.settings-act { display: flex; align-items: center; flex: none; }
+
+/* The sentence that says what a setting trades, under its row (the rule sentence, 15 / 21). */
+.settings-sentence { margin: -4px 0 14px; padding-right: 12px; font-size: 15px; line-height: 21px; font-weight: 500; color: var(--satir); }
+.settings-sentence--say { color: var(--fildisi); font-weight: 600; }
+.settings-section > .settings-sentence { margin: 10px 0 0; }
+.settings-version { color: var(--sis); }
+
+/* The cushion keys: a transport pair (6.11), sharing an edge with 2 between and squared inner corners. */
+.settings-pair { display: flex; }
+.settings-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 48px;
+  border-radius: 4px 0 0 4px;
+  background: var(--bant);
+  color: var(--fildisi);
+  transition: transform 90ms var(--ease-out);
+}
+.settings-key + .settings-key { margin-left: 2px; border-radius: 0 4px 4px 0; }
+.settings-key:active { transform: scale(.96); }
+.settings-key:disabled { opacity: .4; cursor: default; }
+.settings-key:disabled:active { transform: none; }
+.settings-key:focus-visible { outline-offset: 0; }
+
+/* This device's name: the phone search field's box (6.12) and an outline button beside it. */
+.settings-name { display: flex; align-items: center; margin-top: 8px; }
+.settings-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 52px;
+  margin: 0 10px 0 0;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 4px;
+  outline: 0;
+  background: var(--bant);
+  color: var(--fildisi);
+  caret-color: var(--fildisi);
+  font: inherit;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.settings-input:focus-visible { outline: 0; }
+.settings-save { min-width: 84px; }

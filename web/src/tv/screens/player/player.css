@@ -1,0 +1,54 @@
+/* The player screen (DESIGN.md 6.7, 6.8). Only opacity and transform change over time; nothing here
+   touches the <video> element, which is a sibling of the stage. */
+.player-screen { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+
+/* --- banner: placed from its own top (740 on the stage) --- */
+.player-banner { position: absolute; left: 0; width: 1376px; height: 340px; opacity: 0; transform: translateY(16px); transition: opacity 200ms var(--ease-in), transform 0ms linear 200ms; pointer-events: none; }
+.player-banner--on { opacity: 1; transform: translateY(0); transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out); }
+.player-scrim { position: absolute; left: 0; top: 0; width: 1376px; height: 340px; background: linear-gradient(to top, rgba(10, 29, 33, .94) 0, rgba(10, 29, 33, .86) 62%, rgba(10, 29, 33, 0) 100%); }
+.player-how { position: absolute; left: 96px; top: 98px; font-size: 24px; line-height: 32px; font-weight: 500; white-space: nowrap; }
+.player-mark { position: absolute; left: 96px; top: 144px; }
+/* The ellipsis of a cut name takes the line's own font, so the line is set like the name. */
+.player-name { position: absolute; left: 216px; top: 140px; height: 56px; line-height: 56px; max-width: 1064px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-semiexpanded); font-size: 44px; font-weight: 800; }
+.player-name b { font-family: var(--font-semiexpanded); font-size: 44px; font-weight: 800; letter-spacing: -.012em; }
+.player-name i { font-style: normal; font-family: var(--font); font-size: 34px; font-weight: 800; margin-left: 28px; }
+.player-name--film { left: 96px; max-width: 1184px; }
+.player-facts { position: absolute; left: 216px; height: 38px; line-height: 38px; font-size: 26px; font-weight: 500; white-space: nowrap; }
+.player-facts--film { left: 96px; }
+.player-fact { display: inline-block; margin-right: 28px; }
+.player-meter { display: inline-block; margin-left: 12px; margin-right: 28px; white-space: nowrap; }
+.player-bar { display: inline-block; width: 8px; height: 24px; margin-right: 4px; background: var(--fildisi); vertical-align: -3px; }
+.player-bar--off { opacity: .28; }
+.player-track { display: inline-block; position: relative; width: 640px; height: 8px; margin-right: 28px; overflow: hidden; background: var(--bant); vertical-align: middle; }
+.player-elapsed { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: var(--satir); transform-origin: 0 0; }
+.player-now { position: absolute; left: 216px; height: 38px; line-height: 38px; font-size: 26px; font-weight: 500; white-space: nowrap; max-width: 1064px; overflow: hidden; text-overflow: ellipsis; }
+.player-time { color: var(--sis); margin-right: 14px; }
+.player-next { font-style: normal; color: var(--satir); margin-left: 40px; }
+.player-details { position: absolute; left: 96px; top: 248px; height: 38px; line-height: 38px; font-size: 24px; font-weight: 500; color: var(--sis); white-space: nowrap; }
+
+/* --- quick switcher: the moving layer starts at the plate's left edge (1288); its inner layer puts
+   the kit's parts back on stage coordinates --- */
+.player-sw { position: absolute; left: 1288px; top: 0; width: 632px; height: 1080px; animation: player-sw-in 160ms cubic-bezier(.2, 0, 0, 1); }
+.player-sw--out { animation: player-sw-out 120ms cubic-bezier(.4, 0, 1, 1) forwards; }
+@keyframes player-sw-in { from { transform: translateX(544px); } to { transform: translateX(0); } }
+@keyframes player-sw-out { from { transform: translateX(0); } to { transform: translateX(544px); } }
+.player-sw-in { position: absolute; left: -1288px; top: 0; width: 1920px; height: 1080px; }
+.player-sw-panel { position: absolute; left: 1376px; top: 0; width: 544px; height: 1080px; background: var(--kadran); }
+.player-sw-head { position: absolute; left: 1424px; top: 54px; width: 400px; height: 44px; line-height: 44px; white-space: nowrap; }
+.player-sw-head b { position: absolute; top: 0; font-size: 30px; font-weight: 700; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+.player-sw-side { position: absolute; top: 0; font-size: 24px; font-weight: 500; color: var(--sis); overflow: hidden; text-overflow: ellipsis; }
+.player-sw-prev { left: 0; padding-left: 24px; }
+.player-sw-next { right: 0; padding-right: 24px; text-align: right; }
+.player-sw-prev:before, .player-sw-next:after { content: ""; position: absolute; top: 13px; border: 9px solid transparent; }
+.player-sw-prev:before { left: -9px; border-right-color: var(--sis); }
+.player-sw-next:after { right: -9px; border-left-color: var(--sis); }
+.player-sw-empty { position: absolute; left: 1424px; top: 518px; width: 400px; font-size: 26px; line-height: 34px; font-weight: 500; color: var(--satir); white-space: normal; }
+
+/* Versions view: label, resolution, bitrate on the right. DESIGN.md 6.8 puts the resolution at 150
+   from the row's text, where "UHD 50 fps" or "HD yedek" would be cut: labels take the condensed cut
+   and the resolution sits at 170 (the strip starts 36 before the text). */
+.player-versions .drum-label { max-width: 160px; font-family: var(--font-condensed); }
+.player-versions .drum-fig--1 { left: 206px; font-size: 24px; color: var(--sis); }
+
+/* --- taken, failed --- */
+.player-row { max-width: 1656px; overflow: hidden; text-overflow: ellipsis; }
