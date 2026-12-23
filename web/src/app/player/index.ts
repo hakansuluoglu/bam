@@ -467,11 +467,12 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
    * Live after a pause nobody here asked for (live has no pause of its own here). A short pause just
    * plays on; after a long one the old playlist session is stale, so the same address (same token)
    * is loaded again. Inside a tap the new source is set and played at once (an iPhone starts video
-   * only within a touch) and the server is asked alongside; otherwise it is asked first.
+   * only within a touch) and the server is asked alongside; otherwise it is asked first. The pause
+   * stays on record until the picture really plays (the `play` event), so a start the browser
+   * refuses now still reloads when the start key is tapped later.
    */
   const wakeLive = (r: Run, inTap: boolean) => {
     const stale = r.pausedAt > 0 && Date.now() - r.pausedAt > STALE_PAUSE_MS
-    r.pausedAt = 0
     r.wantPaused = false
     r.lastMoveAt = Date.now()
     if (!stale) return playVideo(r)
@@ -596,7 +597,8 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     const r = run
     if (!current(r) || (snapshot.state !== 'starting' && snapshot.state !== 'playing' && snapshot.state !== 'buffering')) return false
     const same = r.item.kind === item.kind && String(r.item.id) === String(item.id) && (item.kind !== 'live' || r.item.variantId === item.variantId)
-    if (!same) return false
+    // The asked version did not open and another one plays instead: asking for it again tries again.
+    if (!same || (live(r) && snapshot.fallback)) return false
     if (!live(r) && position !== undefined && Math.abs(position - progress.position) > 10) player.seek(position)
     if (snapshot.paused) player.resume()
     return true
