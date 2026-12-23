@@ -844,9 +844,12 @@ export function createApp(deps: AppDeps): Server {
     if (sent.delivered) sent.delivered = await hub.confirmed(sent.command.id, 1500)
     // The television's app is closed: when the television itself is on, start the app from here.
     let launched = false
-    if (!sent.delivered && body.launch !== false && (target.kind === 'tv' || sent.device?.kind === 'tv')) {
+    const forTv = target.kind === 'tv' || sent.device?.kind === 'tv'
+    if (!sent.delivered && body.launch !== false && forTv) {
       launched = await Promise.race([deps.tv.launch(), new Promise<boolean>((r) => setTimeout(() => r(false), 7000))])
     }
+    // The app is no longer on the television (Developer Mode went off): starting it is no use, so nothing is promised.
+    const gone = !sent.delivered && !launched && forTv && deps.tv.app === 'missing'
     const where = sent.device?.name ?? 'Televizyon'
     const what = item.label && item.label !== 'Standart' && item.label !== 'Yedek' && item.kind === 'live' ? `${item.name} ${item.label}` : item.name
     send(res, 200, {
@@ -855,12 +858,16 @@ export function createApp(deps: AppDeps): Server {
       device: sent.device ? { id: sent.device.id, name: sent.device.name, kind: sent.device.kind, online: sent.device.online } : null,
       delivered: sent.delivered,
       // When the screen is not connected the app has to be started; it picks the command up on its own.
-      needsLaunch: !sent.delivered && !launched,
+      needsLaunch: !sent.delivered && !launched && !gone,
       launched,
       app: deps.appName,
       alternatives,
       ambiguous,
-      say: sent.delivered || launched ? `${what}, ${where} ekranında açılıyor.` : `${what} hazır. ${deps.appName} uygulaması açılınca başlayacak.`,
+      say: sent.delivered || launched
+        ? `${what}, ${where} ekranında açılıyor.`
+        : gone
+          ? `${deps.appName} televizyondan silinmiş; telefondan yeniden kurmak gerekiyor.`
+          : `${what} hazır. ${deps.appName} uygulaması açılınca başlayacak.`,
     })
   })
 
@@ -890,7 +897,9 @@ export function createApp(deps: AppDeps): Server {
     const host = String(body.host ?? '').trim()
     const passphrase = String(body.passphrase ?? '').trim()
     if (!host) throw new HttpError(400, 'Televizyonun adresini yaz')
-    if (!passphrase) throw new HttpError(400, 'Televizyonda yazan şifreyi gir')
+    // Once a television is installed it may be left out: the key the server holds is tried first, also at
+    // another address (the same set after a router change); the job asks for it when that key does not open the set.
+    if (!passphrase && !deps.tv.record) throw new HttpError(400, 'Televizyonda yazan şifreyi gir')
     // A television cannot reach addresses of the private overlay network (100.x), only the home network.
     const addresses = addressesFor(req).filter((a) => !/^http:\/\/100\./.test(a))
     if (!addresses.length) throw new HttpError(409, 'Sunucunun ev ağındaki adresi bilinmiyor. Bu sayfayı evdeki ağ adresiyle aç (örnek: http://192.168.1.31:8780).')

@@ -10,7 +10,8 @@ list=""
 for a in "$@"; do list="$list\"${a%/}\","; done
 rm -rf build out && mkdir -p build out
 cp -R shell/. build/
-printf 'window.BAM_SERVERS = [%s];\n' "${list%,}" > build/server.js
+version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' shell/appinfo.json | head -1)
+printf 'window.BAM_SERVERS = [%s];\nwindow.BAM_SHELL = "%s";\n' "${list%,}" "$version" > build/server.js
 CLI="${ARES_PACKAGE:-npx --yes --package @webos-tools/cli@3.2.6 ares-package}"
 $CLI --no-minify build -o out
 ls -l out/*.ipk
