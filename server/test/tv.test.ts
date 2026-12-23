@@ -8,10 +8,19 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { type Command, Hub } from '../src/control/hub.ts'
 import { type Bam, startBam } from '../src/server.ts'
 import { State } from '../src/state.ts'
-import { type TvJob, WebosInstaller } from '../src/tv/webos.ts'
+import { type TvJob, type TvRecord, WebosInstaller } from '../src/tv/webos.ts'
 import { type FakeCatalog, startFakeProvider } from './helpers/fake-provider.ts'
 
 const shellDir = new URL('../../tv/webos/shell', import.meta.url).pathname
+
+// Nothing here may reach a real host: an install that read a session token renews it at LG's address,
+// so every request that leaves this machine is refused before it starts.
+const localFetch = globalThis.fetch
+globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+  const host = new URL(input instanceof Request ? input.url : String(input)).hostname
+  if (host !== '127.0.0.1' && host !== 'localhost') throw new Error(`tests never leave this machine (${host})`)
+  return localFetch(input, init)
+}) as typeof fetch
 
 /** Stands in for LG's tools: records what was run and answers like them. */
 function fakeTools(over: Record<string, { code: number; output: string }> = {}) {
@@ -28,9 +37,20 @@ function fakeTools(over: Record<string, { code: number; output: string }> = {}) 
       packed = readFileSync(join(args[1], 'server.js'), 'utf8')
     }
     if (args.includes('--run')) return { code: 0, output: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n' }
+    if (args.includes('--list')) return { code: 0, output: 'com.example.weather\ntv.bam.app\n' }
     return { code: 0, output: 'Success' }
   }
-  return { calls, run, packed: () => packed }
+  const said = () => calls.map((c) => `${c.command} ${c.args.join(' ')}`)
+  return { calls, run, said, packed: () => packed }
+}
+
+/** A television installed earlier, as a restarted server finds it on disk. */
+function installedBefore(dataDir: string, record: Partial<TvRecord> = {}): void {
+  mkdirSync(join(dataDir, 'webos'), { recursive: true })
+  writeFileSync(join(dataDir, 'webos', 'tv.json'), JSON.stringify({
+    host: '192.168.1.26', installedAt: 1, addresses: ['http://192.168.1.31:8780'], shellVersion: '0.1.0',
+    sessionToken: null, renewedAt: null, hoursLeft: null, renewError: null, ...record,
+  }))
 }
 
 const lg = (answers: Record<string, object>): typeof fetch => (async (url: any) => {
@@ -57,11 +77,13 @@ test('installing on the television: key, package with the server address, instal
     'ares-setup-device', 'ares-setup-device', 'ares-novacom', 'ares-package', 'ares-install', 'ares-novacom', 'ares-launch',
   ])
   assert.ok(tools.calls[2].args.includes('AB12CD'))
-  assert.equal(tools.packed().trim(), 'window.BAM_SERVERS = ["http://192.168.1.31:8780"];')
+  // The shell names the version it was packed as (the television's settings compare it with the server's).
+  assert.equal(tools.packed().trim(), `window.BAM_SERVERS = ["http://192.168.1.31:8780"];\nwindow.BAM_SHELL = "${tv.shellVersion}";`)
   // What the setup screen sees: the renewal state, never the token.
   const view = tv.view()
   assert.equal(view.installed?.host, '192.168.1.26')
   assert.equal(view.installed?.renewal?.hoursLeft, 999)
+  assert.equal(view.app, 'ok')
   assert.ok(!JSON.stringify(view).includes('0123456789abcdef'))
   // A restart finds the television again.
   assert.equal(new WebosInstaller({ dataDir, shellDir }).record?.sessionToken?.length, 64)
@@ -127,6 +149,185 @@ test('starting the app from the server: only when the television is installed an
   tools.calls.length = 0
   assert.equal(await tv.launch(), false)
   assert.equal(tools.calls.length, 0)
+  // Off says nothing about the app: the last thing known stays.
+  assert.equal(tv.view().app, 'ok')
+  rmSync(dataDir, { recursive: true, force: true })
+})
+
+test('nothing installed, or installed before the server looked: whether the app is there is unknown', () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'bam-tv-test-'))
+  assert.equal(new WebosInstaller({ dataDir, shellDir }).view().app, 'unknown')
+  installedBefore(dataDir)
+  assert.equal(new WebosInstaller({ dataDir, shellDir }).view().app, 'unknown')
+  rmSync(dataDir, { recursive: true, force: true })
+})
+
+test('the set answers but Developer Mode does not: the app is gone, and a restart remembers it', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'bam-tv-test-'))
+  installedBefore(dataDir)
+  const tools = fakeTools()
+  // The remote-control service answers (the set is on); 9922 is closed (Developer Mode is off).
+  const tv = new WebosInstaller({ dataDir, shellDir, run: tools.run, probe: async (host, port) => host === '192.168.1.26' && port !== 9922 })
+  assert.equal(await tv.launch(), false)
+  assert.equal(tv.view().app, 'missing')
+  assert.equal(tools.calls.length, 0)
+  assert.equal(new WebosInstaller({ dataDir, shellDir }).view().app, 'missing')
+  rmSync(dataDir, { recursive: true, force: true })
+})
+
+test('Developer Mode answers but the app does not start: the set\'s own list decides whether it is gone', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'bam-tv-test-'))
+  installedBefore(dataDir)
+  const gone = fakeTools({ 'ares-launch': { code: 1, output: 'ares-launch ERR! Cannot find proper launchPoint' }, '--list': { code: 0, output: 'com.example.weather\n' } })
+  const tv = new WebosInstaller({ dataDir, shellDir, run: gone.run, probe: async () => true })
+  assert.equal(await tv.launch(), false)
+  assert.deepEqual(gone.said(), ['ares-launch --device bamtv tv.bam.app', 'ares-install --device bamtv --list'])
+  assert.equal(tv.view().app, 'missing')
+
+  // Still there, it only failed to start this time: not called gone. A start later puts it right again.
+  const there = fakeTools({ 'ares-launch': { code: 1, output: 'timeout' } })
+  const again = new WebosInstaller({ dataDir, shellDir, run: there.run, probe: async () => true })
+  assert.equal(await again.launch(), false)
+  assert.equal(again.view().app, 'ok')
+  rmSync(dataDir, { recursive: true, force: true })
+})
+
+test('the daily look at the television: the app is checked without starting it, and an off set changes nothing', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'bam-tv-test-'))
+  installedBefore(dataDir)
+  let list = 'tv.bam.app\n'
+  let on = false
+  let devMode = false
+  const tools = fakeTools()
+  const tv = new WebosInstaller({
+    dataDir, shellDir, probe: async (_host, port) => (port === 9922 ? devMode : on),
+    run: async (command, args, ms) => (args.includes('--list') ? (tools.calls.push({ command, args }), { code: 0, output: list }) : tools.run(command, args)),
+  })
+  await tv.check()
+  assert.equal(tv.view().app, 'unknown')
+  on = true
+  devMode = true
+  await tv.check()
+  assert.equal(tv.view().app, 'ok')
+  list = ''
+  await tv.check()
+  assert.equal(tv.view().app, 'missing')
+  assert.ok(!tools.calls.some((c) => c.command === 'ares-launch'), 'looking must not start anything on the screen')
+  devMode = false
+  list = 'tv.bam.app\n'
+  await tv.check()
+  assert.equal(tv.view().app, 'missing')
+  rmSync(dataDir, { recursive: true, force: true })
+})
+
+test('reinstalling the same television uses the key the server already has: no passphrase needed', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'bam-tv-test-'))
+  installedBefore(dataDir)
+  const tools = fakeTools()
+  const tv = new WebosInstaller({ dataDir, shellDir, run: tools.run, probe: async () => true })
+  const job = await finished(tv.install('192.168.1.26', '', ['http://192.168.1.31:8780']))
+  assert.equal(job.state, 'done', JSON.stringify(job.steps))
+  assert.equal(tools.said()[0], 'ares-novacom --device bamtv --run true')
+  assert.ok(!tools.said().some((c) => /--remove|--getkey|--add/.test(c)), tools.said().join('\n'))
+  assert.ok(tools.calls.some((c) => c.command === 'ares-install' && c.args[0] === '--device'))
+  assert.ok(tv.record!.installedAt > 1)
+  assert.equal(tv.view().app, 'ok')
+  rmSync(dataDir, { recursive: true, force: true })
+})
+
+test('a stored key that no longer works asks for the passphrase and leaves the television as it was', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'bam-tv-test-'))
+  installedBefore(dataDir)
+  const dead = { '--run true': { code: 1, output: 'Permission denied (publickey)' } }
+  const tools = fakeTools(dead)
+  const tv = new WebosInstaller({ dataDir, shellDir, run: tools.run, probe: async () => true })
+  const job = await finished(tv.install('192.168.1.26', '', ['http://192.168.1.31:8780']))
+  assert.equal(job.state, 'failed')
+  assert.equal(job.steps.find((s) => s.state === 'failed')?.id, 'key')
+  assert.match(job.error ?? '', /Key Server/)
+  assert.match(job.error ?? '', /şifre/)
+  assert.deepEqual(tools.said(), ['ares-novacom --device bamtv --run true'])
+  assert.equal(tv.record?.installedAt, 1)
+  // With the passphrase it goes the long way round.
+  const withCode = fakeTools(dead)
+  const again = new WebosInstaller({ dataDir, shellDir, run: withCode.run, probe: async () => true })
+  assert.equal((await finished(again.install('192.168.1.26', 'AB12CD', ['http://192.168.1.31:8780']))).state, 'done')
+  assert.ok(withCode.said().some((c) => c.includes('--getkey')))
+  rmSync(dataDir, { recursive: true, force: true })
+})
+
+test('POST /api/tv/install: the passphrase may be left out only for the television already installed', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'bam-tv-http-'))
+  installedBefore(dataDir)
+  const bam = await startBam({ port: 0, host: '127.0.0.1', dataDir, webDir: join(dataDir, 'web'), hlsDir: join(dataDir, 'hls'), tokens: 'open', addresses: ['http://192.168.1.31:8780'] })
+  try {
+    const asked: Array<[string, string]> = []
+    bam.tv.install = (host: string, passphrase: string) => {
+      asked.push([host, passphrase])
+      return { id: 'j1', host, state: 'running', steps: [], error: null, startedAt: Date.now(), endedAt: null }
+    }
+    assert.equal((await post(bam, '/api/tv/install', { host: '192.168.1.26' })).status, 202)
+    const other = await post(bam, '/api/tv/install', { host: '192.168.1.40' })
+    assert.equal(other.status, 400)
+    assert.match(other.body.error, /şifre/)
+    assert.deepEqual(asked, [['192.168.1.26', '']])
+    const info = await (await fetch(`${bam.base}/api/tv`)).json() as any
+    assert.equal(info.app, 'unknown')
+  } finally {
+    await bam.stop()
+    rmSync(dataDir, { recursive: true, force: true })
+  }
+})
+
+test('a television that got a new address is followed there, when it is the only one Developer Mode answers on', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'bam-tv-test-'))
+  installedBefore(dataDir)
+  const tools = fakeTools()
+  const tv = new WebosInstaller({ dataDir, shellDir, run: tools.run, probe: async (host, port) => host === '192.168.1.27' && port === 9922 })
+  assert.equal(await tv.launch(), true)
+  assert.deepEqual(tools.said(), ['ares-setup-device --modify bamtv -i host=192.168.1.27', 'ares-launch --device bamtv tv.bam.app'])
+  assert.equal(tv.record?.host, '192.168.1.27')
+  assert.equal(new WebosInstaller({ dataDir, shellDir }).record?.host, '192.168.1.27')
+  rmSync(dataDir, { recursive: true, force: true })
+})
+
+test('a new address is not followed to a guess: two sets answering, or a set our key does not open', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'bam-tv-test-'))
+  installedBefore(dataDir)
+  const two = fakeTools()
+  const both = new WebosInstaller({ dataDir, shellDir, run: two.run, probe: async (host, port) => (host === '192.168.1.27' || host === '192.168.1.41') && port === 9922 })
+  assert.equal(await both.launch(), false)
+  assert.equal(two.calls.length, 0)
+  assert.equal(both.record?.host, '192.168.1.26')
+
+  // Another family's set (or a reset one): the stored key opens nothing there, so the old address stays.
+  const locked = fakeTools({ 'ares-launch': { code: 1, output: 'Permission denied' }, '--list': { code: 1, output: 'Permission denied' } })
+  const other = new WebosInstaller({ dataDir, shellDir, run: locked.run, probe: async (host, port) => host === '192.168.1.41' && port === 9922 })
+  assert.equal(await other.launch(), false)
+  assert.deepEqual(locked.said(), [
+    'ares-setup-device --modify bamtv -i host=192.168.1.41', 'ares-launch --device bamtv tv.bam.app',
+    'ares-install --device bamtv --list', 'ares-setup-device --modify bamtv -i host=192.168.1.26',
+  ])
+  assert.equal(other.record?.host, '192.168.1.26')
+  assert.equal(new WebosInstaller({ dataDir, shellDir }).record?.host, '192.168.1.26')
+  rmSync(dataDir, { recursive: true, force: true })
+})
+
+test('installing on a second television first says what happens to the first one; asking again goes ahead', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'bam-tv-test-'))
+  installedBefore(dataDir)
+  const tools = fakeTools()
+  const tv = new WebosInstaller({ dataDir, shellDir, run: tools.run, probe: async () => true })
+  const first = await finished(tv.install('192.168.1.40', 'AB12CD', ['http://192.168.1.31:8780']))
+  assert.equal(first.state, 'failed')
+  assert.equal(first.steps[0].state, 'failed')
+  assert.match(first.error ?? '', /192\.168\.1\.26/)
+  assert.match(first.error ?? '', /yeniden dene/i)
+  assert.equal(tools.calls.length, 0)
+  assert.equal(tv.record?.host, '192.168.1.26')
+  const second = await finished(tv.install('192.168.1.40', 'AB12CD', ['http://192.168.1.31:8780']))
+  assert.equal(second.state, 'done', JSON.stringify(second.steps))
+  assert.equal(tv.record?.host, '192.168.1.40')
   rmSync(dataDir, { recursive: true, force: true })
 })
 
@@ -220,6 +421,34 @@ test('a command for "the TV" is started by whichever television opens first, and
     assert.equal(laptop.hello().pending, null)
     real.close()
     laptop.close()
+  } finally {
+    await t.done()
+  }
+})
+
+test('a play for the television promises no start once Bam is gone from it', async () => {
+  const t = await home()
+  try {
+    await post(t.bam, '/api/devices/register', { id: 'tv-real1', kind: 'tv' })
+    // Nothing known about the app (no install from this server): as before, the app has to be started.
+    const before = await post(t.bam, '/api/play', { channelId: 'trt-1', warm: false })
+    assert.equal(before.body.needsLaunch, true)
+    assert.match(before.body.say, /açılınca başlayacak/)
+    t.bam.tv.record = {
+      host: '192.168.1.26', installedAt: 1, addresses: ['http://192.168.1.31:8780'], shellVersion: '0.1.0',
+      sessionToken: null, renewedAt: null, hoursLeft: null, renewError: null, app: 'missing', appCheckedAt: 1,
+    }
+    const gone = await post(t.bam, '/api/play', { channelId: 'trt-1', warm: false })
+    assert.equal(gone.status, 200)
+    assert.deepEqual([gone.body.delivered, gone.body.launched, gone.body.needsLaunch], [false, false, false])
+    assert.equal(gone.body.say, 'Bam televizyondan silinmiş; telefondan yeniden kurmak gerekiyor.')
+    // The server still tries: a set put right by hand starts again without anyone telling the server.
+    assert.equal(t.launches(), 2)
+    const info = await (await fetch(`${t.bam.base}/api/tv`)).json() as any
+    assert.equal(info.app, 'missing')
+    // A phone's own play is not the television's business.
+    await post(t.bam, '/api/devices/register', { id: 'phone-1', kind: 'phone' })
+    assert.equal((await post(t.bam, '/api/play', { channelId: 'trt-1', device: 'phone-1', warm: false })).body.needsLaunch, true)
   } finally {
     await t.done()
   }

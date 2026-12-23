@@ -238,7 +238,13 @@ id that matches no screen answers 404 (below) before anything is sent or any str
     app itself (the answer then takes 2-4 s): `launched: true`, `needsLaunch: false`.
   * Otherwise `needsLaunch: true`: the television is off or cannot be started from here. The voice
     assistant then switches it on and launches the TV app named in `app`. A phone shows
-    "Televizyon kapalı görünüyor; açılınca başlayacak".
+    "Televizyon kapalı görünüyor. Televizyonu açıp Bam'ı başlatınca kanal kendiliğinden açılır."
+  * `delivered`, `launched` and `needsLaunch` all `false` (television targets only): Bam is no longer
+    on the television (`GET /api/tv` says `app: "missing"`). Starting it is no use, so nothing promises
+    it: `say` is "Bam televizyondan silinmiş; telefondan yeniden kurmak gerekiyor." (with `app` as the
+    name) and the assistant does not launch anything; the app has to be installed again from the setup
+    page. The command still waits as above, and the server still tries to start the app on every
+    such play, so a set put right by hand works again and the state goes back to `"ok"`.
   * Send `"launch": false` to never start the app from the server.
 * `say` is a ready Turkish sentence for the assistant to speak.
 * `ambiguous: true`: another channel fitted the text almost as well, or exactly as well when the text
@@ -328,7 +334,7 @@ those two and the server does the rest.
 
 ### `GET /api/tv`
 ```json
-{ "appId": "tv.bam.app", "toolsAvailable": true, "shellVersion": "0.1.0",
+{ "appId": "tv.bam.app", "toolsAvailable": true, "shellVersion": "0.1.0", "app": "ok",
   "addresses": ["http://192.168.1.31:8780"],
   "installed": { "host": "192.168.1.26", "installedAt": 1798020000000, "addresses": ["http://192.168.1.31:8780"],
                  "shellVersion": "0.1.0", "renewal": { "at": 1798020003000, "hoursLeft": 999, "error": null } },
@@ -339,12 +345,34 @@ those two and the server does the rest.
 runs out, and the install has to be repeated). `toolsAvailable: false`: this server cannot install
 (say so; nothing the owner can fix from the page). `job` is the running or last install (below).
 
+`app` says whether the app is still on the television, as last seen: `"ok"`; `"missing"` when the
+set answered (its remote-control service on 3000/3001) but Developer Mode did not, or Developer Mode
+answered and the set's own list of apps lacked Bam (LG turns Developer Mode off when the 1000 hours
+run out, after some firmware updates, or when the same LG account turns it on at another set, and
+removes the app with it); `"unknown"` before the server could tell (nothing installed, or installed
+by an older server). The server looks once a day while the set is on (without showing anything on
+it) and on every play it tries to start the app for. `installed` stays as it is; with `"missing"`,
+say that Bam is gone from the television and offer the install again.
+The server does not open LG's Developer Mode app to extend the session from here: that app takes
+over the screen. When the set no longer answers at `installed.host` and exactly one set on the network
+has Developer Mode on and lets the stored key in (so it is this television), the server keeps that
+address instead (`installed.host` changes); reserving the set's address in the router avoids this.
+
 ### `POST /api/tv/scan`
 Looks for LG televisions on the home network (takes about a second).
 `{ "found": [ { "host": "192.168.1.26", "developerMode": true } ] }`. `developerMode: false` means a
 television is there but Developer Mode / Key Server is not on yet. Empty when the television is off.
 
-### `POST /api/tv/install` `{ "host": "192.168.1.26", "passphrase": "AB12CD" }`
+### `POST /api/tv/install` `{ "host": "192.168.1.26", "passphrase"?: "AB12CD" }`
+`passphrase` may be left out when `host` is the television already installed (`installed.host`):
+the key the server got at the first install is tried first, and while it still opens the television
+neither the passphrase nor Key Server is needed (the `key` step's `detail` says so). When it no longer
+does, the job fails at the `key` step with a sentence asking to switch Key Server on and enter the
+passphrase, and nothing on the television or in `installed` changes. Left out for any other host: 400.
+`host` other than `installed.host`: the server keeps one television, so the first try fails at the
+`reach` step with a sentence saying Bam is installed on another set and what happens to it (it is no
+longer renewed and stops after a while); the same `host` asked again within 10 minutes goes ahead and
+replaces the old one.
 202 `{ job }`. The install runs for 20-60 s; poll `GET /api/tv` every second and show `job.steps`:
 ```ts
 type TvJob = { id: string; host: string; state: "running" | "done" | "failed"; error: string | null /* Turkish, what to do */;

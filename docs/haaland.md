@@ -28,6 +28,7 @@ cümleyi seslendirir, sonra duruma göre şunu yapar:
 | 200, `delivered: true` | Televizyondaki uygulama açıktı, kanal değişti. | `say` cümlesini söyler. |
 | 200, `launched: true` | Uygulama kapalıydı, Bam kendisi başlattı; kanal açılıyor. | `say` cümlesini söyler. |
 | 200, `needsLaunch: true` | Televizyon kapalı ya da Bam uygulamayı başlatamıyor. Komut 3 dakika bekler. | Televizyonu açar, `app` alanındaki adla ("Bam") uygulamayı başlatır. Uygulama açılır açılmaz kanal kendiliğinden başlar; ikinci bir çağrı gerekmez. |
+| 200, `delivered`, `launched` ve `needsLaunch` üçü de `false` | Bam televizyondan silinmiş (LG, Developer Mode kapanınca uygulamayı da kaldırır). Başlatmak işe yaramaz. | `say` cümlesini söyler ("Bam televizyondan silinmiş; telefondan yeniden kurmak gerekiyor."). Uygulamayı başlatmaya çalışmaz; televizyonu açmak da kanalı getirmez. |
 | 404 | Böyle bir kanal bulunamadı. | `say` cümlesini söyler. |
 | 409, `code: "ambiguous"` | Söylenen ad iki ya da daha çok kanala aynı ölçüde uyuyor; hiçbir şey açılmadı. | `say` cümlesiyle hangisi olduğunu sorar. Yanıt gelince `choices` içindeki `channelId` ile yeniden çağırır: `{ "channelId": "sinema-tv-2", "device": "tv" }`. |
 

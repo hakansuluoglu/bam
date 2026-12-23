@@ -40,9 +40,15 @@
   var more = document.getElementById('more');
   var addr = document.getElementById('addr');
   var hint = document.getElementById('hint');
+  // The version this package was made as, written into server.js beside the addresses.
+  var version = window.BAM_SHELL || '0.1.0';
   var started = new Date().getTime();
   var round = 0;
   var done = false;
+  // One round of tries at a time, and one waiting timer: Tamam must not start a second loop.
+  var running = false;
+  var timer = null;
+  var shown = false;
 
   function launchQuery() {
     // Whatever the television was told when it started the app is passed on to the page.
@@ -56,7 +62,7 @@
     if (done) return;
     done = true;
     line.innerHTML = 'Bağlandı';
-    window.location.replace(base + '/tv?shell=0.1.0' + launchQuery());
+    window.location.replace(base + '/tv?shell=' + encodeURIComponent(version) + launchQuery());
   }
 
   // A picture is the one kind of request an installed app may always make to another machine.
@@ -77,12 +83,19 @@
   }
 
   function tryAll() {
-    if (done) return;
+    if (done || running) return;
+    clearTimeout(timer);
+    timer = null;
+    running = true;
+    if (shown) hint.innerHTML = 'Deneniyor   ·   Geri: çık';
     round++;
     var i = 0;
     function next() {
       if (done) return;
-      if (i >= servers.length) return failed();
+      if (i >= servers.length) {
+        running = false;
+        return failed();
+      }
       probe(servers[i++], round === 1 ? 2500 : 4000, next);
     }
     next();
@@ -93,12 +106,16 @@
     // A television that has just been switched on needs a few seconds to rejoin the network:
     // keep the calm "opening" text for that long before calling it a problem.
     if (waited >= 12) {
+      shown = true;
       line.innerHTML = 'Ev sunucusuna ulaşılamıyor';
-      more.innerHTML = 'Televizyon ağa bağlı mı, sunucu açık mı? Kendiliğinden yeniden deniyor.';
+      // After a minute a server that moved to another address (a new router, a power cut) is as likely as one that is off.
+      more.innerHTML = waited < 60
+        ? 'Televizyon ağa bağlı mı, sunucu açık mı? Kendiliğinden yeniden deniyor.'
+        : 'Sunucu kapalı ya da adresi değişmiş olabilir. Adresi değiştiyse Bam’ı telefondan yeniden kurmak gerekiyor.';
       addr.innerHTML = servers.join('  ·  ');
       hint.innerHTML = 'Tamam: şimdi dene   ·   Geri: çık';
     }
-    setTimeout(tryAll, waited < 30 ? 1500 : 4000);
+    timer = setTimeout(tryAll, waited < 30 ? 1500 : 4000);
   }
 
   document.addEventListener('keydown', function (e) {
