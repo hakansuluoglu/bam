@@ -4,7 +4,7 @@
 // Ayarlar opens it at `?adim=baglanti` (replace the link) or `?adim=televizyon` (the television).
 import { useEffect, useState } from 'react'
 import type { Counts, TvInfo } from '../../../shared/types'
-import { api, nav, reloadStatus, useSession, useStatus, type AppScreenProps } from '../../core'
+import { api, nav, reloadStatus, useStatus, type AppScreenProps } from '../../core'
 import { DoneView } from './DoneView'
 import { LinkView } from './LinkView'
 import { TvView, type Leave } from './TvView'
@@ -15,7 +15,6 @@ type View = { name: 'link'; replace: boolean } | { name: 'done' } | { name: 'tv'
 
 export function SetupScreen({ params }: AppScreenProps<'setup'>) {
   const status = useStatus()
-  const session = useSession()
   const step = params.adim || ''
   const configured = !!status && status.configured
   const [view, setView] = useState<View>(() => {
@@ -26,6 +25,8 @@ export function SetupScreen({ params }: AppScreenProps<'setup'>) {
   })
   const [counts, setCounts] = useState<Counts | null>(null)
   const [tv, setTv] = useState<TvInfo | null>(null)
+  /** GET /api/tv has answered (or failed): until then the result's next step is not known. */
+  const [tvAsked, setTvAsked] = useState(false)
 
   useEffect(() => {
     const before = document.title
@@ -39,9 +40,13 @@ export function SetupScreen({ params }: AppScreenProps<'setup'>) {
     let live = true
     api.tv().then(
       (info) => {
-        if (live) setTv(info)
+        if (!live) return
+        setTv(info)
+        setTvAsked(true)
       },
-      () => {},
+      () => {
+        if (live) setTvAsked(true)
+      },
     )
     return () => {
       live = false
@@ -87,7 +92,7 @@ export function SetupScreen({ params }: AppScreenProps<'setup'>) {
       status={status}
       counts={counts}
       tv={tv}
-      tvKnown={session.devices.some((d) => d.kind === 'tv')}
+      tvAsked={tvAsked}
       onTv={() => setView({ name: 'tv' })}
       onChannels={toChannels}
       onSettings={() => nav.go('settings')}

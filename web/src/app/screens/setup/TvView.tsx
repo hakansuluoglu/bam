@@ -8,6 +8,7 @@ import type { TvInfo, TvInstalled, TvJob, TvJobStep, TvScanResult } from '../../
 import { api, toast } from '../../core'
 import { Act, Acts, DoneMark, FailedMark, Frame, Note, PlateButton, PlateFact, RunningMark, Say, SkippedMark } from './Frame'
 import { stepStateText, text } from './text'
+import { appGone } from './tvApp'
 
 type Found = TvScanResult['found']
 
@@ -86,10 +87,12 @@ export function TvView({
   onChannels: () => void
   leave: Leave
 }) {
+  // The server found Bam gone from the set it was installed on: the steps again, for that set.
+  const gone = appGone(tv)
   const [stage, setStage] = useState<'intro' | 'code'>('intro')
   const [reinstall, setReinstall] = useState(false)
   const [scan, setScan] = useState<ScanState>({ busy: false, found: null, skipped: false })
-  const [host, setHost] = useState('')
+  const [host, setHost] = useState(() => (gone && tv.installed ? tv.installed.host : ''))
   const [code, setCode] = useState('')
   const [sending, setSending] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -164,7 +167,9 @@ export function TvView({
       hostInput.current?.focus()
       return
     }
-    if (!passphrase) {
+    // A set Bam was installed on before may do without it: the server tries the key it kept, and
+    // says so when that no longer works (docs/api.md).
+    if (!passphrase && !tv.installed) {
       setMessage(text.needCode)
       codeInput.current?.focus()
       return
@@ -341,7 +346,7 @@ export function TvView({
   }
 
   // --- already on the television --------------------------------------------------------------
-  if (tv.installed && !reinstall) {
+  if (tv.installed && !reinstall && !gone) {
     const installed = tv.installed
     return (
       <Frame
@@ -431,7 +436,7 @@ export function TvView({
   // --- the four steps at the television ---------------------------------------------------------
   return (
     <Frame
-      title={text.tvHeading}
+      title={gone ? text.tvGoneHeading : text.tvHeading}
       plateKind="info"
       focusKey="tv-intro"
       plate={
@@ -443,6 +448,7 @@ export function TvView({
         </>
       }
     >
+      {gone ? <Say say>{text.tvGone}</Say> : null}
       <ol className="setup-steps">
         {text.tvSteps.map((step, i) => (
           <li key={i} className="setup-step">

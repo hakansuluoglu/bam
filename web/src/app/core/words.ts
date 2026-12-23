@@ -62,9 +62,12 @@ export const words = {
   tvDelivered: (what: string, device: Pick<Device, 'name' | 'kind'> | null) =>
     `${what} ${device ? placeOf(device) : 'televizyonda'} açılıyor`,
   tvLaunched: (what: string) => `Bam televizyonda açılıyor, ${what} birazdan başlar`,
-  /** The television's app is not running and could not be started from here: the command waits for it. */
-  tvAsleep: 'Televizyon kapalı görünüyor; açılınca başlayacak',
-  tvWaiting: (what: string) => `${what} hazır. Televizyon kapalı görünüyor; açılınca başlayacak.`,
+  /**
+   * The television's app is not running and could not be started from here: the command waits for
+   * it (3 minutes) and plays when Bam starts on the set; switching the set on alone starts nothing.
+   */
+  tvAsleep: "Televizyon kapalı görünüyor. Televizyonu açıp Bam'ı başlatınca kanal kendiliğinden açılır.",
+  tvWaiting: (what: string) => `${what} hazır. Televizyon kapalı görünüyor. Televizyonu açıp Bam'ı başlatınca kendiliğinden açılır.`,
   /** A control key whose command found nobody listening. */
   controlLost: (device: Pick<Device, 'name' | 'kind'> | null) =>
     device && device.kind !== 'tv' ? 'Komut o ekrana ulaşmadı' : 'Televizyona ulaşılamadı',

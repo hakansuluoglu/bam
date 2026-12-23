@@ -3,12 +3,51 @@
 // to be carried over to the real one. The visible parts before the first bullet and after the last
 // one are the real link itself, so an edit there maps exactly; so does typing on or deleting at the
 // very end. An edit that touches the bullets cannot be mapped (they stand for text nobody sees), so
-// it starts a new link with whatever was typed.
-import { maskPlaylistLink } from '../../../shared/format'
+// it starts a new link with whatever was typed. So does an edit elsewhere that would bring a hidden
+// part into view (the word "username" changed, a "/" added before the account parts).
+import { DOTS, maskPlaylistLink, playlistLinkIn } from '../../../shared/format'
 
 /** What the field shows for a real link. */
 export function shownLink(real: string): string {
   return maskPlaylistLink(real)
+}
+
+/**
+ * What the field keeps of a text that reached it by any way (a paste, the Yapıştır button, a
+ * keyboard suggestion, a drop): a text of several words that holds a link, such as a provider's
+ * whole message, or a link glued to its label ("M3U:http://…"), is reduced to that link. A link,
+ * and a word with no link in it, stay exactly as they are: typing passes here too.
+ */
+export function linkOf(text: string): string {
+  if (!/\s/.test(text.trim()) && (/^\s*[a-z][a-z0-9+.-]*:\/\//i.test(text) || !/https?:\/\//i.test(text))) return text
+  return playlistLinkIn(text) ?? text
+}
+
+/** The texts the bullets of `shown` (maskPlaylistLink of `real`) stand for. */
+function hiddenIn(real: string, shown: string): string[] {
+  const visible = shown.split(DOTS)
+  const hidden: string[] = []
+  let at = visible[0].length
+  for (let i = 1; i < visible.length; i += 1) {
+    const end = i === visible.length - 1 ? real.length - visible[i].length : real.indexOf(visible[i], at)
+    if (end < at) break
+    hidden.push(real.slice(at, end))
+    at = end + visible[i].length
+  }
+  return hidden
+}
+
+function occurrences(text: string, part: string): number {
+  let n = 0
+  for (let i = text.indexOf(part); i >= 0; i = text.indexOf(part, i + part.length)) n += 1
+  return n
+}
+
+/** Whether `next` would show on screen a text that the bullets hide in `real`. */
+function revealsHidden(real: string, next: string): boolean {
+  const before = maskPlaylistLink(real)
+  const after = maskPlaylistLink(next)
+  return hiddenIn(real, before).some((part) => part.length > 1 && occurrences(after, part) > occurrences(before, part))
 }
 
 /** How many characters `a` and `b` share at the start. */
@@ -28,7 +67,9 @@ function sharedEnd(a: string, b: string, limit: number): number {
 /** The real link after a paste of `text` over the visible range [start, end). */
 export function pasteInto(real: string, text: string, start: number, end: number): string {
   // A whole link pasted anywhere replaces what is there: nobody means to put a link inside another,
-  // and on a phone the caret often sits at the end of the old one.
+  // and on a phone the caret often sits at the end of the old one. So does a message holding one.
+  const link = linkOf(text)
+  if (link !== text) return link
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) return text
   return spliceInto(real, start, end, text)
 }
@@ -66,11 +107,13 @@ function spliceInto(real: string, from: number, to: number, inserted: string): s
   if (before === real) return before.slice(0, from) + inserted + before.slice(to)
   const head = sharedStart(before, real)
   const foot = sharedEnd(before, real, Math.min(before.length, real.length) - head)
-  if (to <= head) return real.slice(0, from) + inserted + real.slice(to)
-  if (from >= before.length - foot) {
+  let next: string
+  if (to <= head) next = real.slice(0, from) + inserted + real.slice(to)
+  else if (from >= before.length - foot) {
     const fromEnd = before.length - from
     const toEnd = before.length - to
-    return real.slice(0, real.length - fromEnd) + inserted + real.slice(real.length - toEnd)
-  }
-  return inserted
+    next = real.slice(0, real.length - fromEnd) + inserted + real.slice(real.length - toEnd)
+  } else return inserted
+  // Typing on at the very end is how a link is typed in, and never undone.
+  return from === before.length || !revealsHidden(real, next) ? next : inserted
 }

@@ -1,16 +1,19 @@
 // The list is in: the result in numbers, the link only as the server describes it (host and the
-// start of the account name), and the next step. The next step is the television until one is
-// known to the server, then the channels.
+// start of the account name), and the next step. The next step is the television until the server
+// has installed Bam there (and not found it gone since), then the channels. Under it, this server's
+// address, so the owner can keep it on the phone's home screen.
+import { env } from '../../../shared/env'
 import { sourceText } from '../../../shared/source'
 import type { Counts, Status, TvInfo } from '../../../shared/types'
-import { Act, Acts, Frame, PlateButton, PlateFact, Say } from './Frame'
+import { Act, Acts, Frame, Note, PlateButton, PlateFact, Say } from './Frame'
 import { text } from './text'
+import { appGone, tvReady } from './tvApp'
 
 export function DoneView({
   status,
   counts,
   tv,
-  tvKnown,
+  tvAsked,
   onTv,
   onChannels,
   onSettings,
@@ -19,14 +22,15 @@ export function DoneView({
   /** The answer of the setup just done; otherwise the server's current counts. */
   counts: Counts | null
   tv: TvInfo | null
-  /** A television has registered with the server (the app is on it, however it got there). */
-  tvKnown: boolean
+  /** GET /api/tv has answered (or failed). Until then the next step is not known and not drawn. */
+  tvAsked: boolean
   onTv: () => void
   onChannels: () => void
   onSettings: () => void
 }) {
   const shown = counts ?? status.counts
-  const tvReady = tvKnown || !!(tv && tv.installed)
+  const ready = tvReady(tv)
+  const address = status.addresses[0] || location.origin
   return (
     <Frame
       title={text.done(shown)}
@@ -35,7 +39,7 @@ export function DoneView({
       plate={
         <>
           <PlateFact label={text.sourceLabel} value={sourceText(status.source)} />
-          {tvReady ? (
+          {!tvAsked ? null : ready ? (
             <PlateButton onClick={onChannels}>{text.toChannels}</PlateButton>
           ) : (
             <PlateButton onClick={onTv}>{text.toTv}</PlateButton>
@@ -44,10 +48,13 @@ export function DoneView({
       }
     >
       <Say>
-        {text.progress(shown)} {tvReady ? text.readyEverywhere : text.tvNext}
+        {text.progress(shown)} {!tvAsked ? '' : ready ? text.readyEverywhere : appGone(tv) ? text.tvGoneNext : text.tvNext}
       </Say>
+      <Note>
+        {text.address(address)} {env.handheld || env.ipad ? text.homeScreen : ''}
+      </Note>
       <Acts>
-        {tvReady ? null : <Act onClick={onChannels}>{text.skipToChannels}</Act>}
+        {!tvAsked || ready ? null : <Act onClick={onChannels}>{text.skipToChannels}</Act>}
         <Act onClick={onSettings}>{text.settings}</Act>
       </Acts>
     </Frame>
