@@ -176,10 +176,11 @@ const TRAIL = /[.,;:!?)\]}>'"»”’*]+$/
 /**
  * Which path parts of a link hold an account, by position: the two after /playlist, /live, /movie,
  * /series, /timeshift or /get; otherwise the first two of any path of two or more parts, unless its
- * last part is a plain list file (PLAIN_LIST: /tr/kanallar.m3u, /iptv/ulkeler/tr.m3u stay readable).
- * The server reads /<user>/<password>/123.ts, and /<user>/<password>/1.m3u too, as an account, and a
- * bare /<user>/<password> is one step from that. Empty parts ("//") do not count, as on the server.
- * Returns the path cut at "/" and the indexes to hide.
+ * last part is a plain list file (PLAIN_LIST: /tr/kanallar.m3u, /iptv/ulkeler/tr.m3u stay readable)
+ * and its third part, if any, does not start with a digit. The server reads /<user>/<password>/123.ts,
+ * and /<user>/<password>/1.m3u too, as an account; a bare /<user>/<password> is one step from that,
+ * and so is anything typed after the stream number (/<user>/<password>/123.ts/a.m3u). Empty parts
+ * ("//") do not count, as on the server. Returns the path cut at "/" and the indexes to hide.
  */
 function accountParts(path: string): { pieces: string[]; hide: number[] } {
   const pieces = path.split('/')
@@ -187,7 +188,9 @@ function accountParts(path: string): { pieces: string[]; hide: number[] } {
   for (let i = 0; i < pieces.length; i += 1) if (pieces[i]) parts.push(i)
   let hide: number[] = []
   if (parts.length && NAMED.test(pieces[parts[0]])) hide = parts.slice(1, 3)
-  else if (parts.length >= 2 && !PLAIN_LIST.test(pieces[parts[parts.length - 1]])) hide = parts.slice(0, 2)
+  else if (parts.length >= 2 && ((parts.length >= 3 && /^\d/.test(pieces[parts[2]])) || !PLAIN_LIST.test(pieces[parts[parts.length - 1]]))) {
+    hide = parts.slice(0, 2)
+  }
   return { pieces, hide }
 }
 

@@ -62,6 +62,8 @@ const hidden = [
   ['message, other words before the values', `Hesap: ${U} Kod: ${P}`],
   ['message, "Kullanıcı kodu" and PIN', `Kullanıcı kodu: ${U} PIN : ${P}`],
   ['short stream form, list extension', `http://${H}/${U}/${P}/1.m3u`],
+  ['short stream form, a list name typed after it', `http://${H}/${U}/${P}/12345.ts/a.m3u`],
+  ['short stream form, a page name typed after it', `http://${H}/${U}/${P}/1/get.php`],
   ['link glued to its label', `M3U:http://${H}/${U}/${P}/1.ts`],
   ['link glued to "Link="', `Link=http://${H}/${U}/${P}/1.ts`],
   ['link glued to a sign', `Liste 👉http://${H}/${U}/${P}/12345.ts`],
@@ -168,6 +170,23 @@ for (const real of edited) {
     }
   }
   check(shows.length === 0, `edited: ${JSON.stringify(shown)}, ${tried} edits${shows.length ? `, ${shows.length} show the account, e.g. ${shows[0]}` : ''}`)
+}
+
+// Typing on at the end, key by key, keeps the account hidden at every step. Left out: a bare
+// /<user>/<password> with a list name typed after it is the same text as a plain list
+// (/iptv/ulkeler/a.m3u), which has to stay readable.
+for (const start of edited.filter((link) => !/\/Gizli42x(\/x)?$/.test(link))) {
+  for (const tail of ['/a.m3u', '.m3u', '/get.php', '?x=1']) {
+    let real = start
+    let step = ''
+    for (const key of tail) {
+      const before = maskPlaylistLink(real)
+      real = typeInto(real, before + key, before.length, before.length)
+      step = maskPlaylistLink(real)
+      if (step.indexOf(U) >= 0 || step.indexOf(P) >= 0) break
+    }
+    check(step.indexOf(U) < 0 && step.indexOf(P) < 0 && real === start + tail, `typed on: ${JSON.stringify(tail)} after ${JSON.stringify(maskPlaylistLink(start))} -> ${JSON.stringify(step)}`)
+  }
 }
 console.log(failed ? `${failed} failed` : 'all passed')
 process.exit(failed ? 1 : 0)
