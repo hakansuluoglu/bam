@@ -5,12 +5,14 @@
 
 export interface Holder {
   key: string
-  /** Must close the provider connection and resolve once it is really closed. */
-  preempt: (reason: string) => Promise<void> | void
+  /** Must close the provider connection and resolve once it is really closed. `by` is the key that takes over. */
+  preempt: (reason: string, by: string) => Promise<void> | void
 }
 
 export class UpstreamGate {
   private holders: Holder[] = []
+  /** Keys that asked for a slot and are still waiting for it. */
+  private pending: string[] = []
   private queue: Promise<void> = Promise.resolve()
   readonly settleMs: number
   maxConnections: number
@@ -28,16 +30,30 @@ export class UpstreamGate {
     return this.holders.map((h) => h.key)
   }
 
+  /** Keys that hold a slot or are about to: what a newcomer would have to push out. */
+  claimed(): string[] {
+    return [...new Set([...this.holders.map((h) => h.key), ...this.pending])]
+  }
+
   /** Takes a slot, pushing out the oldest holders if needed. Calls are served one at a time. */
   acquire(holder: Holder): Promise<() => void> {
+    this.pending.push(holder.key)
     const run = async () => {
+      try {
+        return await take()
+      } finally {
+        const i = this.pending.indexOf(holder.key)
+        if (i >= 0) this.pending.splice(i, 1)
+      }
+    }
+    const take = async () => {
       this.holders = this.holders.filter((h) => h.key !== holder.key)
       let pushedOut = false
       while (this.holders.length >= this.maxConnections) {
         const oldest = this.holders.shift()!
         pushedOut = true
         try {
-          await oldest.preempt(`replaced by ${holder.key}`)
+          await oldest.preempt(`replaced by ${holder.key}`, holder.key)
         } catch {
           // A holder that fails to close cleanly has still lost its slot.
         }

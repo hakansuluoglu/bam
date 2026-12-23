@@ -25,6 +25,28 @@ export interface RelayDeps {
   vodDir?: string
   vod?: Partial<VodOptions>
   log?: (message: string) => void
+  /** Called when one stream loses the provider connection to another (`live:<entry>` or `vod:<kind>:<id>` keys). */
+  onTaken?: (lost: string, by: string) => void
+}
+
+/**
+ * Who is asking for a stream. `token` names one deliberate "play" on one screen: the screen
+ * makes a new one each time a person (or a play command) starts something, and repeats it on
+ * its own automatic retries. `force` is for the play command itself.
+ */
+export interface Who {
+  token?: string
+  force?: boolean
+}
+
+/** The connection is in use by another screen and this request may not take it. */
+export class TakenError extends LiveError {
+  /** Key of the stream that has the connection. */
+  readonly by: string
+  constructor(by: string) {
+    super('Another screen is using the connection', 409)
+    this.by = by
+  }
 }
 
 interface Hls {
@@ -36,6 +58,8 @@ interface Hls {
 }
 
 const BAD_FOR_MS = 3 * 60_000
+/** How long a request that names no token is refused after its stream was taken over. */
+const LOST_FOR_MS = 30_000
 
 export class Relay {
   readonly gate: UpstreamGate
@@ -48,10 +72,19 @@ export class Relay {
   private hls = new Map<number, Hls>()
   private vodFile: VodFile | null = null
   private vodTimer: NodeJS.Timeout | null = null
+  /** The film lost the connection to something newer; only a deliberate request gets it back. */
+  private vodBlocked = false
+  /** Tokens watching each stream, tokens whose stream was taken over, and when each stream was taken. */
+  private watching = new Map<string, Set<string>>()
+  private stale = new Set<string>()
+  private lost = new Map<string, { at: number; by: string }>()
   private readonly log: (message: string) => void
+  /** Called when one stream loses the provider connection to another. */
+  onTaken?: (lost: string, by: string) => void
 
   constructor(deps: RelayDeps) {
     this.deps = deps
+    this.onTaken = deps.onTaken
     this.gate = new UpstreamGate(deps.maxConnections ?? 1)
     this.log = deps.log ?? (() => {})
   }
@@ -63,17 +96,73 @@ export class Relay {
     return new Set(this.bad.keys())
   }
 
+  // --- who may take the connection ------------------------------------------------
+  //
+  // The newest deliberate request wins. What must never win is a screen's automatic retry:
+  // a player whose stream was taken over by another screen retries on its own (a watchdog,
+  // an HLS playlist poll, a byte-range request), and if that retry could take the connection
+  // back the two screens would throw each other out for ever.
+
+  /** Throws TakenError when a request for `key` would push out another stream and has no right to. */
+  private admit(key: string, who: Who): void {
+    if (who.force) {
+      this.lost.delete(key)
+    } else {
+      const others = this.gate.claimed().filter((k) => k !== key)
+      if (others.length >= this.gate.maxConnections) {
+        const lost = this.lost.get(key)
+        const refused = who.token ? this.stale.has(who.token) : !!lost && Date.now() - lost.at < LOST_FOR_MS
+        if (refused) throw new TakenError(lost?.by ?? others[0])
+      }
+    }
+    this.note(key, who)
+  }
+
+  private note(key: string, who: Who): void {
+    if (!who.token) return
+    this.stale.delete(who.token)
+    let set = this.watching.get(key)
+    if (!set) this.watching.set(key, (set = new Set()))
+    set.add(who.token)
+  }
+
+  private markTaken(key: string, by: string): void {
+    for (const token of this.watching.get(key) ?? []) this.stale.add(token)
+    this.watching.delete(key)
+    // Old tokens are only ever needed for a few minutes.
+    while (this.stale.size > 2000) this.stale.delete(this.stale.values().next().value as string)
+    this.lost.set(key, { at: Date.now(), by })
+    this.log(`${key} lost the connection to ${by}`)
+    this.onTaken?.(key, by)
+  }
+
+  /** Whether the screen that plays with `token` has lost its stream to another one, and to which. */
+  taken(token: string): { taken: boolean; holding: string[] } {
+    return { taken: this.stale.has(token), holding: this.gate.claimed() }
+  }
+
   // --- live -------------------------------------------------------------------
 
   /** The running session of an entry, started if needed. Other streams are closed first. */
-  open(entryId: number): Promise<LiveSession> {
+  open(entryId: number, who: Who = {}): Promise<LiveSession> {
+    const key = `live:${entryId}`
     const existing = this.sessions.get(entryId)
-    if (existing?.active) return Promise.resolve(existing)
+    if (existing?.active) {
+      this.note(key, who)
+      return Promise.resolve(existing)
+    }
     // Two requests for the same channel at the same moment must end up on one connection.
     let opening = this.opening.get(entryId)
     if (!opening) {
+      try {
+        this.admit(key, who)
+      } catch (e) {
+        return Promise.reject(e)
+      }
       opening = this.start(entryId).finally(() => this.opening.delete(entryId))
       this.opening.set(entryId, opening)
+    } else {
+      this.note(key, who)
     }
     return opening
   }
@@ -88,6 +177,7 @@ export class Relay {
       this.releases.get(entryId)?.()
       this.releases.delete(entryId)
       this.stopHls(entryId)
+      this.watching.delete(`live:${entryId}`)
       this.log(`live ${entryId} ended: ${reason}`)
     }
     session.once('closed', (reason: string) => done(reason))
@@ -95,12 +185,24 @@ export class Relay {
       this.bad.set(entryId, { until: Date.now() + BAD_FOR_MS, reason: error.message })
       done(error.message)
     })
-    const release = await this.gate.acquire({ key: `live:${entryId}`, preempt: (reason) => session.close(reason) })
+    const key = `live:${entryId}`
+    const release = await this.gate.acquire({
+      key,
+      preempt: (reason, by) => {
+        this.markTaken(key, by)
+        return session.close(reason)
+      },
+    })
     if (session.state === 'closed' || session.state === 'failed') {
       release()
-      throw session.error ?? new LiveError('Another stream took over')
+      throw session.error ?? new TakenError(this.lost.get(key)?.by ?? '')
     }
     this.releases.set(entryId, release)
+    // A film that was only paused holds no slot, but its player would ask for more bytes later.
+    if (this.vodFile && !this.vodBlocked) {
+      this.vodBlocked = true
+      this.markTaken(this.vodFile.key, key)
+    }
     session.start()
     this.log(`live ${entryId} opening`)
     return session
@@ -110,16 +212,18 @@ export class Relay {
    * Opens the first of `entryIds` that works. Entries that failed moments ago go last.
    * This is what makes "play this channel" succeed when one version is dead.
    */
-  async openFirst(entryIds: number[]): Promise<{ session: LiveSession; entryId: number; tried: Array<{ entryId: number; error: string }> }> {
+  async openFirst(entryIds: number[], who: Who = {}): Promise<{ session: LiveSession; entryId: number; tried: Array<{ entryId: number; error: string }> }> {
     const avoid = this.avoid()
     const order = [...entryIds.filter((id) => !avoid.has(id)), ...entryIds.filter((id) => avoid.has(id))]
     const tried: Array<{ entryId: number; error: string }> = []
     for (const entryId of order) {
       try {
-        const session = await this.open(entryId)
+        const session = await this.open(entryId, who)
         await session.ready()
         return { session, entryId, tried }
       } catch (e) {
+        // Not a fault of this version: the connection belongs to another screen right now.
+        if (e instanceof TakenError) throw e
         const message = e instanceof Error ? e.message : String(e)
         tried.push({ entryId, error: message })
         if (!this.bad.has(entryId)) this.bad.set(entryId, { until: Date.now() + BAD_FOR_MS, reason: message })
@@ -131,7 +235,7 @@ export class Relay {
   /** Starts fetching a channel before any screen asks for it, and keeps it for `holdMs`. */
   async warm(entryIds: number[], holdMs = 90_000): Promise<number | null> {
     try {
-      const { entryId, session } = await this.openFirst(entryIds)
+      const { entryId, session } = await this.openFirst(entryIds, { force: true })
       session.hold(holdMs)
       return entryId
     } catch {
@@ -163,14 +267,15 @@ export class Relay {
   // --- HLS for screens that cannot play a raw transport stream ----------------------
 
   /** Directory where the packager writes the playlist and segments of an entry. */
-  async ensureHls(entryId: number): Promise<string> {
+  async ensureHls(entryId: number, who: Who = {}): Promise<string> {
     const running = this.hls.get(entryId)
     if (running) {
       running.lastHit = Date.now()
+      this.note(`live:${entryId}`, who)
       return running.dir
     }
     // Start (or join) the relayed stream first: its codec decides how the segments are tagged.
-    const session = await this.open(entryId)
+    const session = await this.open(entryId, who)
     await session.ready()
     const hevc = session.stats().codec === 'hevc'
     const again = this.hls.get(entryId)
@@ -211,6 +316,11 @@ export class Relay {
     if (h) h.lastHit = Date.now()
   }
 
+  /** Where the segments of an entry are, when its packager is running. Never starts anything. */
+  hlsDirOf(entryId: number): string | null {
+    return this.hls.get(entryId)?.dir ?? null
+  }
+
   private stopHls(entryId: number): void {
     const h = this.hls.get(entryId)
     if (!h) return
@@ -235,19 +345,31 @@ export class Relay {
    * Serves a film or an episode with byte ranges from the on-disk copy that one provider
    * connection keeps filling (see vod.ts for why).
    */
-  async serveVod(kind: 'movie' | 'episode', id: string, ext: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  async serveVod(kind: 'movie' | 'episode', id: string, ext: string, req: IncomingMessage, res: ServerResponse, who: Who = {}): Promise<void> {
     const url = this.deps.vodUrl(kind, id, ext)
-    const fail = (status: number, error: string) => {
+    const fail = (status: number, error: string, extra: object = {}) => {
       if (res.headersSent) return void res.destroy()
       res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*' })
-      res.end(JSON.stringify({ error }))
+      res.end(JSON.stringify({ error, ...extra }))
     }
+    const taken = (by: string) => fail(409, 'Bağlantı şu an başka bir ekranda', { code: 'taken', by })
     if (!url) return fail(404, 'Bu içerik katalogda yok')
     const key = `vod:${kind}:${id}`
     let file = this.vodFile
+    let allowed = true
+    try {
+      this.admit(key, who)
+    } catch (e) {
+      if (!(e instanceof TakenError)) throw e
+      allowed = false
+    }
     if (!file || file.key !== key) {
+      if (!allowed) return taken(this.lost.get(key)?.by ?? this.gate.claimed()[0] ?? '')
       await this.dropVod()
       file = this.newVodFile(key, url, ext)
+    } else if (this.vodBlocked && allowed) {
+      // A deliberate request (a new token, or nothing else is playing any more) takes the film up again.
+      this.vodBlocked = false
     }
     const abort = new AbortController()
     res.on('close', () => abort.abort())
@@ -261,6 +383,8 @@ export class Relay {
         res.writeHead(416, { ...headers, 'content-range': `bytes */${total}` }).end()
         return
       }
+      // Taken over by another screen: what is on disk still plays, the rest does not.
+      if (this.vodBlocked && !file.has(range.start)) return taken(this.lost.get(key)?.by ?? '')
       headers['content-length'] = String(range.end - range.start + 1)
       if (range.partial) headers['content-range'] = `bytes ${range.start}-${range.end}/${total}`
       res.writeHead(range.partial ? 206 : 200, headers)
@@ -269,6 +393,7 @@ export class Relay {
       if (!abort.signal.aborted) res.end()
     } catch (e) {
       if (abort.signal.aborted) return void res.destroy()
+      if (e instanceof VodError && e.status === 409) return taken(this.lost.get(key)?.by ?? '')
       fail(e instanceof VodError && e.status === 404 ? 404 : 502, 'Sağlayıcıdan içerik alınamadı')
     }
   }
@@ -282,7 +407,19 @@ export class Relay {
       ...this.deps.vod,
       // The provider connection of a film takes the slot like a live channel does, and gives it back when it closes.
       beforeOpen: async () => {
-        if (!release) release = await this.gate.acquire({ key, preempt: () => file.pause() })
+        if (this.vodBlocked && this.vodFile === file) throw new VodError('Another screen is using the connection', 409)
+        if (!release) {
+          release = await this.gate.acquire({
+            key,
+            preempt: (_reason, by) => {
+              if (this.vodFile === file && !this.vodBlocked) {
+                this.vodBlocked = true
+                this.markTaken(key, by)
+              }
+              return file.pause()
+            },
+          })
+        }
       },
       afterClose: () => {
         release?.()
@@ -290,6 +427,7 @@ export class Relay {
       },
     })
     this.vodFile = file
+    this.vodBlocked = false
     if (!this.vodTimer) {
       this.vodTimer = setInterval(() => {
         const f = this.vodFile
@@ -306,6 +444,7 @@ export class Relay {
   private async dropVod(): Promise<void> {
     const file = this.vodFile
     this.vodFile = null
+    if (file) this.watching.delete(file.key)
     await file?.close()
   }
 }

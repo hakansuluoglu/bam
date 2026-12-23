@@ -119,6 +119,8 @@ export class VodFile {
   /** Learns the size of the file (opens the provider connection at the start if needed). */
   async size(signal: AbortSignal): Promise<number> {
     if (this.total >= 0) return this.total
+    // An earlier failure is not final: a new request tries the provider again.
+    if (this.failure && !this.fetcher) this.failure = null
     this.ensureFetching(0, null)
     while (this.total < 0) {
       if (this.failure) throw this.failure
@@ -171,6 +173,11 @@ export class VodFile {
   }
 
   // --- what is on disk ----------------------------------------------------------
+
+  /** Whether byte `pos` can be sent without asking the provider. */
+  has(pos: number): boolean {
+    return this.haveUntil(pos) > pos
+  }
 
   /** End of the part on disk that contains `pos`, or `pos` itself when that byte is missing. */
   private haveUntil(pos: number): number {

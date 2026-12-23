@@ -10,6 +10,7 @@ import type { Hub, PlayItem } from '../control/hub.ts'
 import type { ProviderHolder } from '../provider/holder.ts'
 import { USER_AGENT } from '../provider/xtream.ts'
 import { LiveError } from '../relay/live.ts'
+import { TakenError, type Who } from '../relay/manager.ts'
 import type { Relay } from '../relay/manager.ts'
 import type { State } from '../state.ts'
 
@@ -22,6 +23,8 @@ export interface AppDeps {
   /** Built web interface, if present. */
   webDir: string
   dataDir: string
+  /** Cached pictures (default: inside dataDir). */
+  imgDir?: string
   /** Name of the TV app, as the voice assistant must say it to the TV. */
   appName: string
   version: string
@@ -80,7 +83,7 @@ async function readJson(req: IncomingMessage): Promise<Record<string, any>> {
 
 export function createApp(deps: AppDeps): Server {
   const { state, catalog, hub, relay, provider, log } = deps
-  const imgDir = join(deps.dataDir, 'img')
+  const imgDir = deps.imgDir ?? join(deps.dataDir, 'img')
   const seriesCache = new Map<number, { at: number; value: unknown }>()
   const epgCache = new Map<number, { at: number; value: unknown }>()
   let imageHosts: Set<string> | null = null
@@ -460,6 +463,12 @@ export function createApp(deps: AppDeps): Server {
     send(res, 200, { ok: true, delivered: sent.delivered, device: sent.device ? { id: sent.device.id, name: sent.device.name } : null })
   })
 
+  // "Was my stream taken over by another screen?" A screen asks this before any automatic retry.
+  on('GET', /^\/api\/stream\/check$/, (_req, res, url) => {
+    const state = relay.taken((url.searchParams.get('s') ?? '').slice(0, 64))
+    send(res, 200, { taken: state.taken, holding: state.holding.map(describeKey).filter(Boolean) })
+  })
+
   on('GET', /^\/api\/relay\/status$/, (_req, res) => {
     const status = relay.status()
     const label = (key: string) => {
@@ -473,15 +482,37 @@ export function createApp(deps: AppDeps): Server {
 
   const cushionMs = () => state.data.settings.cushionSeconds * 1000
 
-  const streamLive = async (req: IncomingMessage, res: ServerResponse, entryIds: number[]) => {
+  /** The `s` of a stream address: one deliberate "play" on one screen (see docs/api.md, "Who gets the connection"). */
+  const who = (url: URL): Who => {
+    const token = (url.searchParams.get('s') ?? '').slice(0, 64)
+    return token ? { token } : {}
+  }
+  /** What a stream key (`live:<entry>`, `vod:movie:<id>`) is, for a screen to show. */
+  const describeKey = (key: string): { kind: string; id: string; entryId?: number; name: string } | null => {
+    const [kind, a, b] = key.split(':')
+    if (kind === 'live') {
+      const entry = catalog.entry(Number(a))
+      const channel = catalog.channelOf(Number(a))
+      return { kind: 'live', id: channel?.id ?? a, entryId: Number(a), name: channel?.name ?? entry?.name ?? a }
+    }
+    if (kind === 'vod') return { kind: a, id: b, name: a === 'movie' ? catalog.movie(Number(b))?.name ?? 'Film' : 'Bölüm' }
+    return null
+  }
+  // Tell every screen at once, so the one that lost its stream says so instead of retrying.
+  relay.onTaken = (lost, by) => hub.broadcast('taken', { lost: describeKey(lost), by: describeKey(by) })
+  const taken = (res: ServerResponse, e: TakenError) =>
+    send(res, 409, { error: 'Bağlantı şu an başka bir ekranda', code: 'taken', by: describeKey(e.by) })
+
+  const streamLive = async (req: IncomingMessage, res: ServerResponse, entryIds: number[], by: Who) => {
     const headers = { 'content-type': 'video/mp2t', 'cache-control': 'no-store', 'access-control-allow-origin': '*', 'access-control-expose-headers': 'x-bam-entry' }
     if (req.method === 'HEAD') return void res.writeHead(200, headers).end()
     let closed = false
     req.on('close', () => { closed = true })
     let opened
     try {
-      opened = await relay.openFirst(entryIds)
+      opened = await relay.openFirst(entryIds, by)
     } catch (e) {
+      if (e instanceof TakenError) return taken(res, e)
       const status = e instanceof LiveError && e.status === 404 ? 404 : 502
       return send(res, status, { error: 'Bu kanal şu an açılmıyor', detail: turkish(e) })
     }
@@ -492,8 +523,8 @@ export function createApp(deps: AppDeps): Server {
     res.on('close', detach)
   }
 
-  on('GET', /^\/live\/e\/(\d+)\.ts$/, (req, res, _url, [id]) => streamLive(req, res, [Number(id)]))
-  on('HEAD', /^\/live\/e\/(\d+)\.ts$/, (req, res, _url, [id]) => streamLive(req, res, [Number(id)]))
+  on('GET', /^\/live\/e\/(\d+)\.ts$/, (req, res, url, [id]) => streamLive(req, res, [Number(id)], who(url)))
+  on('HEAD', /^\/live\/e\/(\d+)\.ts$/, (req, res, url, [id]) => streamLive(req, res, [Number(id)], who(url)))
 
   const channelEntries = (channelId: string, prefer: string | null): number[] => {
     const channel = catalog.channel(channelId)
@@ -503,26 +534,38 @@ export function createApp(deps: AppDeps): Server {
     return channel.variants.some((v) => v.id === first) ? [first, ...rest.filter((id) => id !== first)] : [preferredOf(channel), ...rest.filter((id) => id !== preferredOf(channel))]
   }
 
-  on('GET', /^\/live\/c\/([^/]+)\.ts$/, (req, res, url, [id]) => streamLive(req, res, channelEntries(id, url.searchParams.get('prefer'))))
-  on('HEAD', /^\/live\/c\/([^/]+)\.ts$/, (req, res, url, [id]) => streamLive(req, res, channelEntries(id, url.searchParams.get('prefer'))))
+  on('GET', /^\/live\/c\/([^/]+)\.ts$/, (req, res, url, [id]) => streamLive(req, res, channelEntries(id, url.searchParams.get('prefer')), who(url)))
+  on('HEAD', /^\/live\/c\/([^/]+)\.ts$/, (req, res, url, [id]) => streamLive(req, res, channelEntries(id, url.searchParams.get('prefer')), who(url)))
 
   on('GET', /^\/hls\/c\/([^/]+)\/index\.m3u8$/, async (_req, res, url, [id]) => {
     let opened
     try {
-      opened = await relay.openFirst(channelEntries(id, url.searchParams.get('prefer')))
+      opened = await relay.openFirst(channelEntries(id, url.searchParams.get('prefer')), who(url))
     } catch (e) {
+      if (e instanceof TakenError) return taken(res, e)
       return send(res, 502, { error: 'Bu kanal şu an açılmıyor', detail: turkish(e) })
     }
-    res.writeHead(302, { location: `/hls/e/${opened.entryId}/index.m3u8`, 'cache-control': 'no-store', 'access-control-allow-origin': '*' }).end()
+    const s = who(url).token
+    res.writeHead(302, {
+      location: `/hls/e/${opened.entryId}/index.m3u8${s ? `?s=${encodeURIComponent(s)}` : ''}`,
+      'cache-control': 'no-store', 'access-control-allow-origin': '*',
+    }).end()
   })
 
-  on('GET', /^\/hls\/e\/(\d+)\/([A-Za-z0-9_.-]+)$/, async (_req, res, _url, [id, file]) => {
+  on('GET', /^\/hls\/e\/(\d+)\/([A-Za-z0-9_.-]+)$/, async (_req, res, url, [id, file]) => {
     const entryId = Number(id)
-    let dir: string
-    try {
-      dir = await relay.ensureHls(entryId)
-    } catch (e) {
-      return send(res, 502, { error: 'Bu kanal şu an açılmıyor', detail: turkish(e) })
+    let dir: string | null
+    if (file !== 'index.m3u8') {
+      // Only the playlist may start a stream; a stray request for a segment never does.
+      dir = relay.hlsDirOf(entryId)
+      if (!dir) return send(res, 404, { error: 'Parça bulunamadı' })
+    } else {
+      try {
+        dir = await relay.ensureHls(entryId, who(url))
+      } catch (e) {
+        if (e instanceof TakenError) return taken(res, e)
+        return send(res, 502, { error: 'Bu kanal şu an açılmıyor', detail: turkish(e) })
+      }
     }
     relay.hlsTouch(entryId)
     if (file === 'index.m3u8' && !(await relay.waitForPlaylist(dir))) return send(res, 504, { error: 'Yayın hazırlanamadı' })
@@ -536,7 +579,7 @@ export function createApp(deps: AppDeps): Server {
     createReadStream(path).pipe(res)
   })
 
-  const vod: Handler = (req, res, _url, [kind, id, ext]) => relay.serveVod(kind === 'movie' ? 'movie' : 'episode', id, ext.toLowerCase(), req, res)
+  const vod: Handler = (req, res, url, [kind, id, ext]) => relay.serveVod(kind === 'movie' ? 'movie' : 'episode', id, ext.toLowerCase(), req, res, who(url))
   on('GET', /^\/vod\/(movie|episode)\/(\d+)\.([A-Za-z0-9]{2,5})$/, vod)
   on('HEAD', /^\/vod\/(movie|episode)\/(\d+)\.([A-Za-z0-9]{2,5})$/, vod)
 

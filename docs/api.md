@@ -111,12 +111,37 @@ type PlayItem = {
 * `GET /live/e/<version>.ts` plays exactly one version, no fallback.
 * A live stream begins with a burst (about `cushionSeconds` of video at once) and then continues in
   real time. Do not skip to the newest data: that burst is the protection against stalls.
-* Only one thing can be fetched from the provider at a time (for this account). Starting a new
-  channel or film ends whatever was playing on other screens: their stream simply ends. A screen
-  whose stream ended because another screen took over should show that plainly, not retry at once.
-  The same channel on two screens is fine: they share the one connection.
+* The same channel on two screens is fine: they share the one connection.
 * Films: `/vod/...` supports `Range`; seeking works. The first request after live may take up to
   4 s (the provider's own delay); later seeks about 1 s.
+
+### Who gets the connection (read this before writing a player)
+
+The provider allows one stream at a time for this account. Starting a channel or film on one
+screen therefore ends what another screen was playing. The rule is: **the newest decision by a
+person wins, and an automatic retry never does.** The server enforces it; a screen must cooperate:
+
+1. Every time a person starts something on this screen (a press, a tap, or a `play` command that
+   arrived for this screen), make a new random token (8+ characters) and append it to the stream
+   address as `s=<token>`: `/live/c/trt-1.ts?prefer=15&s=k3j9x2ab`, `/vod/movie/501.mkv?s=k3j9x2ab`,
+   `/hls/c/trt-1/index.m3u8?prefer=15&s=k3j9x2ab`.
+2. Use the **same** token for everything automatic that follows from that start: watchdog reloads,
+   reconnects, playlist polls, byte-range requests, a change of version after a failure.
+3. When another screen takes the connection:
+   * every screen receives the event `taken` (see below) at once;
+   * the stream of the screen that lost simply ends;
+   * its requests with the old token answer **409**
+     `{ "error": "Bağlantı şu an başka bir ekranda", "code": "taken", "by": { "kind": "live", "id": "atv", "entryId": 21, "name": "ATV" } }`
+     (films: parts already fetched keep playing, the rest answers 409).
+   The screen must then stop retrying and say so: "ATV başka ekranda açıldı" with one action,
+   "Burada devam et", which starts again with a **new** token (and so takes the connection back).
+4. Before any automatic retry a player can ask `GET /api/stream/check?s=<token>` →
+   `{ "taken": false, "holding": [ { "kind": "live", "id": "trt-1", "entryId": 15, "name": "TRT 1" } ] }`.
+   `taken: true` means: do not retry, show the state above. (A `<video>` element cannot read the
+   409 of its own request, so use this or the `taken` event.)
+
+A stream address without `s` works (for VLC and the like) and may take the connection, but is
+refused for 30 seconds after it was itself taken over.
 
 ### `POST /api/play`
 "Play this on that screen." Used by the phone, by any screen for itself or another, and by the voice assistant.
@@ -169,6 +194,7 @@ Events on the stream (`event:` name, JSON `data:`):
 | `devices` | `Device[]` | Some screen connected, left, or changed what it plays. |
 | `favorites` | `{ kind, id, on }` | A favourite changed on another screen. |
 | `catalog` | counts | The catalog was refreshed: reload lists. |
+| `taken` | `{ lost: { kind, id, entryId?, name }, by: { kind, id, entryId?, name } }` | The stream `lost` had to give the provider connection to `by`. `kind` is `live` (then `id` is the channel id), `movie` or `episode`. A screen playing `lost` shows "… başka ekranda açıldı" instead of retrying. |
 
 ```ts
 type Command = { id: string; type: "play"|"stop"|"pause"|"resume"|"toggle"|"seek"|"next"|"prev"|"reload";

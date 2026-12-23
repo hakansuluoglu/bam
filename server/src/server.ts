@@ -1,0 +1,113 @@
+// Puts the parts together into one running server. `main.ts` starts it from the
+// environment; the demo and the end-to-end tests start it with their own settings.
+import { readFileSync } from 'node:fs'
+import type { Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { join } from 'node:path'
+import { Catalog } from './catalog/store.ts'
+import { Hub } from './control/hub.ts'
+import { createApp } from './http/app.ts'
+import { ProviderHolder } from './provider/holder.ts'
+import { USER_AGENT } from './provider/xtream.ts'
+import type { LiveOptions } from './relay/live.ts'
+import { Relay } from './relay/manager.ts'
+import type { VodOptions } from './relay/vod.ts'
+import { State } from './state.ts'
+
+export interface BamOptions {
+  /** 0 picks a free port. */
+  port: number
+  host?: string
+  /** Where the playlist link, catalog and cached pictures are kept. */
+  dataDir: string
+  /** Built web interface. */
+  webDir: string
+  /** Playlist link to use when none is saved yet. */
+  source?: string
+  appName?: string
+  hlsDir?: string
+  vodDir?: string
+  /** Cached pictures; may be shared between servers. */
+  imgDir?: string
+  ffmpeg?: string
+  live?: LiveOptions
+  vod?: Partial<VodOptions>
+  log?: (message: string) => void
+}
+
+export interface Bam {
+  port: number
+  base: string
+  server: Server
+  state: State
+  catalog: Catalog
+  hub: Hub
+  relay: Relay
+  provider: ProviderHolder
+  stop(): Promise<void>
+}
+
+export async function startBam(options: BamOptions): Promise<Bam> {
+  const log = options.log ?? (() => {})
+  const version = (() => {
+    try {
+      return String(JSON.parse(readFileSync(join(import.meta.dirname, '..', 'package.json'), 'utf8')).version ?? '0')
+    } catch {
+      return '0'
+    }
+  })()
+  let port = options.port
+
+  const state = new State(join(options.dataDir, 'state.json'))
+  const catalog = new Catalog()
+  const hub = new Hub(state)
+  const provider = new ProviderHolder(state, catalog, join(options.dataDir, 'catalog.json'), () => {
+    log(`catalog: ${JSON.stringify(catalog.counts())}`)
+    relay.gate.maxConnections = Math.max(1, provider.account?.maxConnections ?? 1)
+  })
+  const relay = new Relay({
+    liveUrl: (id) => provider.liveUrl(id),
+    vodUrl: (kind, id, ext) => provider.vodUrl(kind, id, ext),
+    userAgent: USER_AGENT,
+    selfBase: () => `http://127.0.0.1:${port}`,
+    hlsDir: options.hlsDir,
+    vodDir: options.vodDir ?? join(options.dataDir, 'vod'),
+    ffmpeg: options.ffmpeg,
+    live: options.live,
+    vod: options.vod,
+    log,
+  })
+
+  if (!state.data.source && options.source) {
+    state.data.source = options.source
+    state.flush()
+  }
+  provider.boot()
+
+  const server = createApp({
+    state, catalog, hub, relay, provider, webDir: options.webDir, dataDir: options.dataDir, imgDir: options.imgDir,
+    appName: options.appName ?? 'Bam', version, log,
+  })
+  // A stream is one endless response: the default timeouts for ordinary requests must not cut it.
+  server.requestTimeout = 0
+  server.headersTimeout = 30_000
+  server.keepAliveTimeout = 30_000
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(options.port, options.host ?? '0.0.0.0', resolve)
+  })
+  port = (server.address() as AddressInfo).port
+
+  let stopping: Promise<void> | null = null
+  const stop = () =>
+    (stopping ??= (async () => {
+      provider.stop()
+      hub.close()
+      await relay.closeAll()
+      state.flush()
+      server.closeAllConnections()
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    })())
+
+  return { port, base: `http://127.0.0.1:${port}`, server, state, catalog, hub, relay, provider, stop }
+}
