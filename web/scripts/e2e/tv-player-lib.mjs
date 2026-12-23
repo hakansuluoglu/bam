@@ -125,7 +125,7 @@ export async function playOn(base, device, body) {
   return res.body
 }
 
-/** The version id the relay is feeding for a live session key ("34623"), as a number. */
+/** The version id the relay is feeding for a live session key ("1234"), as a number. */
 export function entryOf(key) {
   return Number(String(key).replace(/^live:/, ''))
 }
