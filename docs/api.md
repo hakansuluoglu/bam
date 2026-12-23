@@ -47,13 +47,17 @@ channel several times in different qualities; those are its **versions**.
 ```ts
 type Channel = {
   id: string            // "bein-spor-1"
-  name: string          // "BeIN Spor 1"
+  name: string          // "BeIN Spor 1": ready to show (prefixes dropped, capitals calmed)
+  remark: string        // what the provider wrote in brackets, e.g. "Maç saati açık"; usually ""
+  country: string       // "Almanya" for a channel of another country, else ""
   logo: string          // "/img?u=..." or ""  (often missing: design for no logo)
   groups: string[]      // group ids this channel appears in
   favorite: boolean
   preferred: number     // version id that plays by default (household's last choice, else best working)
   variants: Array<{ id: number; label: string; tags: string[]; resting: boolean; measured: Measured | null }>
-  // label: "UHD", "RAW KUTU", "HD -2", or "" for a plain entry. Sorted, default first.
+  // label: ready to show and unique within the channel: "UHD", "RAW", "HD yedek", "Feed 10k",
+  //   "50 fps", or "Standart" for an entry without a version word. Sorted, default first.
+  // tags: the folded version words ("uhd", "raw", "50fps"), for logic; never shown.
   // resting: this version failed a moment ago and is skipped for a few minutes.
   // measured: what this version really is, learned the first time it played (labels lie:
   //   "UHD" is often 1080p). null until it has been played once: show "Henüz ölçülmedi".
@@ -64,12 +68,24 @@ type Movie  = { id: number; name: string; year: string; poster: string; group: s
                 rating: number; plot: string; genre: string; favorite: boolean; resume: number /* seconds */ }
 type Series = { id: number; name: string; year: string; poster: string; backdrop: string; group: string;
                 rating: number; plot: string; genre: string; favorite: boolean }
-type Group  = { id: string; kind: "live" | "movie" | "series"; name: string; count: number; hidden: boolean }
+type Group  = { id: string; kind: "live" | "movie" | "series"; name: string; count: number; hidden: boolean;
+                abroad: boolean }
 ```
+
+Names arrive ready to show; screens never tidy them. The server drops provider prefixes ("TR:",
+"YEREL |", "DE:"), calms capitals ("BEIN SPOR 1" → "BeIN Spor 1", "ULUSAL" → "Ulusal"), restores
+common Turkish letters, and leaves out provider notices and divider rows.
+
+**Live groups** come in the order of the provider's channel list, home groups first. A group that only
+repeats channels of an earlier one is not listed. Groups of another country's channels are merged
+into one entry per country (`abroad: true`, `id` like `"abroad:DE"`, `name` "Almanya") and come after
+the home groups: show them behind one "Yurt dışı" entry. The adult group ("Yetişkin", `hidden: true`)
+is last and only present when the `showHidden` setting is on. Any group id, `abroad:` ones included,
+works as `?group=`.
 
 | Request | Answer |
 |---|---|
-| `GET /api/groups?kind=live\|movie\|series` | `{ groups: Group[] }` in the provider's order |
+| `GET /api/groups?kind=live\|movie\|series` | `{ groups: Group[] }`; order as described above (films and series: the provider's order) |
 | `GET /api/channels?group=<id>&offset=0&limit=60` | `{ total, items: Channel[] }`. Without `group`: all channels. `?favorites=1`: favourites in the household's order. `limit` max 500. |
 | `GET /api/channels/<id>` | `Channel & { playing: LiveStats \| null }` |
 | `GET /api/movies?group=&offset=&limit=&sort=added\|name` | `{ total, items: Movie[] }`; `?favorites=1` |
@@ -165,7 +181,8 @@ refused for 30 seconds after it was itself taken over.
 Give exactly one of: `query` (free text, live channels), `channelId` (+ optional `variantId`,
 `remember: true` to make that version the household's choice), `movieId` (+ `position`),
 `episodeId` (+ `ext`, `name`, `label`, `seriesId`, `position`).
-`device`: a device id, or `"tv"` (default) for the household's television. `from`: who asks (a device id).
+`device`: a device id, or `"tv"` (default) for the household's television. `from`: who asks: screens send their device id; left out, the command counts as the voice assistant's
+(`"voice"`). The television uses it for the "Sesli komutla açıldı" / "Telefondan açıldı" line.
 
 200:
 ```json

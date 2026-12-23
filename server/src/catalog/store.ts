@@ -1,7 +1,8 @@
 // The household's catalog: what the provider offers, tidied up. Clients never see
 // the provider's raw list; they page and search this one.
+import { displayGroup, displayLabel, displayName, isNotice } from './display.ts'
 import { VARIANT_TAGS, fold, isNumeric, tokenize } from './text.ts'
-import { type CatalogIndex, type ResolveOptions, indexItems, resolve } from './resolve.ts'
+import { type CatalogIndex, type ResolveOptions, HEARD_AS, indexItems, resolve } from './resolve.ts'
 
 export type Kind = 'live' | 'movie' | 'series'
 
@@ -20,7 +21,7 @@ export interface LiveEntry {
 /** A version of a channel: the same programme in another quality or from another feed. */
 export interface Variant {
   id: number
-  /** "UHD", "RAW KUTU", "HD -2"; empty for an entry without any such word. */
+  /** As shown: "UHD", "RAW", "HD yedek", "Feed 10k"; "Standart" for an entry without any version word. */
   label: string
   tags: string[]
 }
@@ -28,7 +29,12 @@ export interface Variant {
 /** A channel as a person thinks of it: "BeIN Spor 1", with its versions. */
 export interface Channel {
   id: string
+  /** As shown: "BeIN Spor 1" (see display.ts). */
   name: string
+  /** What the provider wrote in brackets after the name, e.g. "Maç saati açık". */
+  remark: string
+  /** For another country's channel ("DE: ZDF" is shown as "ZDF"): the country in Turkish, else empty. */
+  country: string
   logo: string
   /** Position in the provider's order; lower comes first. */
   order: number
@@ -64,12 +70,16 @@ export interface Series {
 }
 
 export interface Group {
+  /** The provider's id, or `abroad:<code>` for all groups of one other country together. */
   id: string
   kind: Kind
+  /** As shown: "Ulusal", "BeIN Spor", "Almanya". */
   name: string
   count: number
   /** Adult groups stay out of sight until the owner asks for them. */
   hidden: boolean
+  /** Channels of another country: the screens fold these under one "Yurt dışı" entry. */
+  abroad: boolean
 }
 
 export interface CatalogData {
@@ -87,6 +97,9 @@ function slug(text: string): string {
 }
 
 /** Splits "BeIN Spor 1 UHD 50 FPS" into the channel name and the version words. */
+/** Names a provider misspells on some versions of a channel: those versions belong to the channel spelled right. */
+const SAME_AS: Record<string, string> = { nov: 'now' }
+
 export function splitName(name: string): { base: string; label: string } {
   const words = name.trim().split(/\s+/)
   const keep: string[] = []
@@ -111,7 +124,7 @@ export function splitName(name: string): { base: string; label: string } {
     }
   }
   // A name made only of version words ("4K", "HD 1") is a name, not a version.
-  if (keep.length === 0 || keep.every((w) => isNumeric(w))) return { base: name.trim(), label: '' }
+  if (keep.length === 0 || keep.every((w) => isNumeric(w) && w.length < 2)) return { base: name.trim(), label: '' }
   return { base: keep.join(' '), label: label.join(' ') }
 }
 
@@ -132,6 +145,8 @@ export class Catalog {
   private movieIndex: CatalogIndex<Movie> = indexItems<Movie>([])
   private seriesIndex: CatalogIndex<Series> = indexItems<Series>([])
   private groupList: Group[] = []
+  private rawGroups = new Map<string, { id: string; kind: Kind; name: string; count: number; hidden: boolean }>()
+  private abroadGroups = new Map<string, string[]>()
 
   load(data: CatalogData): void {
     this.data = data
@@ -160,21 +175,34 @@ export class Catalog {
     this.channelOfEntry = new Map()
     this.liveIndex.entries.forEach((indexed, order) => {
       const entry = indexed.item
+      // Provider notices and divider rows are not channels.
+      if (isNotice(entry.name)) return
       const { base, label } = splitName(entry.name)
-      let channel = byKey.get(indexed.baseKey)
+      const key = SAME_AS[indexed.baseKey] ?? indexed.baseKey
+      let channel = byKey.get(key)
       if (!channel) {
         let id = slug(base) || `ch-${entry.id}`
         if (ids.has(id)) id = `${id}-${entry.id}`
         ids.add(id)
-        channel = { id, name: base, logo: entry.logo, order, groups: [], variants: [] }
-        byKey.set(indexed.baseKey, channel)
+        const shown = displayName(base)
+        channel = { id, name: shown.name, remark: shown.remark, country: shown.country, logo: entry.logo, order, groups: [], variants: [] }
+        byKey.set(key, channel)
         this.channels.push(channel)
       }
       if (!channel.logo && entry.logo) channel.logo = entry.logo
       if (!channel.groups.includes(entry.groupId)) channel.groups.push(entry.groupId)
-      channel.variants.push({ id: entry.id, label, tags: indexed.tags })
+      channel.variants.push({ id: entry.id, label: displayLabel(label), tags: indexed.tags })
       this.channelOfEntry.set(entry.id, channel)
     })
+    // Two versions of a channel must not carry the same label: the second "HD" becomes "HD 2".
+    for (const channel of this.channels) {
+      const seen = new Map<string, number>()
+      for (const v of channel.variants) {
+        const n = (seen.get(v.label) ?? 0) + 1
+        seen.set(v.label, n)
+        if (n > 1) v.label = `${v.label} ${n}`
+      }
+    }
     this.channelById = new Map(this.channels.map((c) => [c.id, c]))
   }
 
@@ -183,17 +211,70 @@ export class Catalog {
     for (const c of this.channels) for (const g of c.groups) count.set(`live:${g}`, (count.get(`live:${g}`) ?? 0) + 1)
     for (const m of this.data.movies) count.set(`movie:${m.groupId}`, (count.get(`movie:${m.groupId}`) ?? 0) + 1)
     for (const s of this.data.series) count.set(`series:${s.groupId}`, (count.get(`series:${s.groupId}`) ?? 0) + 1)
-    this.groupList = this.data.groups
-      .map((g) => ({ ...g, count: count.get(`${g.kind}:${g.id}`) ?? 0, hidden: ADULT.test(g.name) }))
+    // Live groups in the order their channels come in the provider's list (its category list is in another,
+    // less sensible order); film and series categories as the provider lists them.
+    const firstSeen = new Map<string, number>()
+    this.data.live.forEach((e, i) => {
+      if (!firstSeen.has(e.groupId)) firstSeen.set(e.groupId, i)
+    })
+    const listed = this.data.groups
+      .map((g, i) => ({ ...g, count: count.get(`${g.kind}:${g.id}`) ?? 0, hidden: ADULT.test(g.name), at: g.kind === 'live' ? (firstSeen.get(g.id) ?? 1e9) : i }))
       .filter((g) => g.count > 0)
+      .sort((a, b) => (a.kind === b.kind && a.kind === 'live' ? a.at - b.at : 0))
+    this.rawGroups = new Map(listed.map((g) => [`${g.kind}:${g.id}`, g]))
+
+    // A live group whose every channel already appeared in an earlier group adds nothing ("ULUSAL 4K"
+    // holds the RAW and 4K versions of the channels in "ULUSAL"): it is not listed.
+    const seenChannels = new Set<Channel>()
+    const covered = new Set<string>()
+    for (const g of listed) {
+      if (g.kind !== 'live') continue
+      const members = this.channels.filter((c) => c.groups.includes(g.id))
+      if (members.length > 0 && members.every((c) => seenChannels.has(c))) covered.add(g.id)
+      for (const c of members) seenChannels.add(c)
+    }
+
+    // Groups of one other country are listed together, once, under the country's name.
+    this.abroadGroups = new Map()
+    const out: Group[] = []
+    const adult: Group[] = []
+    for (const g of listed) {
+      if (g.kind === 'live' && covered.has(g.id)) continue
+      const shown = displayGroup(g.name, g.kind)
+      if (shown.code && !g.hidden) {
+        const id = `abroad:${shown.code === 'USA' ? 'US' : shown.code === 'FIN' ? 'FI' : shown.code}`
+        let ids = this.abroadGroups.get(id)
+        if (!ids) {
+          this.abroadGroups.set(id, (ids = []))
+          out.push({ id, kind: 'live', name: shown.name, count: 0, hidden: false, abroad: true })
+        }
+        ids.push(g.id)
+        continue
+      }
+      const group: Group = { id: g.id, kind: g.kind, name: shown.name, count: g.count, hidden: g.hidden, abroad: false }
+      if (g.hidden && g.kind === 'live') adult.push(group)
+      else out.push(group)
+    }
+    for (const g of out) {
+      if (!g.abroad) continue
+      const ids = this.abroadGroups.get(g.id)!
+      g.count = this.channels.filter((c) => c.groups.some((x) => ids.includes(x))).length
+    }
+    // Home groups first, then the other countries, then (only when asked for) the adult group.
+    this.groupList = [...out.filter((g) => !g.abroad), ...out.filter((g) => g.abroad), ...adult]
   }
 
   groups(kind: Kind, includeHidden = false): Group[] {
     return this.groupList.filter((g) => g.kind === kind && (includeHidden || !g.hidden))
   }
 
+  /** Provider group ids behind a listed group id (`abroad:DE` stands for several). */
+  private memberGroups(id: string): string[] {
+    return this.abroadGroups.get(id) ?? [id]
+  }
+
   private hiddenGroupIds(kind: Kind): Set<string> {
-    return new Set(this.groupList.filter((g) => g.kind === kind && g.hidden).map((g) => g.id))
+    return new Set([...this.rawGroups.values()].filter((g) => g.kind === kind && g.hidden).map((g) => g.id))
   }
 
   channel(id: string): Channel | undefined {
@@ -218,8 +299,9 @@ export class Catalog {
 
   listChannels(opts: { group?: string; offset?: number; limit?: number; includeHidden?: boolean } = {}): Page<Channel> {
     const hidden = opts.includeHidden ? new Set<string>() : this.hiddenGroupIds('live')
+    const members = opts.group ? this.memberGroups(opts.group) : []
     const all = this.channels.filter((c) =>
-      opts.group ? c.groups.includes(opts.group) : !c.groups.every((g) => hidden.has(g)),
+      opts.group ? c.groups.some((g) => members.includes(g)) : !c.groups.every((g) => hidden.has(g)),
     )
     return page(all, opts.offset, opts.limit)
   }
@@ -245,9 +327,16 @@ export class Catalog {
    * recently failed, `preferred` the version the household last chose for a channel.
    */
   findChannel(query: string, options: ResolveOptions & { preferred?: (channel: Channel) => number | undefined; includeHidden?: boolean } = {}) {
-    const result = resolve(this.liveIndex, query, { ...options, limit: (options.limit ?? 5) + 10 })
+    let result = resolve(this.liveIndex, query, { ...options, limit: (options.limit ?? 5) + 10 })
     const hidden = options.includeHidden ? new Set<string>() : this.hiddenGroupIds('live')
-    const askedForVersion = tokenize(query).some((t) => VARIANT_TAGS.has(t) || t === 'ham')
+    const wanted = tokenize(query).map((t) => HEARD_AS[t] ?? t).filter((t) => VARIANT_TAGS.has(t))
+    const askedForVersion = wanted.length > 0
+    // A version no entry of that name carries ("now raw") finds nothing: look for the channel alone,
+    // then for the version among everything that belongs to it.
+    if (!result.best && askedForVersion) {
+      const bare = tokenize(query).filter((t) => !VARIANT_TAGS.has(HEARD_AS[t] ?? t)).join(' ')
+      if (bare) result = resolve(this.liveIndex, bare, { ...options, limit: (options.limit ?? 5) + 10 })
+    }
     const out: Array<{ channel: Channel; variant: Variant; score: number }> = []
     for (const match of [result.best, ...result.alternatives]) {
       if (!match) continue
@@ -258,6 +347,11 @@ export class Catalog {
       const sticky = options.preferred?.(channel)
       if (!askedForVersion && sticky !== undefined && !options.avoid?.has(sticky)) {
         variant = channel.variants.find((v) => v.id === sticky) ?? variant
+      }
+      // The version asked for may sit under a misspelt name the text did not match ("NOV 4K" for "now 4k").
+      if (wanted.length > 0 && !wanted.every((t) => variant.tags.includes(t))) {
+        const exact = channel.variants.find((v) => wanted.every((t) => v.tags.includes(t)) && !options.avoid?.has(v.id))
+        if (exact) variant = exact
       }
       out.push({ channel, variant, score: match.score })
     }

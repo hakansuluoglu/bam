@@ -69,7 +69,7 @@ const QUERY_NOISE = new Set([
 ])
 
 /** What speech recognition tends to write for a quality label that is not a Turkish word. */
-const HEARD_AS: Record<string, string> = { ham: 'raw', rov: 'raw', rav: 'raw', row: 'raw', ro: 'raw', rof: 'raw' }
+export const HEARD_AS: Record<string, string> = { ham: 'raw', rov: 'raw', rav: 'raw', row: 'raw', ro: 'raw', rof: 'raw' }
 
 const TAG_SYNONYMS: Record<string, string[]> = {
   '4k': ['uhd'],
@@ -118,8 +118,9 @@ export function indexItems<T extends NamedItem>(items: T[]): CatalogIndex<T> {
     if (backup) tokens.push(backup)
     const remarks = remarkTokens(name)
     const base = tokens.filter((t) => !VARIANT_TAGS.has(t))
-    // A name made only of tag words ("4K", "HD 1") keeps them as its identity.
-    const useAll = base.length === 0 || base.every(isNumeric)
+    // A name made only of tag words ("4K", "HD 1") keeps them as its identity. A longer number is a
+    // channel of its own ("360 HD" and "360 4K" are both the channel "360").
+    const useAll = base.length === 0 || base.every((t) => isNumeric(t) && t.length < 2)
     return {
       item,
       tokens,
