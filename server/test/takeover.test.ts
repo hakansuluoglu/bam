@@ -2,11 +2,11 @@
 // automatic retries must never take the connection back.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { chmodSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { chmodSync, cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { type Bam, startBam } from '../src/server.ts'
+import { type Bam, type BamOptions, startBam } from '../src/server.ts'
 import { Relay, TakenError } from '../src/relay/manager.ts'
 import { type FakeCatalog, type FakeProvider, startFakeProvider } from './helpers/fake-provider.ts'
 
@@ -24,10 +24,10 @@ const catalog: FakeCatalog = {
   series: [],
 }
 
-async function setup(fake: Parameters<typeof startFakeProvider>[0] = {}): Promise<{ bam: Bam; provider: FakeProvider; dir: string; done: () => Promise<void> }> {
+async function setup(fake: Parameters<typeof startFakeProvider>[0] = {}, extra: Partial<BamOptions> = {}): Promise<{ bam: Bam; provider: FakeProvider; dir: string; done: () => Promise<void> }> {
   const provider = await startFakeProvider({ catalog, ...fake })
   const dir = mkdtempSync(join(tmpdir(), 'bam-takeover-'))
-  const bam = await startBam({ port: 0, host: '127.0.0.1', dataDir: dir, webDir: join(dir, 'web'), hlsDir: join(dir, 'hls'), tokens: 'open' })
+  const bam = await startBam({ port: 0, host: '127.0.0.1', dataDir: dir, webDir: join(dir, 'web'), hlsDir: join(dir, 'hls'), tokens: 'open', ...extra })
   const res = await fetch(`${bam.base}/api/source`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ url: `${provider.base}/get.php?username=demo&password=demo&type=m3u_plus` }),
@@ -526,4 +526,223 @@ test('a film whose copy cannot be made leaves the film that plays alone', async 
   } finally {
     await done()
   }
+})
+
+// --- streams that ended by themselves ---------------------------------------------------------------
+//
+// A token whose stream ended without anybody taking it over (the provider stopped, or the screen left
+// and the connection was closed after the linger) is "retired": it may join what plays or use a free
+// connection, so a television recovers on its own after an outage, but it never pushes out a stream
+// somebody started meanwhile.
+
+/** One request of a player, without retries: its status, and the bytes for as long as it lasts. */
+function request(url: string) {
+  const s = { status: 0, bytes: 0, ended: false }
+  const abort = new AbortController()
+  const finished = (async () => {
+    try {
+      const res = await fetch(url, { signal: abort.signal })
+      s.status = res.status
+      for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) s.bytes += chunk.length
+    } catch {
+      // cut off
+    }
+    s.ended = true
+  })()
+  return { s, stop: async () => { abort.abort(); await finished } }
+}
+
+const check = (bam: Bam, token: string) => fetch(`${bam.base}/api/stream/check?s=${encodeURIComponent(token)}`).then((r) => r.json() as Promise<any>)
+
+/** What a refused request says: its status and the stream it names. */
+async function refusal(url: string): Promise<{ status: number; code?: string; by?: any }> {
+  const res = await fetch(url, { redirect: 'manual' })
+  // Anything else may be an endless stream: it is not read.
+  if (res.status !== 409) {
+    await res.body?.cancel()
+    return { status: res.status }
+  }
+  const body = (await res.json()) as any
+  return { status: res.status, code: body.code, by: body.by }
+}
+
+/** A provider fetch that answers 503 for the entries in `silent`, like a panel that stopped sending one channel. */
+function silencer() {
+  const silent = new Set<number>()
+  const fetchFn = (async (url: string, init: RequestInit) =>
+    silent.has(Number(/\/(\d+)\.ts$/.exec(String(url))?.[1])) ? new Response('down', { status: 503 }) : fetch(url, init)) as typeof fetch
+  return { silent, fetch: fetchFn }
+}
+
+test('a screen whose channel the provider stopped cannot take the connection from a channel started after it', async () => {
+  const panel = silencer()
+  const { bam, provider, done } = await setup({}, { live: { giveUpMs: 1500, lingerMs: 300, fetch: panel.fetch } })
+  try {
+    const tv = request(`${bam.base}/live/c/trt-1.ts?prefer=11&s=tv-a1`)
+    await until('the television to be watching', () => tv.s.bytes > 0)
+    // The provider stops sending TRT 1 (both versions): the server gives the channel up by itself.
+    panel.silent.add(11).add(12)
+    provider.drop()
+    await until('the channel to be given up', () => tv.s.ended && bam.relay.gate.holding().length === 0)
+    // Nobody holds the connection, so the television is not told "on another screen": it keeps trying.
+    assert.equal((await check(bam, 'tv-a1')).taken, false)
+    panel.silent.clear()
+
+    // Someone deliberately starts ATV on the phone.
+    const phone = screen(`${bam.base}/live/c/atv.ts?prefer=21&s=phone-a1`)
+    await until('the phone to be watching', () => phone.bytes > 0)
+    // The television's next automatic reload, with the token of the start that ended, is refused...
+    for (const url of [`${bam.base}/live/c/trt-1.ts?prefer=11&s=tv-a1`, `${bam.base}/live/e/12.ts?s=tv-a1`, `${bam.base}/hls/c/trt-1/index.m3u8?prefer=11&s=tv-a1`]) {
+      const r = await refusal(url)
+      assert.deepEqual([r.status, r.code, r.by?.id], [409, 'taken', 'atv'], url)
+    }
+    // ...and stream/check says so, so that it stops and shows "ATV başka ekranda açıldı".
+    const told = await check(bam, 'tv-a1')
+    assert.equal(told.taken, true)
+    assert.equal(told.holding[0].id, 'atv')
+    const before = phone.bytes
+    await until('the phone to play on', () => phone.bytes > before)
+    assert.deepEqual(phone.seen, [200])
+    assert.equal(phone.ended, 0)
+    assert.deepEqual(bam.relay.gate.holding(), ['live:21'])
+    assert.equal((await check(bam, 'phone-a1')).taken, false)
+
+    // The phone leaves. With the connection free again, the television's reload is welcome: it
+    // recovers by itself, as it would after an outage with nobody else watching.
+    await phone.stop()
+    await until('the connection to be free', () => bam.relay.gate.holding().length === 0)
+    assert.equal((await check(bam, 'tv-a1')).taken, false)
+    const back = request(`${bam.base}/live/c/trt-1.ts?prefer=11&s=tv-a1`)
+    await until('the television to be watching again', () => back.s.bytes > 0)
+    assert.equal(back.s.status, 200)
+    await back.stop()
+  } finally {
+    await done()
+  }
+})
+
+test('a screen that left, and whose channel was closed after it, cannot take the connection back either', async () => {
+  const { bam, done } = await setup({}, { live: { lingerMs: 300 } })
+  try {
+    const tv = request(`${bam.base}/live/c/trt-1.ts?prefer=11&s=tv-b1`)
+    await until('the television to be watching', () => tv.s.bytes > 0)
+    // Switched to another input: its player lets go, and the channel is closed after the linger.
+    await tv.stop()
+    await until('the channel to be closed', () => bam.relay.gate.holding().length === 0)
+    assert.equal((await check(bam, 'tv-b1')).taken, false)
+    const phone = screen(`${bam.base}/live/c/atv.ts?prefer=21&s=phone-b1`)
+    await until('the phone to be watching', () => phone.bytes > 0)
+    // Back on the television's input, its player picks its channel up again with the same token.
+    const told = await check(bam, 'tv-b1')
+    assert.equal(told.taken, true)
+    assert.equal(told.holding[0].id, 'atv')
+    const r = await refusal(`${bam.base}/live/c/trt-1.ts?prefer=11&s=tv-b1`)
+    assert.deepEqual([r.status, r.code, r.by?.id], [409, 'taken', 'atv'])
+    const before = phone.bytes
+    await until('the phone to play on', () => phone.bytes > before)
+    assert.deepEqual(phone.seen, [200])
+    assert.equal(phone.ended, 0)
+    assert.deepEqual(bam.relay.gate.holding(), ['live:21'])
+    // A person pressing play on the television again is a new decision, and wins.
+    const again = request(`${bam.base}/live/c/trt-1.ts?prefer=11&s=tv-b2`)
+    await until('the television to have the channel back', () => again.s.bytes > 0 && bam.relay.taken('phone-b1').taken)
+    await phone.stop()
+    await again.stop()
+  } finally {
+    await done()
+  }
+})
+
+test('a film paused on the phone is protected the same way from a television coming back to its channel', async () => {
+  const { bam, done } = await setup({ filmSize: 4 * 1024 * 1024 }, { live: { lingerMs: 300 } })
+  try {
+    const tv = request(`${bam.base}/live/c/trt-1.ts?prefer=11&s=tv-f1`)
+    await until('the television to be watching', () => tv.s.bytes > 0)
+    await tv.stop()
+    await until('the channel to be closed', () => bam.relay.gate.holding().length === 0)
+    // The phone starts a film, watches the beginning, and pauses it.
+    const film = await fetch(`${bam.base}/vod/movie/501.mkv?s=phone-f1`, { headers: { range: 'bytes=0-65535' } })
+    assert.equal(film.status, 206)
+    await film.arrayBuffer()
+    // The television comes back to its channel.
+    const told = await check(bam, 'tv-f1')
+    assert.equal(told.taken, true)
+    assert.deepEqual([told.holding[0].kind, told.holding[0].id], ['movie', '501'])
+    const r = await refusal(`${bam.base}/live/c/trt-1.ts?prefer=11&s=tv-f1`)
+    assert.deepEqual([r.status, r.code, r.by?.kind, r.by?.id], [409, 'taken', 'movie', '501'])
+    // The film is still the phone's: it goes on where it was paused.
+    assert.equal((await check(bam, 'phone-f1')).taken, false)
+    const at = 3 * 1024 * 1024
+    const more = await fetch(`${bam.base}/vod/movie/501.mkv?s=phone-f1`, { headers: { range: `bytes=${at}-${at + 9999}` } })
+    assert.equal(more.status, 206)
+    await more.arrayBuffer()
+  } finally {
+    await done()
+  }
+})
+
+test('after a restart, a token from before it cannot push out a stream started after it', async () => {
+  const provider = await startFakeProvider({ catalog })
+  const dir = mkdtempSync(join(tmpdir(), 'bam-restart-'))
+  const copy = mkdtempSync(join(tmpdir(), 'bam-restart-copy-'))
+  // This server's own key, as a household's screens use it (no `tokens: 'open'`).
+  const start = (dataDir: string) => startBam({ port: 0, host: '127.0.0.1', dataDir, webDir: join(dataDir, 'web'), hlsDir: join(dataDir, 'hls'), live: { lingerMs: 300 } })
+  const json = async (bam: Bam, path: string, body?: object) =>
+    (await fetch(`${bam.base}${path}`, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {})).json() as Promise<any>
+  let bam = await start(dir)
+  try {
+    await json(bam, '/api/source', { url: `${provider.base}/get.php?username=demo&password=demo&type=m3u_plus` })
+    const key = (await json(bam, '/api/devices/register', { kind: 'tv' })).key as string
+    const tvToken = `${key}.tvbefore01`
+    const tv = request(`${bam.base}/live/c/trt-1.ts?prefer=11&s=${tvToken}`)
+    await until('the television to be watching', () => tv.s.bytes > 0)
+    // What a power cut would leave: the folder as it is while the television still plays.
+    const has = (file: string, text: string) => existsSync(join(dir, file)) && readFileSync(join(dir, file), 'utf8').includes(text)
+    await until('the folder to hold the key, the catalogue and the token', () => has('state.json', key) && existsSync(join(dir, 'catalog.json')) && has('tokens.json', tvToken))
+    cpSync(dir, copy, { recursive: true })
+    await tv.stop()
+    await bam.stop()
+
+    bam = await start(copy)
+    assert.equal((await json(bam, '/api/devices/register', { kind: 'phone' })).key, key)
+    await until('the catalogue to be back', async () => (await fetch(`${bam.base}/api/channels/atv`)).status === 200)
+    const phone = screen(`${bam.base}/live/c/atv.ts?prefer=21&s=${key}.phoneafter01`)
+    await until('the phone to be watching', () => phone.bytes > 0)
+    // The television reconnects on its own with the token it had before the restart.
+    assert.equal((await check(bam, tvToken)).taken, true)
+    const r = await refusal(`${bam.base}/live/c/trt-1.ts?prefer=11&s=${tvToken}`)
+    assert.deepEqual([r.status, r.code, r.by?.id], [409, 'taken', 'atv'])
+    const before = phone.bytes
+    await until('the phone to play on', () => phone.bytes > before)
+    assert.deepEqual(phone.seen, [200])
+    assert.deepEqual(bam.relay.gate.holding(), ['live:21'])
+    await phone.stop()
+  } finally {
+    await bam.stop()
+    await provider.close()
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(copy, { recursive: true, force: true })
+  }
+})
+
+test('the tokens of ended streams are kept for a day after their last use, and no longer', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bam-tokens-'))
+  const file = join(dir, 'tokens.json')
+  const now = Date.now()
+  writeFileSync(file, JSON.stringify({ tokens: [['old-1', 'live:1', now - 25 * 3600_000, 1], ['new-1', 'live:1', now - 3600_000, 1], ['odd-1', 5, now, 1], 'junk'] }))
+  const relay = new Relay({ liveUrl: () => undefined, vodUrl: () => undefined, userAgent: 'test', selfBase: () => 'http://127.0.0.1:1', tokensFile: file })
+  try {
+    assert.equal(relay.taken('new-1').taken, true)
+    assert.equal(relay.taken('old-1').taken, false)
+    assert.equal(relay.taken('odd-1').taken, false)
+  } finally {
+    await relay.closeAll()
+  }
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).tokens.map((row: unknown[]) => row[0]), ['new-1'])
+  // A damaged file costs nothing but what it held.
+  writeFileSync(file, '{"tokens": [[')
+  const again = new Relay({ liveUrl: () => undefined, vodUrl: () => undefined, userAgent: 'test', selfBase: () => 'http://127.0.0.1:1', tokensFile: file })
+  assert.equal(again.taken('new-1').taken, false)
+  await again.closeAll()
+  rmSync(dir, { recursive: true, force: true })
 })

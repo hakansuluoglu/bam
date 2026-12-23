@@ -74,6 +74,11 @@ const KINDS: readonly DeviceKind[] = ['tv', 'phone', 'desktop']
 // Long enough for a television to be switched on and the app to start; short enough that an old
 // request does not change the channel on someone who opens the app much later.
 const PENDING_TTL_MS = 3 * 60_000
+/** Screens report every 10 s while anything is on: a claim to be on air not repeated for this long is gone. */
+const STATE_MAX_AGE_MS = 25_000
+const ACTIVE: ReadonlySet<PlaybackState['status']> = new Set(['loading', 'playing', 'buffering', 'paused'])
+/** A screen nobody has seen for this long (a phone that was replaced, an old browser) is forgotten. */
+const FORGET_AFTER_MS = 14 * 86400_000
 
 export class Hub {
   private readonly state: State
@@ -81,27 +86,54 @@ export class Hub {
   private playback = new Map<string, PlaybackState>()
   /**
    * Play commands no screen has started yet, under `device:<id>` for one screen or `kind:<kind>` for
-   * whichever screen of that kind starts first. Each is handed over once, then forgotten everywhere.
+   * whichever screen of that kind starts first. Once one is handed over in a hello it belongs to that
+   * screen: it comes again in that screen's next hellos until it is confirmed, and never to another.
    */
   private waiting = new Map<string, Command>()
+  /** The screen each waiting command was handed over to in a hello: command id -> device id. */
+  private handedTo = new Map<string, string>()
   /** Play commands written to a screen (event stream or hello) that no screen has confirmed yet. */
   private unconfirmed = new Map<string, { command: Command; devices: Set<string>; waiters: Array<(ok: boolean) => void> }>()
   private heartbeat: NodeJS.Timeout
+  private sweeper: NodeJS.Timeout
+  private readonly stateMaxAgeMs: number
   /** Handed to every screen in `hello`: what its play tokens must start with (see State.tokenKey). */
   key = ''
+  /** Records never forgotten however long unseen (the server sets it: the television the app is installed on). */
+  keep: (devices: Device[]) => string[] = () => []
 
-  constructor(state: State) {
+  constructor(state: State, options: { stateMaxAgeMs?: number } = {}) {
     this.state = state
+    this.stateMaxAgeMs = options.stateMaxAgeMs ?? STATE_MAX_AGE_MS
     this.heartbeat = setInterval(() => {
       for (const set of this.streams.values()) for (const res of set) if (!res.destroyed) res.write(': ping\n\n')
     }, 15_000)
     this.heartbeat.unref?.()
+    // A screen whose report of stopping was lost, or that went quiet with its connection open (a television
+    // switched off at the wall), would otherwise look as if it played for ever.
+    this.sweeper = setInterval(() => {
+      let gone = false
+      for (const [id, playback] of this.playback) {
+        if (!this.current(playback)) {
+          this.playback.delete(id)
+          gone = true
+        }
+      }
+      if (gone) this.publishDevices()
+    }, Math.max(50, Math.min(5_000, Math.round(this.stateMaxAgeMs / 5))))
+    this.sweeper.unref?.()
   }
 
   close(): void {
     clearInterval(this.heartbeat)
+    clearInterval(this.sweeper)
     for (const set of this.streams.values()) for (const res of set) res.end()
     this.streams.clear()
+  }
+
+  /** Whether a report still says something: a claim to be on air counts only while the screen repeats it. */
+  private current(playback: PlaybackState): boolean {
+    return !ACTIVE.has(playback.status) || Date.now() - playback.at <= this.stateMaxAgeMs
   }
 
   /** The body of a registration as a screen sent it: anything that is not text is ignored. */
@@ -111,10 +143,27 @@ export class Hub {
     const id = typeof input.id === 'string' && /^[A-Za-z0-9_-]{4,64}$/.test(input.id) ? input.id : `${kind}-${randomUUID().slice(0, 8)}`
     const known = this.state.data.devices[id]
     const fallback = kind === 'tv' ? 'Televizyon' : kind === 'phone' ? 'Telefon' : 'Bilgisayar'
-    const name = typeof input.name === 'string' && input.name.trim() ? input.name.trim() : known?.name || fallback
-    this.state.data.devices[id] = { name: name.slice(0, 40), kind, seenAt: Date.now() }
+    const name = (typeof input.name === 'string' && input.name.trim() ? input.name.trim() : known?.name || fallback).slice(0, 40)
+    this.state.data.devices[id] = { name, kind, seenAt: Date.now() }
+    const forgot = this.forgetUnseen()
     this.state.save()
+    // Every connect registers again: only a new name (or records forgotten) is news for the other screens.
+    if (forgot || (known && known.name !== name)) this.publishDevices()
     return this.device(id)!
+  }
+
+  /** Drops the records of screens unseen for two weeks, except connected ones and those `keep` names. */
+  private forgetUnseen(): boolean {
+    const now = Date.now()
+    const kept = new Set(this.keep(this.devices()))
+    let forgot = false
+    for (const [id, d] of Object.entries(this.state.data.devices)) {
+      if (now - d.seenAt <= FORGET_AFTER_MS || this.streams.has(id) || kept.has(id)) continue
+      delete this.state.data.devices[id]
+      this.playback.delete(id)
+      forgot = true
+    }
+    return forgot
   }
 
   device(id: string): Device | undefined {
@@ -122,13 +171,14 @@ export class Hub {
     if (!Object.hasOwn(this.state.data.devices, id)) return undefined
     const known = this.state.data.devices[id]
     if (!known) return undefined
+    const playback = this.playback.get(id)
     return {
       id,
       name: known.name,
       kind: known.kind as DeviceKind,
       online: (this.streams.get(id)?.size ?? 0) > 0,
       seenAt: known.seenAt,
-      state: this.playback.get(id) ?? null,
+      state: playback && this.current(playback) ? playback : null,
     }
   }
 
@@ -176,6 +226,12 @@ export class Hub {
       set!.delete(res)
       if (set!.size === 0) {
         this.streams.delete(id)
+        // Seen until now: a screen that stayed connected for weeks must not count as unseen that long.
+        const record = this.state.data.devices[id]
+        if (record) {
+          record.seenAt = Date.now()
+          this.state.save()
+        }
         this.publishDevices()
       }
     })
@@ -185,37 +241,62 @@ export class Hub {
 
   /**
    * The play command a screen that just connected should start: the newest one still fresh among those
-   * kept for this screen and for its kind. Every one of them is forgotten, so a command for "the TV" is
-   * handed over in one hello only, and an older one cannot come back at the next reconnect. (The screen
-   * it was first written to may start it too, when that one is alive but had not confirmed it yet;
-   * keeping it from the next screen instead would leave a television that was really off without it.)
+   * kept for this screen and for its kind. The older ones are forgotten, so they cannot come back at the
+   * next reconnect. The one handed over is this screen's from now on: no other screen gets it, and this
+   * one gets it again in its next hellos until it confirms it (a hello the app threw away unread must
+   * not lose it). (The screen it was first written to may start it too, when that one is alive but had
+   * not confirmed it yet; keeping it from the next screen instead would leave a television that was
+   * really off without it.)
    */
   private takePending(id: string): Command | null {
     const kind = this.state.data.devices[id]?.kind
     const now = Date.now()
-    let command: Command | null = null
+    const found: Array<[string, Command]> = []
     for (const key of [`device:${id}`, `kind:${kind}`]) {
       const c = this.waiting.get(key)
-      this.waiting.delete(key)
-      if (c && now - c.at < PENDING_TTL_MS && (!command || c.at > command.at)) command = c
+      if (!c) continue
+      if (now - c.at >= PENDING_TTL_MS) this.drop(key)
+      // Handed over to another screen already: it stays that one's.
+      else if ((this.handedTo.get(c.id) ?? id) === id) found.push([key, c])
     }
-    // A caller may still be waiting for it to be confirmed: this screen's confirmation now counts too.
-    if (command) this.unconfirmed.get(command.id)?.devices.add(id)
+    let command: Command | null = null
+    for (const [, c] of found) if (!command || c.at > command.at) command = c
+    for (const [key, c] of found) if (c !== command) this.drop(key)
+    if (command) {
+      this.handedTo.set(command.id, id)
+      // A caller may still be waiting for it to be confirmed: this screen's confirmation now counts too.
+      this.unconfirmed.get(command.id)?.devices.add(id)
+    }
     return command
+  }
+
+  /** Drops the play command waiting under `key`. */
+  private drop(key: string): void {
+    const c = this.waiting.get(key)
+    if (!c) return
+    this.waiting.delete(key)
+    this.handedTo.delete(c.id)
   }
 
   /** Drops a waiting play command wherever it is kept. */
   private forget(commandId: string): void {
-    for (const [key, c] of this.waiting) if (c.id === commandId) this.waiting.delete(key)
+    for (const [key, c] of this.waiting) if (c.id === commandId) this.drop(key)
   }
 
   /** "Stop": drops every play command that `target` would start when it connects. */
   private cancel(target: Target): void {
     const kind = target.kind ?? target.device?.kind
-    if (kind) this.waiting.delete(`kind:${kind}`)
-    if (target.device) this.waiting.delete(`device:${target.device.id}`)
+    if (kind) this.drop(`kind:${kind}`)
+    if (target.device) this.drop(`device:${target.device.id}`)
     // "Stop the TV" is meant for every television, whichever record it was sent to.
-    if (target.kind) for (const d of this.devices()) if (d.kind === target.kind) this.waiting.delete(`device:${d.id}`)
+    if (target.kind) for (const d of this.devices()) if (d.kind === target.kind) this.drop(`device:${d.id}`)
+    // And a play already handed over to that screen must not come back in its next hello.
+    if (target.device) this.dropHandedTo(target.device.id)
+  }
+
+  /** Drops the waiting commands already handed over to the screen `deviceId`. */
+  private dropHandedTo(deviceId: string): void {
+    for (const [key, c] of this.waiting) if (this.handedTo.get(c.id) === deviceId) this.drop(key)
   }
 
   /**
@@ -227,11 +308,17 @@ export class Hub {
     const device = target.device
     if (full.type === 'play') {
       // The newest request wins: a play for a kind replaces what waited for that kind and for the screen
-      // it goes to now. What was asked of another screen by name (the bedroom's television) stays.
+      // it goes to now (also one already handed over to it). What was asked of another screen by name
+      // (the bedroom's television) stays.
+      if (device) this.dropHandedTo(device.id)
       if (target.kind) {
-        if (device) this.waiting.delete(`device:${device.id}`)
+        if (device) this.drop(`device:${device.id}`)
+        this.drop(`kind:${target.kind}`)
         this.waiting.set(`kind:${target.kind}`, full)
-      } else if (device) this.waiting.set(`device:${device.id}`, full)
+      } else if (device) {
+        this.drop(`device:${device.id}`)
+        this.waiting.set(`device:${device.id}`, full)
+      }
     } else if (full.type === 'stop') {
       this.cancel(target)
     }
@@ -253,10 +340,9 @@ export class Hub {
     // seconds), and counting it would drop a command the screen never saw.
     const item = playback.item
     if (item && playback.status !== 'idle') {
-      for (const [commandId, u] of this.unconfirmed) {
-        const asked = u.command.item
-        if (u.devices.has(id) && asked && asked.kind === item.kind && String(asked.id) === String(item.id)) this.confirm(id, commandId)
-      }
+      const same = (asked: PlayItem | undefined) => !!asked && asked.kind === item.kind && String(asked.id) === String(item.id)
+      for (const [commandId, u] of this.unconfirmed) if (u.devices.has(id) && same(u.command.item)) this.confirm(id, commandId)
+      for (const c of [...this.waiting.values()]) if (this.handedTo.get(c.id) === id && same(c.item)) this.confirm(id, c.id)
     }
     this.publishDevices()
   }
@@ -264,6 +350,8 @@ export class Hub {
   /** The screen says it received a command. */
   confirm(deviceId: string, commandId: string): void {
     const u = this.unconfirmed.get(commandId)
+    // Handed over in a hello while nothing waited for an answer (the screen was not connected when it was sent).
+    if (this.handedTo.get(commandId) === deviceId) this.forget(commandId)
     if (!u || !u.devices.has(deviceId)) return
     this.unconfirmed.delete(commandId)
     this.forget(commandId)
