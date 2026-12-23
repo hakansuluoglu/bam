@@ -22,12 +22,14 @@ function lower(word: string): string {
 
 /** One word of a name: capitals of four letters or more become a capitalised word. */
 export function tidyWord(input: string): string {
-  // Providers also write capitals with a small dotted i for effect ("MUZiK", "DiNLE"): that is still shouting.
-  const word = /i/.test(input) && input.replace(/i/g, 'İ') === input.replace(/i/g, 'İ').toUpperCase() && /[A-ZÇĞİÖŞÜ]{2}/.test(input) ? input.replace(/i/g, 'İ') : input
+  // Providers also write capitals with a small i for effect ("MUZiK", "BiLiM"): that is still shouting.
+  const dotted = input.replace(/i/g, 'İ').replace(/ı/g, 'I')
+  const capitals = input.replace(/[^A-ZÇĞİÖŞÜ]/g, '').length
+  const word = dotted !== input && dotted === dotted.toUpperCase() && capitals >= 2 ? dotted : input
   const plain = lower(word).replace(/ı/g, 'i')
   const shouted = word === word.toUpperCase()
   const fixed = CORRECT[plain]
-  if (fixed && shouted) return fixed
+  if (fixed && (shouted || plain === 'bein')) return fixed
   if (!shouted || /\d/.test(word)) return input // mixed case or a number in it: the provider meant it
   const letters = word.replace(/[^A-Za-zÇĞİÖŞÜçğıöşü]/g, '')
   const short = SHORT_WORDS.has(word)
@@ -36,7 +38,7 @@ export function tidyWord(input: string): string {
   // Each part of a hyphenated word is capitalised: D-SMART becomes D-Smart.
   const calm = word
     .split(/([-/&.])/)
-    .map((part) => (part.length > 1 ? part.charAt(0) + lower(part.slice(1)) : part))
+    .map((part) => (part.length > 1 && (short || VOWEL.test(part)) ? part.charAt(0) + lower(part.slice(1)) : part))
     .join('')
   // "HABERTURK", "POWERTURK": the commonest lost letter.
   return calm.replace(/turk$/, 'türk').replace(/^Turk(?=[a-z])/, 'Türk')

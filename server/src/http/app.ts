@@ -483,7 +483,7 @@ export function createApp(deps: AppDeps): Server {
       launched = await Promise.race([deps.tv.launch(), new Promise<boolean>((r) => setTimeout(() => r(false), 7000))])
     }
     const where = sent.device?.name ?? 'Televizyon'
-    const what = item.label && item.label !== 'Standart' && item.kind === 'live' ? `${item.name} ${item.label}` : item.name
+    const what = item.label && item.label !== 'Standart' && item.label !== 'Yedek' && item.kind === 'live' ? `${item.name} ${item.label}` : item.name
     send(res, 200, {
       ok: true,
       playing: item,

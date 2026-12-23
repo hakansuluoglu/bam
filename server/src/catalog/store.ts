@@ -194,13 +194,17 @@ export class Catalog {
       channel.variants.push({ id: entry.id, label: displayLabel(label), tags: indexed.tags })
       this.channelOfEntry.set(entry.id, channel)
     })
-    // Two versions of a channel must not carry the same label: the second "HD" becomes "HD 2".
+    // Two versions of a channel must not carry the same label: the second "HD" is the spare, "HD yedek".
     for (const channel of this.channels) {
-      const seen = new Map<string, number>()
+      const taken = new Set<string>()
       for (const v of channel.variants) {
-        const n = (seen.get(v.label) ?? 0) + 1
-        seen.set(v.label, n)
-        if (n > 1) v.label = `${v.label} ${n}`
+        let label = v.label
+        for (let n = 1; taken.has(label); n++) {
+          const spare = n === 1 ? 'yedek' : `yedek ${n}`
+          label = v.label === 'Standart' ? spare.charAt(0).toUpperCase() + spare.slice(1) : `${v.label} ${spare}`
+        }
+        taken.add(label)
+        v.label = label
       }
     }
     this.channelById = new Map(this.channels.map((c) => [c.id, c]))
