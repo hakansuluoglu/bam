@@ -27,8 +27,10 @@ import { focusNav, focusScreen } from './shell'
 // --- keys nobody on the screen used --------------------------------------------------------------
 
 const shellKeys: KeyHandler = (event: TvKeyEvent) => {
-  if (bootStore.get().unreachable && event.key === 'ok') {
-    readStatus()
+  if (bootStore.get().unreachable && (event.key === 'ok' || event.key === 'back')) {
+    // Only the band row is up: Tamam tries again, Geri leaves the app.
+    if (event.key === 'ok') readStatus()
+    else platformBack()
     return true
   }
   if (event.key === 'back') {
@@ -146,10 +148,12 @@ export function App() {
   const boot = useStore(bootStore)
   const settings = useStore(localSettings)
 
-  if (!boot.status) {
-    // Before the first answer there is only the page colour and the wordmark: no spinner.
-    return boot.unreachable ? <Unreachable /> : <><div className="tv-backdrop" /><div className="tv-wordmark">Bam</div></>
-  }
+  // The server out of reach, at start or later (status.ts): one row on the band instead of any
+  // screen, the player included, which keeps retrying underneath.
+  if (boot.unreachable) return <Unreachable />
+  // Before the first answer there is only the page colour and the wordmark: no spinner.
+  if (!boot.status) return <><div className="tv-backdrop" /><div className="tv-wordmark">Bam</div></>
+
 
   const name: ScreenName = route.name
   const browse = isBrowse(name)

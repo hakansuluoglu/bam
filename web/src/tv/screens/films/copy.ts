@@ -15,6 +15,8 @@ export const libraryCopy = {
   removeFromList: 'listemden çıkar',
   films: 'filmler',
   series: 'diziler',
+  /** Geri on a series page opened from Ara. */
+  search: 'arama',
   episodes: 'bölümler',
   toSeasons: 'sezonlar',
   watchNow: 'şimdi izle',

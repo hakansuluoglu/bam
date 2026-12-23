@@ -31,12 +31,14 @@ export interface SeriesPageProps {
   seriesId: number
   /** The category the series was opened from, for the way back and for the player's return. */
   groupKey: string
+  /** Opened from Ara with this query: Geri returns to the results, and the player's return keeps it. */
+  query?: string
   /** Back from the player: the season and episode that played. */
   startEpisode?: string
   onClose: () => void
 }
 
-export function SeriesPage({ seriesId, groupKey, startEpisode, onClose }: SeriesPageProps) {
+export function SeriesPage({ seriesId, groupKey, query, startEpisode, onClose }: SeriesPageProps) {
   const [detail, setDetail] = useState<SeriesDetail | null>(details[seriesId] || null)
   const [error, setError] = useState<Error | null>(null)
   const [round, setRound] = useState(0)
@@ -148,7 +150,7 @@ export function SeriesPage({ seriesId, groupKey, startEpisode, onClose }: Series
     const p = progressOf(ep)
     player.playEpisode(ep, { id: detail.id, name: detail.name, poster: detail.poster }, s.season, { position: isStarted(p) ? p.position : 0 })
     watchEpisode(ep.id, detail.id)
-    nav.remember('series', { groupId: groupKey, seriesId: detail.id, season: s.season, episodeId: ep.id })
+    nav.remember('series', { groupId: groupKey, seriesId: detail.id, season: s.season, episodeId: ep.id, query })
     // The "bam": the plate gives under the press, then the picture cuts in.
     setPressed((n) => n + 1)
     setTimeout(() => nav.go('player'), 90)
@@ -296,17 +298,18 @@ export function SeriesPage({ seriesId, groupKey, startEpisode, onClose }: Series
   else if (progress && isWatched(progress)) sub = libraryCopy.watched
   else if (progress && progress.duration) sub = runningTime(progress.duration)
 
+  const backTo = query ? libraryCopy.search : libraryCopy.series
   let hints: Hint[] = []
   if (countdown) hints = [{ cap: 'Tamam', text: libraryCopy.watchNow }, { cap: 'Geri', text: libraryCopy.cancel }]
-  else if (!detail && error) hints = [{ cap: 'Tamam', text: copy.retryHint }, { cap: 'Geri', text: libraryCopy.series }]
+  else if (!detail && error) hints = [{ cap: 'Tamam', text: copy.retryHint }, { cap: 'Geri', text: backTo }]
   else if (column === 'episode' && episode) {
     hints = [
       { cap: 'Tamam', text: started ? libraryCopy.resume : libraryCopy.watch },
       { cap: 'Sol', text: libraryCopy.toSeasons },
-      { cap: 'Geri', text: libraryCopy.series },
+      { cap: 'Geri', text: backTo },
     ]
-  } else if (column === 'season' && episode) hints = [{ cap: 'Tamam', text: libraryCopy.episodes }, { cap: 'Geri', text: libraryCopy.series }]
-  else hints = [{ cap: 'Geri', text: libraryCopy.series }]
+  } else if (column === 'season' && episode) hints = [{ cap: 'Tamam', text: libraryCopy.episodes }, { cap: 'Geri', text: backTo }]
+  else hints = [{ cap: 'Geri', text: backTo }]
 
   const plot = (episode && episode.plot) || (head ? head.plot : '')
   const col: Column = column === 'season' && seasons.length ? 'season' : 'episode'

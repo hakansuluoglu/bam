@@ -2,7 +2,9 @@
 // channels, grouped into sections named in a column on the left; the row on the band is the plate,
 // with its label and its value on one line. Sol and Sağ change a value that has arrows beside it,
 // Tamam acts (switches a value, refreshes the list, opens setup). Read-only facts for support sit at
-// the end, so the things a household changes come first.
+// the end, so the things a household changes come first; the ones only a helper reads (the LG app,
+// the player that opened the last channel, the browser) are one level down, behind Tamam on
+// "Ayrıntılar", and Geri closes that level.
 //
 // The household settings belong to the server and are the same on every screen; the two settings of
 // this television stay in this browser. The screen keeps its own copy of the status, so a value
@@ -86,6 +88,8 @@ export function SettingsScreen({ params }: ScreenProps<'settings'>) {
   const [syncError, setSyncError] = useState<string | null>(null)
   const [now, setNow] = useState(Date.now())
   const [index, setIndex] = useState(0)
+  /** The level of facts for support is open (Tamam on "Ayrıntılar"; Geri closes it). */
+  const [details, setDetails] = useState(false)
   const [still, setStill] = useState(true)
   const [pressed, setPressed] = useState(0)
   const alive = useRef(true)
@@ -255,7 +259,7 @@ export function SettingsScreen({ params }: ScreenProps<'settings'>) {
     section: 'tv',
     label: settingsCopy.engine,
     value: settingsCopy.engines[local.engine],
-    sub: forced ? settingsCopy.engineForced(settingsCopy.engines[forced]) : settingsCopy.tvSub,
+    sub: forced ? settingsCopy.engineForced[forced] : settingsCopy.tvSub,
     explain: settingsCopy.engineExplain[local.engine],
     choice: { at: Math.max(0, engines.indexOf(local.engine)), count: engines.length, pick: (at) => saveLocalSettings({ engine: engines[at] }) },
     hints: [{ cap: 'Tamam', text: settingsCopy.hints.change }],
@@ -350,20 +354,23 @@ export function SettingsScreen({ params }: ScreenProps<'settings'>) {
     rows.push({ key: 'app', section: 'support', label: settingsCopy.app, value: status.version || settingsCopy.unknown, hints: [] })
   }
 
+  // The facts only support asks for: one level down, opened with Tamam on the last row.
+  const inner: Row[] = []
+  const back: Hint[] = [{ cap: 'Geri', text: settingsCopy.hints.back }]
   const shellVersion = env.query('shell')
   const offered = tv && tv.shellVersion ? tv.shellVersion : ''
-  rows.push({
+  inner.push({
     key: 'shell',
-    section: 'support',
+    section: 'details',
     label: settingsCopy.shell,
     value: shellVersion || settingsCopy.shellNone,
     sub: !shellVersion ? settingsCopy.shellBrowser : offered && offered !== shellVersion ? settingsCopy.shellNewer(offered) : settingsCopy.shellApp,
-    hints: [],
+    hints: back,
   })
   const before = lastEngine()
-  rows.push({
+  inner.push({
     key: 'playing',
-    section: 'support',
+    section: 'details',
     label: settingsCopy.playing,
     value: snapshot.engine
       ? settingsCopy.playingEngines[snapshot.engine]
@@ -371,15 +378,15 @@ export function SettingsScreen({ params }: ScreenProps<'settings'>) {
     sub: snapshot.engine && snapshot.item
       ? settingsCopy.playingNow(snapshot.item.name)
       : before ? settingsCopy.playedLast(before.name) : undefined,
-    hints: [],
+    hints: back,
   })
-  rows.push({
+  inner.push({
     key: 'browser',
-    section: 'support',
+    section: 'details',
     label: settingsCopy.browser,
     value: env.chromium ? settingsCopy.chromium(env.chromium) : settingsCopy.unknown,
     sub: env.webos ? settingsCopy.onWebos : settingsCopy.onDesktop,
-    hints: [],
+    hints: back,
   })
 
   const installed = tv ? tv.installed : null
@@ -404,16 +411,38 @@ export function SettingsScreen({ params }: ScreenProps<'settings'>) {
     }
   }
 
-  const count = rows.length
-  const row: Row | undefined = rows[clamp(index, 0, count - 1)]
+  const openDetails = () => {
+    setDetails(true)
+    setStill(true)
+    setIndex(0)
+  }
+  rows.push({
+    key: 'details',
+    section: 'support',
+    label: settingsCopy.details,
+    value: '',
+    explain: settingsCopy.detailsExplain,
+    ok: openDetails,
+    hints: [{ cap: 'Tamam', text: settingsCopy.hints.show }],
+  })
+
+  const closeDetails = () => {
+    setDetails(false)
+    setStill(true)
+    setIndex(rows.length - 1)
+  }
+
+  const list = details ? inner : rows
+  const count = list.length
+  const row: Row | undefined = list[clamp(index, 0, count - 1)]
 
   // Land on the wanted row once it exists (the account rows come with the status).
   useEffect(() => {
     const want = wanted.current
     if (!want) return
     const at = want.indexOf('section:') === 0
-      ? rows.map((r) => r.section as string).indexOf(want.slice(8))
-      : rows.map((r) => r.key).indexOf(want)
+      ? list.map((r) => r.section as string).indexOf(want.slice(8))
+      : list.map((r) => r.key).indexOf(want)
     if (at >= 0) {
       wanted.current = ''
       setStill(true)
@@ -429,8 +458,9 @@ export function SettingsScreen({ params }: ScreenProps<'settings'>) {
 
   const rowKey = row ? row.key : ''
   useEffect(() => {
-    if (rowKey && !wanted.current) lastKey = rowKey
-  }, [rowKey])
+    // The level of facts is closed on every visit: coming back lands on its row.
+    if (rowKey && !wanted.current) lastKey = details ? 'details' : rowKey
+  }, [rowKey, details])
 
   // --- keys ----------------------------------------------------------------------------------------
 
@@ -483,6 +513,10 @@ export function SettingsScreen({ params }: ScreenProps<'settings'>) {
         case 'ok':
           act(row)
           return true
+        case 'back':
+          if (!details) return false
+          closeDetails()
+          return true
         default:
           return false
       }
@@ -530,15 +564,15 @@ export function SettingsScreen({ params }: ScreenProps<'settings'>) {
   // --- drawing -------------------------------------------------------------------------------------
 
   const drumRow = (i: number): DrumRow | null => {
-    const r = rows[i]
+    const r = list[i]
     return r ? { key: r.key, label: r.label, note: r.value || undefined } : null
   }
 
   // The first row of every other section carries the section's name; the band's section is drawn
   // by the screen itself, so a step inside one section does not cross-fade the same word.
   const sectionRow = (i: number): DrumRow | null => {
-    const r = rows[i]
-    if (!r || i === index || r.section === row.section || (i > 0 && rows[i - 1].section === r.section)) return null
+    const r = list[i]
+    if (!r || i === index || r.section === row.section || (i > 0 && list[i - 1].section === r.section)) return null
     return { key: `section:${r.section}`, label: settingsCopy.sections[r.section] }
   }
 
@@ -546,12 +580,13 @@ export function SettingsScreen({ params }: ScreenProps<'settings'>) {
   const choice = row.choice
   const lineClass = `settings-line settings-line--${lineStep(row.label, row.value, choice ? ARROWS : 0, fontsReady)}`
   const explain = row.explain || []
+  const listKey = details ? 'settings-details' : 'settings'
 
   return (
     <>
       <Band />
       <div className="settings-section" key={row.section}>{settingsCopy.sections[row.section]}</div>
-      <Drum kind="group" count={count} index={index} row={sectionRow} plateHere={false} still={still} listKey="settings" />
+      <Drum kind="group" count={count} index={index} row={sectionRow} plateHere={false} still={still} listKey={listKey} />
       <Drum
         kind="channel"
         count={count}
@@ -559,13 +594,13 @@ export function SettingsScreen({ params }: ScreenProps<'settings'>) {
         row={drumRow}
         plateHere={focused}
         still={still}
-        listKey="settings"
+        listKey={listKey}
         onPoint={(i) => {
           if (i !== null) pointed.current = i
         }}
         onPick={(i) => {
           moveTo(i, true)
-          if (rows[i]) act(rows[i])
+          if (list[i]) act(list[i])
         }}
         onTurn={(n) => moveTo(index + n, true)}
       />
