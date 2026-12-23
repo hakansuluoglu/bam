@@ -77,7 +77,7 @@ const DEFAULTS = {
   ringMs: 60_000,
   ringBytes: 256 * 1024 * 1024,
   joinBehindMs: 10_000,
-  stallMs: 7_000,
+  stallMs: 8_000,
   giveUpMs: 45_000,
   lingerMs: 20_000,
   connectTimeoutMs: 12_000,
@@ -504,11 +504,16 @@ export class LiveSession extends EventEmitter {
     if (this.viewers.size === 0 && this.active) this.armLinger()
   }
 
-  private armLinger(): void {
+  /** Keeps the provider connection for `ms` even with no viewer, for a screen that is about to start. */
+  hold(ms: number): void {
+    if (this.active && this.viewers.size === 0) this.armLinger(ms)
+  }
+
+  private armLinger(ms = this.opt.lingerMs): void {
     if (this.lingerTimer) clearTimeout(this.lingerTimer)
     this.lingerTimer = setTimeout(() => {
       if (this.viewers.size === 0) void this.close('nobody is watching')
-    }, this.opt.lingerMs)
+    }, ms)
     this.lingerTimer.unref?.()
   }
 

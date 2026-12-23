@@ -3,6 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "start": "node src/main.ts",
     "test": "node --test \"test/**/*.test.ts\""
+  },
+  "version": "0.1.0",
+  "engines": {
+    "node": ">=24"
   }
 }

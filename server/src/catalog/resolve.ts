@@ -267,7 +267,8 @@ function queryForms(query: string): string[][] {
   return forms
 }
 
-function variantRank(tags: string[], order: string[]): number {
+/** Position of an entry in the order of preference; lower plays first. */
+export function variantRank(tags: string[], order: string[]): number {
   let best = order.length + 1
   if (tags.length === 0) {
     const i = order.indexOf('')

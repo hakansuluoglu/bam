@@ -1,0 +1,692 @@
+// The HTTP face of the server: the JSON API the screens and the voice assistant use,
+// the stream endpoints, and the web interface's files.
+import { createHash } from 'node:crypto'
+import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { type IncomingMessage, type Server, type ServerResponse, createServer } from 'node:http'
+import { extname, join, normalize, sep } from 'node:path'
+import type { Catalog, Channel, Movie, Series, Variant } from '../catalog/store.ts'
+import { DEFAULT_VARIANT_ORDER, variantRank } from '../catalog/resolve.ts'
+import type { Hub, PlayItem } from '../control/hub.ts'
+import type { ProviderHolder } from '../provider/holder.ts'
+import { USER_AGENT } from '../provider/xtream.ts'
+import { LiveError } from '../relay/live.ts'
+import type { Relay } from '../relay/manager.ts'
+import type { State } from '../state.ts'
+
+export interface AppDeps {
+  state: State
+  catalog: Catalog
+  hub: Hub
+  relay: Relay
+  provider: ProviderHolder
+  /** Built web interface, if present. */
+  webDir: string
+  dataDir: string
+  /** Name of the TV app, as the voice assistant must say it to the TV. */
+  appName: string
+  version: string
+  log: (message: string) => void
+}
+
+class HttpError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.map': 'application/json',
+  '.m3u8': 'application/vnd.apple.mpegurl', '.m4s': 'video/iso.segment', '.mp4': 'video/mp4', '.ts': 'video/mp2t',
+  '.webmanifest': 'application/manifest+json',
+}
+
+function send(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}): void {
+  const text = JSON.stringify(body)
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'access-control-allow-origin': '*',
+    ...headers,
+  })
+  res.end(text)
+}
+
+async function readJson(req: IncomingMessage): Promise<Record<string, any>> {
+  const chunks: Buffer[] = []
+  let size = 0
+  for await (const chunk of req) {
+    size += chunk.length
+    if (size > 64 * 1024) throw new HttpError(413, 'İstek çok büyük')
+    chunks.push(chunk as Buffer)
+  }
+  if (chunks.length === 0) return {}
+  const text = Buffer.concat(chunks).toString('utf8')
+  // A form post (the plain setup page) is accepted as well as JSON.
+  if ((req.headers['content-type'] ?? '').includes('application/x-www-form-urlencoded')) {
+    return Object.fromEntries(new URLSearchParams(text))
+  }
+  try {
+    const value = JSON.parse(text)
+    return value && typeof value === 'object' ? value : {}
+  } catch {
+    throw new HttpError(400, 'İstek anlaşılamadı')
+  }
+}
+
+export function createApp(deps: AppDeps): Server {
+  const { state, catalog, hub, relay, provider, log } = deps
+  const imgDir = join(deps.dataDir, 'img')
+  const seriesCache = new Map<number, { at: number; value: unknown }>()
+  const epgCache = new Map<number, { at: number; value: unknown }>()
+  let imageHosts: Set<string> | null = null
+  let imageHostsFor = 0
+
+  // --- views: what the screens receive -----------------------------------------------
+
+  const img = (url: string): string => (url && /^https?:\/\//.test(url) ? `/img?u=${encodeURIComponent(url)}` : '')
+  const order = () => state.data.settings.variantOrder ?? DEFAULT_VARIANT_ORDER
+
+  /** Versions of a channel, the one to play by default first. */
+  const ranked = (channel: Channel): Variant[] =>
+    [...channel.variants].sort((a, b) => variantRank(a.tags, order()) - variantRank(b.tags, order()))
+
+  const preferredOf = (channel: Channel): number => {
+    const sticky = state.data.preferred[channel.id]
+    if (sticky && channel.variants.some((v) => v.id === sticky)) return sticky
+    const avoid = relay.avoid()
+    const list = ranked(channel)
+    return (list.find((v) => !avoid.has(v.id)) ?? list[0]).id
+  }
+
+  const channelView = (channel: Channel) => {
+    const resting = relay.avoid()
+    return {
+      id: channel.id,
+      name: channel.name,
+      logo: img(channel.logo),
+      groups: channel.groups,
+      favorite: state.data.favorites.live.includes(channel.id),
+      preferred: preferredOf(channel),
+      variants: ranked(channel).map((v) => ({ id: v.id, label: v.label, tags: v.tags, resting: resting.has(v.id) })),
+    }
+  }
+
+  const movieView = (m: Movie) => ({
+    id: m.id, name: m.name, year: m.year, poster: img(m.poster), group: m.groupId, ext: m.ext, rating: m.rating,
+    plot: m.plot, genre: m.genre, favorite: state.data.favorites.movie.includes(m.id),
+    resume: state.data.recents.find((r) => r.kind === 'movie' && r.id === String(m.id))?.position ?? 0,
+  })
+
+  const seriesView = (s: Series) => ({
+    id: s.id, name: s.name, year: s.year, poster: img(s.poster), backdrop: img(s.backdrop), group: s.groupId,
+    rating: s.rating, plot: s.plot, genre: s.genre, favorite: state.data.favorites.series.includes(s.id),
+  })
+
+  const liveItem = (channel: Channel, variantId: number): PlayItem => {
+    const variant = channel.variants.find((v) => v.id === variantId) ?? channel.variants[0]
+    return {
+      kind: 'live', id: channel.id, variantId: variant.id, name: channel.name, label: variant.label, logo: img(channel.logo),
+      src: `/live/c/${encodeURIComponent(channel.id)}.ts?prefer=${variant.id}`,
+      hls: `/hls/c/${encodeURIComponent(channel.id)}/index.m3u8?prefer=${variant.id}`,
+    }
+  }
+
+  const movieItem = (m: Movie): PlayItem => ({
+    kind: 'movie', id: String(m.id), name: m.name, label: m.year, logo: img(m.poster),
+    src: `/vod/movie/${m.id}.${m.ext}`,
+    position: state.data.recents.find((r) => r.kind === 'movie' && r.id === String(m.id))?.position ?? 0,
+  })
+
+  const includeHidden = () => state.data.showHidden
+
+  // --- routes ------------------------------------------------------------------------
+
+  type Handler = (req: IncomingMessage, res: ServerResponse, url: URL, params: string[]) => Promise<void> | void
+  const routes: Array<{ method: string; pattern: RegExp; handler: Handler }> = []
+  const on = (method: string, pattern: RegExp, handler: Handler) => routes.push({ method, pattern, handler })
+
+  on('GET', /^\/api\/status$/, (_req, res) => {
+    send(res, 200, {
+      app: deps.appName,
+      version: deps.version,
+      configured: !!provider.source,
+      source: provider.describe(),
+      account: provider.account,
+      sync: provider.sync,
+      counts: catalog.counts(),
+      settings: { showHidden: state.data.showHidden, cushionSeconds: state.data.settings.cushionSeconds },
+    })
+  })
+
+  on('POST', /^\/api\/source$/, async (req, res) => {
+    const body = await readJson(req)
+    const link = String(body.url ?? '').trim()
+    if (!link) throw new HttpError(400, 'Liste bağlantısını yapıştır')
+    try {
+      await provider.configure(link)
+    } catch (e) {
+      throw new HttpError(422, turkish(e))
+    }
+    hub.broadcast('catalog', catalog.counts())
+    send(res, 200, { ok: true, source: provider.describe(), account: provider.account, counts: catalog.counts() })
+  })
+
+  on('POST', /^\/api\/sync$/, async (_req, res) => {
+    try {
+      await provider.refresh()
+    } catch (e) {
+      throw new HttpError(502, turkish(e))
+    }
+    hub.broadcast('catalog', catalog.counts())
+    send(res, 200, { ok: true, counts: catalog.counts(), sync: provider.sync })
+  })
+
+  on('POST', /^\/api\/settings$/, async (req, res) => {
+    const body = await readJson(req)
+    if (typeof body.showHidden === 'boolean') state.data.showHidden = body.showHidden
+    if (Number.isFinite(body.cushionSeconds)) state.data.settings.cushionSeconds = Math.min(30, Math.max(0, Number(body.cushionSeconds)))
+    state.save()
+    send(res, 200, { ok: true, settings: { showHidden: state.data.showHidden, cushionSeconds: state.data.settings.cushionSeconds } })
+  })
+
+  on('GET', /^\/api\/groups$/, (_req, res, url) => {
+    const kind = url.searchParams.get('kind') === 'movie' ? 'movie' : url.searchParams.get('kind') === 'series' ? 'series' : 'live'
+    send(res, 200, { groups: catalog.groups(kind, includeHidden()) })
+  })
+
+  on('GET', /^\/api\/channels$/, (_req, res, url) => {
+    const p = url.searchParams
+    if (p.get('favorites')) {
+      const items = state.data.favorites.live.map((id) => catalog.channel(id)).filter((c): c is Channel => !!c)
+      return send(res, 200, { total: items.length, items: items.map(channelView) })
+    }
+    const page = catalog.listChannels({
+      group: p.get('group') || undefined, offset: Number(p.get('offset')), limit: Number(p.get('limit')), includeHidden: includeHidden(),
+    })
+    send(res, 200, { total: page.total, items: page.items.map(channelView) })
+  })
+
+  on('GET', /^\/api\/channels\/([^/]+)$/, (_req, res, _url, [id]) => {
+    const channel = catalog.channel(id)
+    if (!channel) throw new HttpError(404, 'Bu kanal listede yok')
+    const playing = relay.current().find((s) => channel.variants.some((v) => String(v.id) === s.key))
+    send(res, 200, { ...channelView(channel), playing: playing ?? null })
+  })
+
+  on('GET', /^\/api\/movies$/, (_req, res, url) => {
+    const p = url.searchParams
+    if (p.get('favorites')) {
+      const items = state.data.favorites.movie.map((id) => catalog.movie(id)).filter((m): m is Movie => !!m)
+      return send(res, 200, { total: items.length, items: items.map(movieView) })
+    }
+    const page = catalog.listMovies({
+      group: p.get('group') || undefined, offset: Number(p.get('offset')), limit: Number(p.get('limit')),
+      sort: p.get('sort') === 'name' ? 'name' : p.get('sort') === 'added' ? 'added' : undefined, includeHidden: includeHidden(),
+    })
+    send(res, 200, { total: page.total, items: page.items.map(movieView) })
+  })
+
+  on('GET', /^\/api\/series$/, (_req, res, url) => {
+    const p = url.searchParams
+    if (p.get('favorites')) {
+      const items = state.data.favorites.series.map((id) => catalog.seriesOne(id)).filter((s): s is Series => !!s)
+      return send(res, 200, { total: items.length, items: items.map(seriesView) })
+    }
+    const page = catalog.listSeries({
+      group: p.get('group') || undefined, offset: Number(p.get('offset')), limit: Number(p.get('limit')),
+      sort: p.get('sort') === 'name' ? 'name' : p.get('sort') === 'added' ? 'added' : undefined, includeHidden: includeHidden(),
+    })
+    send(res, 200, { total: page.total, items: page.items.map(seriesView) })
+  })
+
+  on('GET', /^\/api\/series\/(\d+)$/, async (_req, res, _url, [id]) => {
+    const series = catalog.seriesOne(Number(id))
+    if (!series) throw new HttpError(404, 'Bu dizi listede yok')
+    if (!provider.client) throw new HttpError(404, 'Bu kaynakta bölüm bilgisi yok')
+    const cached = seriesCache.get(series.id)
+    if (cached && Date.now() - cached.at < 3600_000) return send(res, 200, cached.value)
+    let info
+    try {
+      info = await provider.client.seriesInfo(series.id)
+    } catch (e) {
+      throw new HttpError(502, turkish(e))
+    }
+    const resume = (episodeId: string) => state.data.recents.find((r) => r.kind === 'episode' && r.id === episodeId)
+    const seasons = Object.entries(info.episodes ?? {})
+      .map(([season, episodes]) => ({
+        season: Number(season),
+        episodes: (Array.isArray(episodes) ? episodes : []).map((e) => ({
+          id: String(e.id),
+          episode: Number(e.episode_num),
+          title: String(e.title ?? ''),
+          ext: String(e.container_extension || 'mp4').toLowerCase(),
+          duration: Number(e.info?.duration_secs ?? 0),
+          image: img(String(e.info?.movie_image ?? '')),
+          plot: String(e.info?.plot ?? ''),
+          src: `/vod/episode/${e.id}.${String(e.container_extension || 'mp4').toLowerCase()}`,
+          resume: resume(String(e.id))?.position ?? 0,
+        })),
+      }))
+      .sort((a, b) => a.season - b.season)
+    const value = { ...seriesView(series), seasons }
+    seriesCache.set(series.id, { at: Date.now(), value })
+    send(res, 200, value)
+  })
+
+  on('GET', /^\/api\/search$/, (_req, res, url) => {
+    const q = (url.searchParams.get('q') ?? '').trim()
+    const limit = Math.min(40, Number(url.searchParams.get('limit')) || 12)
+    if (q.length < 2) return send(res, 200, { query: q, channels: [], movies: [], series: [] })
+    const found = catalog.findChannel(q, { limit, avoid: relay.avoid(), includeHidden: includeHidden() })
+    const channels = [found.best, ...found.alternatives].filter((m) => m && m.score >= 0.5).map((m) => ({ ...channelView(m!.channel), match: m!.variant.id, score: m!.score }))
+    send(res, 200, {
+      query: q,
+      channels,
+      movies: catalog.searchMovies(q, limit, includeHidden()).map(movieView),
+      series: catalog.searchSeries(q, limit, includeHidden()).map(seriesView),
+    })
+  })
+
+  on('GET', /^\/api\/home$/, (_req, res) => {
+    const recents = state.data.recents
+    const live = recents.filter((r) => r.kind === 'live').map((r) => catalog.channel(r.id)).filter((c): c is Channel => !!c).slice(0, 20)
+    const resume = recents
+      .filter((r) => r.kind !== 'live' && (r.position ?? 0) > 30 && (!r.duration || r.position! < r.duration * 0.95))
+      .slice(0, 20)
+      .map((r) => ({ kind: r.kind, id: r.id, name: r.name, position: r.position, duration: r.duration ?? 0, seriesId: r.seriesId ?? null,
+        poster: r.kind === 'movie' ? img(catalog.movie(Number(r.id))?.poster ?? '') : img(catalog.seriesOne(r.seriesId ?? 0)?.poster ?? '') }))
+    send(res, 200, {
+      recentChannels: live.map(channelView),
+      favoriteChannels: state.data.favorites.live.map((id) => catalog.channel(id)).filter((c): c is Channel => !!c).map(channelView),
+      continueWatching: resume,
+      newMovies: catalog.listMovies({ sort: 'added', limit: 24, includeHidden: includeHidden() }).items.map(movieView),
+    })
+  })
+
+  on('POST', /^\/api\/favorites$/, async (req, res) => {
+    const body = await readJson(req)
+    const kind = body.kind === 'movie' ? 'movie' : body.kind === 'series' ? 'series' : 'live'
+    const id = kind === 'live' ? String(body.id ?? '') : Number(body.id)
+    if (kind === 'live' ? !catalog.channel(id as string) : !Number.isFinite(id)) throw new HttpError(404, 'Bu içerik listede yok')
+    const now = state.toggleFavorite(kind, id, typeof body.on === 'boolean' ? body.on : undefined)
+    hub.broadcast('favorites', { kind, id, on: now })
+    send(res, 200, { ok: true, on: now })
+  })
+
+  on('POST', /^\/api\/preferred$/, async (req, res) => {
+    const body = await readJson(req)
+    const channel = catalog.channel(String(body.channelId ?? ''))
+    if (!channel) throw new HttpError(404, 'Bu kanal listede yok')
+    const variantId = Number(body.variantId)
+    if (!channel.variants.some((v) => v.id === variantId)) throw new HttpError(404, 'Bu sürüm listede yok')
+    state.data.preferred[channel.id] = variantId
+    state.save()
+    send(res, 200, { ok: true, channel: channelView(channel) })
+  })
+
+  on('GET', /^\/api\/epg\/(\d+)$/, async (_req, res, _url, [id]) => {
+    const entry = catalog.entry(Number(id))
+    if (!entry || !entry.epgId || !provider.client) return send(res, 200, { programmes: [] })
+    const cached = epgCache.get(entry.id)
+    if (cached && Date.now() - cached.at < 5 * 60_000) return send(res, 200, cached.value)
+    let programmes: unknown[] = []
+    try {
+      programmes = await provider.client.shortEpg(entry.id, 4)
+    } catch {
+      // guide data is a bonus; a failure here must never show as an error
+    }
+    const value = { programmes }
+    epgCache.set(entry.id, { at: Date.now(), value })
+    send(res, 200, value)
+  })
+
+  // --- screens and commands ---------------------------------------------------------
+
+  on('POST', /^\/api\/devices\/register$/, async (req, res) => {
+    const body = await readJson(req)
+    send(res, 200, { device: hub.register({ id: body.id, name: body.name, kind: body.kind }), devices: hub.devices() })
+  })
+
+  on('GET', /^\/api\/devices$/, (_req, res) => send(res, 200, { devices: hub.devices() }))
+
+  on('GET', /^\/api\/events$/, (req, res, url) => {
+    const id = url.searchParams.get('device') ?? ''
+    if (!hub.device(id)) throw new HttpError(404, 'Önce cihaz kaydı gerekli')
+    req.socket.setNoDelay(true)
+    hub.connect(id, res)
+  })
+
+  on('POST', /^\/api\/devices\/([^/]+)\/state$/, async (req, res, _url, [id]) => {
+    if (!hub.device(id)) throw new HttpError(404, 'Bu cihaz kayıtlı değil')
+    const body = await readJson(req)
+    const status = ['idle', 'loading', 'playing', 'buffering', 'paused', 'error'].includes(body.status) ? body.status : 'idle'
+    const item: PlayItem | null = body.item && typeof body.item === 'object' ? body.item : null
+    hub.report(id, { status, item, position: Number(body.position) || 0, duration: Number(body.duration) || 0, info: body.info, error: body.error ? String(body.error).slice(0, 200) : undefined })
+    if (item && (status === 'playing' || status === 'paused')) {
+      if (item.kind === 'live') {
+        if (state.data.recents[0]?.id !== item.id) state.remember({ kind: 'live', id: item.id, name: item.name, at: Date.now() })
+      } else {
+        state.remember({ kind: item.kind, id: item.id, name: item.name, at: Date.now(), position: Number(body.position) || 0, duration: Number(body.duration) || 0, seriesId: item.seriesId })
+      }
+    }
+    send(res, 200, { ok: true })
+  })
+
+  /**
+   * "Play this on that screen." The body names what (free text, a channel, a film, an episode)
+   * and where (a device id, "tv", or nothing for the television).
+   */
+  on('POST', /^\/api\/play$/, async (req, res) => {
+    const body = await readJson(req)
+    const target = String(body.device ?? 'tv')
+    let item: PlayItem | null = null
+    let alternatives: string[] = []
+    let ambiguous = false
+    let warm: number[] = []
+
+    if (body.channelId) {
+      const channel = catalog.channel(String(body.channelId))
+      if (!channel) throw new HttpError(404, 'Bu kanal listede yok')
+      const chosen = Number(body.variantId)
+      const variantId = channel.variants.some((v) => v.id === chosen) ? chosen : preferredOf(channel)
+      if (body.remember && channel.variants.some((v) => v.id === chosen)) {
+        state.data.preferred[channel.id] = chosen
+        state.save()
+      }
+      item = liveItem(channel, variantId)
+      warm = [variantId, ...ranked(channel).map((v) => v.id).filter((id) => id !== variantId)]
+    } else if (body.movieId) {
+      const movie = catalog.movie(Number(body.movieId))
+      if (!movie) throw new HttpError(404, 'Bu film listede yok')
+      item = movieItem(movie)
+      if (Number.isFinite(body.position)) item.position = Number(body.position)
+    } else if (body.episodeId) {
+      const ext = String(body.ext || 'mp4').replace(/[^a-z0-9]/gi, '').toLowerCase() || 'mp4'
+      item = {
+        kind: 'episode', id: String(body.episodeId), name: String(body.name ?? 'Bölüm').slice(0, 120), label: String(body.label ?? '').slice(0, 40),
+        src: `/vod/episode/${encodeURIComponent(String(body.episodeId))}.${ext}`, seriesId: Number(body.seriesId) || undefined,
+        position: Number(body.position) || state.data.recents.find((r) => r.kind === 'episode' && r.id === String(body.episodeId))?.position || 0,
+      }
+    } else if (typeof body.query === 'string' && body.query.trim()) {
+      const found = catalog.findChannel(body.query, {
+        avoid: relay.avoid(), includeHidden: includeHidden(), variantOrder: order(), preferred: (c) => state.data.preferred[c.id],
+      })
+      alternatives = found.alternatives.slice(0, 4).map((a) => a.channel.name)
+      if (!found.best || found.best.score < 0.6) {
+        return send(res, 404, {
+          ok: false,
+          error: 'Bu ada uyan bir kanal bulamadım',
+          say: `"${body.query.trim()}" diye bir kanal bulamadım.`,
+          alternatives: found.best ? [found.best.channel.name, ...alternatives] : alternatives,
+        })
+      }
+      ambiguous = found.ambiguous
+      const channel = found.best.channel
+      item = liveItem(channel, found.best.variant.id)
+      warm = [found.best.variant.id, ...ranked(channel).map((v) => v.id).filter((id) => id !== found.best!.variant.id)]
+    } else {
+      throw new HttpError(400, 'Ne açılacağını söyle: query, channelId, movieId ya da episodeId')
+    }
+
+    const sent = hub.send(target, { type: 'play', item, from: String(body.from ?? 'api') })
+    // Start fetching now: by the time the screen asks, the picture is already in hand.
+    if (warm.length && body.warm !== false) void relay.warm(warm)
+    const where = sent.device?.name ?? 'Televizyon'
+    const what = item.label && item.kind === 'live' ? `${item.name} ${item.label}` : item.name
+    send(res, 200, {
+      ok: true,
+      playing: item,
+      device: sent.device ? { id: sent.device.id, name: sent.device.name, kind: sent.device.kind, online: sent.device.online } : null,
+      delivered: sent.delivered,
+      // When the screen is not connected the app has to be started; it picks the command up on its own.
+      needsLaunch: !sent.delivered,
+      app: deps.appName,
+      alternatives,
+      ambiguous,
+      say: sent.delivered ? `${what}, ${where} ekranında açılıyor.` : `${what} hazır. ${deps.appName} uygulaması açılınca başlayacak.`,
+    })
+  })
+
+  on('POST', /^\/api\/control$/, async (req, res) => {
+    const body = await readJson(req)
+    const action = String(body.action ?? '')
+    if (!['stop', 'pause', 'resume', 'toggle', 'seek', 'next', 'prev', 'reload'].includes(action)) throw new HttpError(400, 'Bilinmeyen komut')
+    const sent = hub.send(String(body.device ?? 'tv'), { type: action as any, value: Number(body.value) || undefined, from: String(body.from ?? 'api') })
+    send(res, 200, { ok: true, delivered: sent.delivered, device: sent.device ? { id: sent.device.id, name: sent.device.name } : null })
+  })
+
+  on('GET', /^\/api\/relay\/status$/, (_req, res) => {
+    const status = relay.status()
+    const label = (key: string) => {
+      const entry = catalog.entry(Number(key))
+      return entry ? entry.name : key
+    }
+    send(res, 200, { ...status, live: status.live.map((s) => ({ ...s, name: label(s.key) })), account: provider.account })
+  })
+
+  // --- streams ---------------------------------------------------------------------
+
+  const cushionMs = () => state.data.settings.cushionSeconds * 1000
+
+  const streamLive = async (req: IncomingMessage, res: ServerResponse, entryIds: number[]) => {
+    const headers = { 'content-type': 'video/mp2t', 'cache-control': 'no-store', 'access-control-allow-origin': '*', 'access-control-expose-headers': 'x-bam-entry' }
+    if (req.method === 'HEAD') return void res.writeHead(200, headers).end()
+    let closed = false
+    req.on('close', () => { closed = true })
+    let opened
+    try {
+      opened = await relay.openFirst(entryIds)
+    } catch (e) {
+      const status = e instanceof LiveError && e.status === 404 ? 404 : 502
+      return send(res, status, { error: 'Bu kanal şu an açılmıyor', detail: turkish(e) })
+    }
+    if (closed) return
+    res.writeHead(200, { ...headers, 'x-bam-entry': String(opened.entryId) })
+    req.socket.setNoDelay(true)
+    const detach = opened.session.attach(res, cushionMs())
+    res.on('close', detach)
+  }
+
+  on('GET', /^\/live\/e\/(\d+)\.ts$/, (req, res, _url, [id]) => streamLive(req, res, [Number(id)]))
+  on('HEAD', /^\/live\/e\/(\d+)\.ts$/, (req, res, _url, [id]) => streamLive(req, res, [Number(id)]))
+
+  const channelEntries = (channelId: string, prefer: string | null): number[] => {
+    const channel = catalog.channel(channelId)
+    if (!channel) throw new HttpError(404, 'Bu kanal listede yok')
+    const first = Number(prefer)
+    const rest = ranked(channel).map((v) => v.id)
+    return channel.variants.some((v) => v.id === first) ? [first, ...rest.filter((id) => id !== first)] : [preferredOf(channel), ...rest.filter((id) => id !== preferredOf(channel))]
+  }
+
+  on('GET', /^\/live\/c\/([^/]+)\.ts$/, (req, res, url, [id]) => streamLive(req, res, channelEntries(id, url.searchParams.get('prefer'))))
+  on('HEAD', /^\/live\/c\/([^/]+)\.ts$/, (req, res, url, [id]) => streamLive(req, res, channelEntries(id, url.searchParams.get('prefer'))))
+
+  on('GET', /^\/hls\/c\/([^/]+)\/index\.m3u8$/, async (_req, res, url, [id]) => {
+    let opened
+    try {
+      opened = await relay.openFirst(channelEntries(id, url.searchParams.get('prefer')))
+    } catch (e) {
+      return send(res, 502, { error: 'Bu kanal şu an açılmıyor', detail: turkish(e) })
+    }
+    res.writeHead(302, { location: `/hls/e/${opened.entryId}/index.m3u8`, 'cache-control': 'no-store', 'access-control-allow-origin': '*' }).end()
+  })
+
+  on('GET', /^\/hls\/e\/(\d+)\/([A-Za-z0-9_.-]+)$/, async (_req, res, _url, [id, file]) => {
+    const entryId = Number(id)
+    let dir: string
+    try {
+      dir = await relay.ensureHls(entryId)
+    } catch (e) {
+      return send(res, 502, { error: 'Bu kanal şu an açılmıyor', detail: turkish(e) })
+    }
+    relay.hlsTouch(entryId)
+    if (file === 'index.m3u8' && !(await relay.waitForPlaylist(dir))) return send(res, 504, { error: 'Yayın hazırlanamadı' })
+    const path = join(dir, file)
+    if (!existsSync(path)) return send(res, 404, { error: 'Parça bulunamadı' })
+    res.writeHead(200, {
+      'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
+      'cache-control': file === 'index.m3u8' ? 'no-store' : 'public, max-age=60',
+      'access-control-allow-origin': '*',
+    })
+    createReadStream(path).pipe(res)
+  })
+
+  const vod: Handler = (req, res, _url, [kind, id, ext]) => relay.serveVod(kind === 'movie' ? 'movie' : 'episode', id, ext.toLowerCase(), req, res)
+  on('GET', /^\/vod\/(movie|episode)\/(\d+)\.([A-Za-z0-9]{2,5})$/, vod)
+  on('HEAD', /^\/vod\/(movie|episode)\/(\d+)\.([A-Za-z0-9]{2,5})$/, vod)
+
+  // --- pictures --------------------------------------------------------------------
+
+  on('GET', /^\/img$/, async (_req, res, url) => {
+    const target = url.searchParams.get('u') ?? ''
+    let parsed: URL
+    try {
+      parsed = new URL(target)
+    } catch {
+      throw new HttpError(400, 'Resim adresi geçersiz')
+    }
+    // Only pictures the catalog itself points to are fetched: this is not an open proxy.
+    if (!imageHosts || imageHostsFor !== catalog.data.syncedAt) {
+      imageHosts = new Set()
+      imageHostsFor = catalog.data.syncedAt
+      const add = (u: string) => { try { imageHosts!.add(new URL(u).host) } catch { /* not a link */ } }
+      for (const e of catalog.data.live) if (e.logo) add(e.logo)
+      for (const m of catalog.data.movies) if (m.poster) add(m.poster)
+      for (const s of catalog.data.series) { if (s.poster) add(s.poster); if (s.backdrop) add(s.backdrop) }
+    }
+    if (!/^https?:$/.test(parsed.protocol) || !imageHosts.has(parsed.host)) throw new HttpError(403, 'Bu resim listede yok')
+    const name = createHash('sha1').update(target).digest('hex')
+    const file = join(imgDir, name)
+    const headers = { 'cache-control': 'public, max-age=2592000', 'access-control-allow-origin': '*' }
+    if (existsSync(file) && existsSync(`${file}.type`)) {
+      const type = readFileSync(`${file}.type`, 'utf8')
+      if (type === 'missing') return void res.writeHead(404, headers).end()
+      res.writeHead(200, { ...headers, 'content-type': type })
+      return void createReadStream(file).pipe(res)
+    }
+    mkdirSync(imgDir, { recursive: true })
+    try {
+      const upstream = await fetch(target, { headers: { 'user-agent': USER_AGENT }, signal: AbortSignal.timeout(15_000) })
+      const type = upstream.headers.get('content-type') ?? ''
+      if (!upstream.ok || !type.startsWith('image/')) throw new Error('not an image')
+      const data = Buffer.from(await upstream.arrayBuffer())
+      if (data.length > 8 * 1024 * 1024) throw new Error('too large')
+      writeFileSync(file, data)
+      writeFileSync(`${file}.type`, type)
+      res.writeHead(200, { ...headers, 'content-type': type })
+      res.end(data)
+    } catch {
+      writeFileSync(file, '')
+      writeFileSync(`${file}.type`, 'missing')
+      res.writeHead(404, headers).end()
+    }
+  })
+
+  // --- the web interface ---------------------------------------------------------------
+
+  const serveFile = (res: ServerResponse, path: string, immutable: boolean): boolean => {
+    try {
+      const stat = statSync(path)
+      if (!stat.isFile()) return false
+      res.writeHead(200, {
+        'content-type': TYPES[extname(path)] ?? 'application/octet-stream',
+        'content-length': stat.size,
+        'cache-control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+      })
+      createReadStream(path).pipe(res)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  const serveWeb = (res: ServerResponse, pathname: string): void => {
+    const root = deps.webDir
+    const clean = normalize(decodeURIComponent(pathname)).replace(/^([/\\])+/, '')
+    const path = join(root, clean)
+    if (path !== root && !path.startsWith(root + sep)) throw new HttpError(403, 'Yasak')
+    if (clean && serveFile(res, path, /\/assets\//.test(pathname))) return
+    // Routes without a file: /tv is the television interface, everything else the phone and desktop one.
+    const page = /^tv(\/|$)/.test(clean) ? 'tv.html' : 'index.html'
+    if (serveFile(res, join(root, page), false)) return
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+    res.end(plainPage(deps.appName, !!provider.source, provider.describe(), catalog.counts()))
+  }
+
+  return createServer(async (req, res) => {
+    const url = new URL(req.url ?? '/', 'http://bam')
+    const method = req.method ?? 'GET'
+    try {
+      if (method === 'OPTIONS') {
+        return void res.writeHead(204, {
+          'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,HEAD,OPTIONS',
+          'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400',
+        }).end()
+      }
+      for (const route of routes) {
+        if (route.method !== method) continue
+        const m = route.pattern.exec(url.pathname)
+        if (!m) continue
+        await route.handler(req, res, url, m.slice(1).map(decodeURIComponent))
+        return
+      }
+      if (/^\/(api|live|hls|vod|img)(\/|$)/.test(url.pathname)) throw new HttpError(404, 'Böyle bir adres yok')
+      if (method !== 'GET' && method !== 'HEAD') throw new HttpError(405, 'Bu adres yalnızca okunur')
+      serveWeb(res, url.pathname)
+    } catch (e) {
+      const status = e instanceof HttpError ? e.status : 500
+      if (status === 500) log(`error ${method} ${url.pathname}: ${e instanceof Error ? e.stack ?? e.message : e}`)
+      if (res.headersSent) return void res.destroy()
+      send(res, status, { error: e instanceof HttpError ? e.message : 'Beklenmeyen bir hata oldu' })
+    }
+  })
+}
+
+/** Messages from the provider layer are English; the screens speak Turkish. */
+function turkish(e: unknown): string {
+  const text = e instanceof Error ? e.message : String(e)
+  const map: Array<[RegExp, string]> = [
+    [/does not look like a link/, 'Bu bir bağlantıya benzemiyor. http:// ya da https:// ile başlamalı.'],
+    [/Only http/, 'Yalnızca http:// ve https:// bağlantıları kullanılabilir.'],
+    [/rejected the account/, 'Sağlayıcı kullanıcı adını ya da şifreyi kabul etmedi.'],
+    [/not active/, 'Bu hesap etkin değil.'],
+    [/empty list/, 'Sağlayıcı boş bir liste döndürdü.'],
+    [/answered (\d+)/, 'Sağlayıcı isteği reddetti ($1).'],
+    [/did not answer|timeout|aborted/i, 'Sağlayıcı zamanında cevap vermedi.'],
+    [/fetch failed|ENOTFOUND|ECONNREFUSED/, 'Sağlayıcıya ulaşılamadı.'],
+    [/stopped sending/, 'Sağlayıcı bu kanalı göndermeyi bıraktı.'],
+    [/Another stream took over/, 'Başka bir yayın açıldı.'],
+  ]
+  for (const [pattern, message] of map) {
+    const m = pattern.exec(text)
+    if (m) return message.replace('$1', m[1] ?? '')
+  }
+  return text
+}
+
+/** Shown only when the web interface has not been built: enough to enter the link and see that it worked. */
+function plainPage(app: string, configured: boolean, source: string, counts: { channels: number; movies: number; series: number }): string {
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
+  return `<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(app)}</title>
+<body style="font:18px/1.5 system-ui;max-width:40rem;margin:3rem auto;padding:0 1rem">
+<h1>${esc(app)}</h1>
+<p>${configured ? `Kaynak: ${esc(source)}. ${counts.channels} kanal, ${counts.movies} film, ${counts.series} dizi.` : 'Henüz liste bağlantısı girilmedi.'}</p>
+<form id="f"><input name="url" placeholder="Liste bağlantısı" style="font:inherit;width:100%;padding:.6rem" required>
+<button style="font:inherit;margin-top:.8rem;padding:.6rem 1.2rem">Kaydet ve listeyi getir</button></form>
+<p id="out"></p>
+<script>
+document.getElementById('f').onsubmit = function (e) {
+  e.preventDefault();
+  var out = document.getElementById('out'); out.textContent = 'Liste getiriliyor…';
+  fetch('/api/source', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: this.url.value }) })
+    .then(function (r) { return r.json(); })
+    .then(function (d) { out.textContent = d.ok ? 'Tamam: ' + d.counts.channels + ' kanal, ' + d.counts.movies + ' film, ' + d.counts.series + ' dizi.' : d.error; });
+};
+</script></body></html>`
+}

@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Bam, canlı yayın (TV 1920×1080)</title>
+<meta name="viewport" content="width=1920">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<style>
+/* Bam, stüdyo A: ortak dil. Her ekrana build.py ile gömülür. */
+@font-face{font-family:"Bam Dar Yedek";src:local("Avenir Next Condensed Bold"),local("AvenirNextCondensed-Bold");font-weight:600 900;size-adjust:94%}
+@font-face{font-family:"Bam Duz Yedek";src:local("Avenir Next Medium"),local("AvenirNext-Medium");font-weight:400 500}
+@font-face{font-family:"Bam Duz Yedek";src:local("Avenir Next Demi Bold"),local("AvenirNext-DemiBold");font-weight:600 900}
+:root{
+  --gece:#1C1338; --tribun:#2B1F57; --cizgi:#47397F; --lila:#BDB3E0;
+  --tebesir:#F4F0E6; --sari:#FFD60A; --murekkep:#150E2B;
+  --dar:"Archivo","Bam Dar Yedek","Avenir Next Condensed","Arial Narrow",sans-serif;
+  --duz:"Archivo","Bam Duz Yedek","Avenir Next","Helvetica Neue",sans-serif;
+  --bam:110ms cubic-bezier(.16,.9,.2,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--gece)}
+body{font-family:var(--duz);font-stretch:100%;font-weight:500;color:var(--tebesir);background:var(--gece);
+  -webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;font-kerning:normal}
+.dar{font-family:var(--dar);font-stretch:68%;font-weight:700;letter-spacing:.006em;word-spacing:.09em}
+.no{font-family:var(--dar);font-stretch:62%;font-weight:800;font-variant-numeric:tabular-nums}
+.lila{color:var(--lila)}
+ul{list-style:none}
+/* Levha: odaktaki öğe. Üç parça: numara, ad, sürüm. Yalnızca transform ve opacity oynar. */
+.levha{display:flex;gap:4px;align-items:stretch;transition:transform var(--bam),opacity var(--bam)}
+.levha>*{background:var(--tebesir);color:var(--murekkep);display:flex;align-items:center}
+.levha>:first-child{border-radius:6px 0 0 6px}
+.levha>:last-child{border-radius:0 6px 6px 0}
+.yayinda{background:var(--sari)!important;color:var(--murekkep)!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+body{width:1920px;height:1080px;overflow:hidden;position:relative;font-size:28px}
+
+/* üst şerit */
+.ust{position:absolute;left:96px;right:96px;top:54px;height:68px;display:flex;align-items:center}
+.marka{width:360px;font-family:var(--dar);font-stretch:62%;font-weight:900;font-size:50px;letter-spacing:-.01em}
+.bolum{display:flex;gap:60px;font-size:30px}
+.bolum li{height:68px;display:flex;align-items:center;position:relative;color:var(--lila)}
+.bolum .secili{color:var(--tebesir);font-weight:700}
+.bolum .secili::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:var(--tebesir)}
+.sag{margin-left:auto;display:flex;align-items:center;gap:44px}
+.acik{display:flex;align-items:center;gap:16px;font-size:26px}
+.acik .no{width:52px;height:52px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:36px}
+.acik b{font-size:32px}
+.saat{font-size:36px}
+
+/* gruplar */
+.ray{position:absolute;left:96px;top:150px;width:320px}
+.ray li{height:60px;display:flex;align-items:center;padding-left:24px;position:relative;color:var(--lila)}
+.ray li span{margin-left:auto;font-size:24px}
+.ray .secili{color:var(--tebesir);font-weight:700}
+.ray .secili::before{content:"";position:absolute;left:0;top:11px;width:6px;height:38px;background:var(--tebesir)}
+.ray .ayrac{border-bottom:2px solid var(--cizgi)}
+.daha{position:absolute;left:120px;top:822px;font-size:24px;color:var(--lila)}
+
+/* kanal listesi: sabit 88 px satır */
+.kadro{position:absolute;left:456px;top:150px;width:584px}
+.kadro li{height:88px;display:flex;align-items:center}
+.kadro li>.no{width:92px;text-align:right;padding-right:24px;font-size:36px;color:var(--lila)}
+.kadro li>.ad{font-size:38px}
+.kadro li>.kac{margin-left:auto;font-size:24px;color:var(--lila)}
+.kadro .odak{position:relative;z-index:2}
+.kadro .levha{width:584px;height:88px;transform:scale(1.08);transform-origin:left center}
+.levha .no{width:92px;justify-content:center;font-size:58px}
+.levha .ad{flex:1;padding-left:22px;font-size:46px;font-weight:800}
+.levha .sur{padding:0 24px;font-size:36px;font-weight:800}
+
+/* odaktaki kanalın sürümleri */
+.surumler{position:absolute;left:1100px;top:150px;width:724px;height:704px;background:var(--tribun);border-radius:6px;padding:30px 32px}
+.simdi{display:grid;grid-template-columns:100px 1fr;row-gap:8px;font-size:28px;margin:0 0 26px 20px}
+.simdi dt{color:var(--lila)}
+.surumler li{height:54px;display:grid;grid-template-columns:20px 168px 150px 118px 1fr;align-items:center;font-size:26px;color:var(--lila);position:relative}
+.surumler li .dar{font-size:32px;color:var(--tebesir);grid-column:2}
+.surumler li.secili{color:var(--tebesir);font-weight:700}
+.surumler li.secili .dar{font-weight:800}
+.surumler li.secili::before{content:"";position:absolute;left:0;top:9px;width:6px;height:36px;background:var(--tebesir)}
+.ipucu{position:absolute;left:52px;bottom:28px;font-size:24px;color:var(--lila);display:flex;gap:36px}
+.tus{display:inline-block;border:2px solid var(--lila);border-radius:6px;padding:1px 12px;margin-right:10px;color:var(--tebesir);font-weight:600}
+
+/* favoriler: kumandanın rakam tuşları */
+.favsoz{position:absolute;left:96px;top:870px;font-size:24px;color:var(--lila)}
+.favsoz b{color:var(--tebesir);font-weight:700;font-size:28px;margin-right:14px}
+.fav{position:absolute;left:96px;top:916px;display:flex;gap:9px}
+.fav li{width:184px;height:110px;background:var(--tribun);border-radius:6px;padding:12px 14px}
+.fav .no{width:44px;height:44px;border-radius:6px;background:var(--cizgi);display:flex;align-items:center;justify-content:center;font-size:34px}
+.fav .ad{display:block;font-size:30px;margin-top:6px;white-space:nowrap}
+</style>
+</head>
+<body>
+
+<header class="ust">
+  <div class="marka">bam</div>
+  <ul class="bolum">
+    <li class="secili">Canlı</li>
+    <li>Filmler</li>
+    <li>Diziler</li>
+    <li>Ara</li>
+  </ul>
+  <div class="sag">
+    <div class="acik"><span class="no yayinda">4</span><b class="dar">TRT Spor</b><span class="lila">bu ekranda açık</span></div>
+    <div class="saat dar">20.47</div>
+  </div>
+</header>
+
+<ul class="ray">
+  <li>Favoriler<span>9</span></li>
+  <li class="ayrac">Son izlenenler<span>12</span></li>
+  <li>Ulusal<span>21</span></li>
+  <li>Ulusal 4K<span>10</span></li>
+  <li>Haber<span>26</span></li>
+  <li class="secili">BeIN Spor<span>13</span></li>
+  <li>Spor<span>23</span></li>
+  <li>S Sport + Plus<span>11</span></li>
+  <li>Tabii Spor<span>10</span></li>
+  <li>Tivibu Spor<span>5</span></li>
+  <li>D-Smart Spor<span>2</span></li>
+</ul>
+<p class="daha">Aşağıda 34 grup daha</p>
+
+<ul class="kadro">
+  <li><span class="no">52</span><span class="ad dar">BeIN Spor Haber</span></li>
+  <li class="odak">
+    <div class="levha">
+      <span class="no">1</span>
+      <span class="ad dar">BeIN Spor 1</span>
+      <span class="sur dar">RAW</span>
+    </div>
+  </li>
+  <li><span class="no">2</span><span class="ad dar">BeIN Spor 2</span><span class="kac">3 sürüm</span></li>
+  <li><span class="no">53</span><span class="ad dar">BeIN Spor 3</span><span class="kac">3 sürüm</span></li>
+  <li><span class="no">54</span><span class="ad dar">BeIN Spor 4</span><span class="kac">3 sürüm</span></li>
+  <li><span class="no">55</span><span class="ad dar">BeIN Spor 5</span><span class="kac">3 sürüm</span></li>
+  <li><span class="no">56</span><span class="ad dar">BeIN Spor Max 1</span></li>
+  <li><span class="no">57</span><span class="ad dar">BeIN Spor Max 2</span></li>
+</ul>
+
+<section class="surumler">
+  <dl class="simdi">
+    <dt>Şimdi</dt><dd>Süper Lig stüdyosu</dd>
+    <dt>20.00</dt><dd>Süper Lig, 17. hafta maçı</dd>
+  </dl>
+  <ul>
+    <li><b class="dar">SD</b><span>576p25</span><span>H.264</span><span>2,1 Mbit/sn</span></li>
+    <li><b class="dar">HD</b><span>720p50</span><span>H.264</span><span>4,2 Mbit/sn</span></li>
+    <li><b class="dar">HD 2</b><span>720p50</span><span>H.264</span><span>4,0 Mbit/sn</span></li>
+    <li><b class="dar">FHD</b><span>1080p25</span><span>H.264</span><span>6,0 Mbit/sn</span></li>
+    <li><b class="dar">UHD</b><span>2160p25</span><span>HEVC</span><span>10 Mbit/sn</span></li>
+    <li><b class="dar">4K</b><span>2160p50</span><span>HEVC</span><span>16 Mbit/sn</span></li>
+    <li><b class="dar">50 FPS</b><span>1080p50</span><span>H.264</span><span>7,5 Mbit/sn</span></li>
+    <li><b class="dar">10k Feed</b><span>1080p50</span><span>H.264</span><span>10 Mbit/sn</span></li>
+    <li class="secili"><b class="dar">RAW</b><span>1080p50</span><span>H.264</span><span>8,8 Mbit/sn</span></li>
+  </ul>
+  <p class="ipucu"><span><span class="tus">Tamam</span>RAW açılır</span><span><span class="tus">Sağ</span>başka sürüm seç</span></p>
+</section>
+
+<p class="favsoz"><b>Favoriler</b>Kumandada rakama bas, kanal açılır.</p>
+<ul class="fav">
+  <li><span class="no">1</span><span class="ad dar">BeIN Spor 1</span></li>
+  <li><span class="no">2</span><span class="ad dar">BeIN Spor 2</span></li>
+  <li><span class="no">3</span><span class="ad dar">S Sport</span></li>
+  <li><span class="no yayinda">4</span><span class="ad dar">TRT Spor</span></li>
+  <li><span class="no">5</span><span class="ad dar">TRT 1</span></li>
+  <li><span class="no">6</span><span class="ad dar">Show TV</span></li>
+  <li><span class="no">7</span><span class="ad dar">Kanal D</span></li>
+  <li><span class="no">8</span><span class="ad dar">ATV</span></li>
+  <li><span class="no">9</span><span class="ad dar">NOW</span></li>
+</ul>
+
+</body>
+</html>

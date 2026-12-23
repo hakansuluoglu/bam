@@ -1,0 +1,26 @@
+/* Bam, stüdyo A: ortak dil. Her ekrana build.py ile gömülür. */
+@font-face{font-family:"Bam Dar Yedek";src:local("Avenir Next Condensed Bold"),local("AvenirNextCondensed-Bold");font-weight:600 900;size-adjust:94%}
+@font-face{font-family:"Bam Duz Yedek";src:local("Avenir Next Medium"),local("AvenirNext-Medium");font-weight:400 500}
+@font-face{font-family:"Bam Duz Yedek";src:local("Avenir Next Demi Bold"),local("AvenirNext-DemiBold");font-weight:600 900}
+:root{
+  --gece:#1C1338; --tribun:#2B1F57; --cizgi:#47397F; --lila:#BDB3E0;
+  --tebesir:#F4F0E6; --sari:#FFD60A; --murekkep:#150E2B;
+  --dar:"Archivo","Bam Dar Yedek","Avenir Next Condensed","Arial Narrow",sans-serif;
+  --duz:"Archivo","Bam Duz Yedek","Avenir Next","Helvetica Neue",sans-serif;
+  --bam:110ms cubic-bezier(.16,.9,.2,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--gece)}
+body{font-family:var(--duz);font-stretch:100%;font-weight:500;color:var(--tebesir);background:var(--gece);
+  -webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;font-kerning:normal}
+.dar{font-family:var(--dar);font-stretch:68%;font-weight:700;letter-spacing:.006em;word-spacing:.09em}
+.no{font-family:var(--dar);font-stretch:62%;font-weight:800;font-variant-numeric:tabular-nums}
+.lila{color:var(--lila)}
+ul{list-style:none}
+/* Levha: odaktaki öğe. Üç parça: numara, ad, sürüm. Yalnızca transform ve opacity oynar. */
+.levha{display:flex;gap:4px;align-items:stretch;transition:transform var(--bam),opacity var(--bam)}
+.levha>*{background:var(--tebesir);color:var(--murekkep);display:flex;align-items:center}
+.levha>:first-child{border-radius:6px 0 0 6px}
+.levha>:last-child{border-radius:0 6px 6px 0}
+.yayinda{background:var(--sari)!important;color:var(--murekkep)!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
