@@ -1,6 +1,7 @@
 // How names from the provider are shown to people. Providers write in capitals, glue
 // prefixes on, and name the same quality five ways; the screens show one tidy form.
-// Matching what someone says or types never uses these: it works on the raw names.
+// Matching what someone says or types never uses these: it works on the raw names (only PREFIX and
+// ABROAD are shared, so that words the screen never shows cost little to leave unsaid).
 
 /** Turkish letters that capital-only spelling loses, for words common in channel and group names. */
 const CORRECT: Record<string, string> = {
@@ -44,8 +45,10 @@ export function tidyWord(input: string): string {
   return calm.replace(/turk$/, 'türk').replace(/^Turk(?=[a-z])/, 'Türk')
 }
 
-const PREFIX = /^(?:YEREL\s*\|\s*|TR\s*:\s*)/i
-const ABROAD = /^([A-Z]{2,3})\s*:\s*(?=\S)/
+/** What the shown name drops from the front. The resolver makes these words cheap to leave unsaid. */
+export const PREFIX = /^(?:YEREL\s*\|\s*|TR\s*:\s*)/i
+/** Another country's code after the prefix ("DE: ZDF"), shown as the country instead. */
+export const ABROAD = /^([A-Z]{2,3})\s*:\s*(?=\S)/
 
 export interface ShownName {
   name: string

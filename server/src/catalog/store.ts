@@ -2,7 +2,7 @@
 // the provider's raw list; they page and search this one.
 import { displayGroup, displayLabel, displayName, isNotice } from './display.ts'
 import { VARIANT_TAGS, fold, isNumeric, tokenize } from './text.ts'
-import { type CatalogIndex, type ResolveOptions, HEARD_AS, indexItems, resolve } from './resolve.ts'
+import { type CatalogIndex, type ResolveOptions, DEFAULT_VARIANT_ORDER, indexItems, queryTokens, resolve, variantRank, versionFit } from './resolve.ts'
 
 export type Kind = 'live' | 'movie' | 'series'
 
@@ -169,8 +169,12 @@ export class Catalog {
   }
 
   private buildChannels(): void {
-    const byKey = new Map<string, Channel>()
-    const ids = new Set<string>()
+    // A channel's id and shown name come from one of its entries, chosen the same way whatever order the
+    // provider lists them in (a saved favourite must not move to another channel when it reorders): the
+    // correctly spelt entry if some are misspelt (SAME_AS), and of those the one with the smallest id.
+    type Draft = { channel: Channel; base: string; canonical: boolean; from: number; smallest: number }
+    const byKey = new Map<string, Draft>()
+    const drafts: Draft[] = []
     this.channels = []
     this.channelOfEntry = new Map()
     this.liveIndex.entries.forEach((indexed, order) => {
@@ -178,22 +182,51 @@ export class Catalog {
       // Provider notices and divider rows are not channels.
       if (isNotice(entry.name)) return
       const { base, label } = splitName(entry.name)
-      const key = SAME_AS[indexed.baseKey] ?? indexed.baseKey
-      let channel = byKey.get(key)
-      if (!channel) {
-        let id = slug(base) || `ch-${entry.id}`
-        if (ids.has(id)) id = `${id}-${entry.id}`
-        ids.add(id)
-        const shown = displayName(base)
-        channel = { id, name: shown.name, remark: shown.remark, country: shown.country, logo: entry.logo, order, groups: [], variants: [] }
-        byKey.set(key, channel)
+      const canonical = !Object.hasOwn(SAME_AS, indexed.baseKey)
+      const key = canonical ? indexed.baseKey : SAME_AS[indexed.baseKey]
+      let draft = byKey.get(key)
+      if (!draft) {
+        const channel: Channel = { id: '', name: '', remark: '', country: '', logo: entry.logo, order, groups: [], variants: [] }
+        draft = { channel, base, canonical, from: entry.id, smallest: entry.id }
+        byKey.set(key, draft)
+        drafts.push(draft)
         this.channels.push(channel)
+      } else {
+        if ((canonical && !draft.canonical) || (canonical === draft.canonical && entry.id < draft.from)) {
+          draft.base = base
+          draft.canonical = canonical
+          draft.from = entry.id
+        }
+        draft.smallest = Math.min(draft.smallest, entry.id)
       }
+      const channel = draft.channel
       if (!channel.logo && entry.logo) channel.logo = entry.logo
       if (!channel.groups.includes(entry.groupId)) channel.groups.push(entry.groupId)
       channel.variants.push({ id: entry.id, label: displayLabel(label), tags: indexed.tags })
       this.channelOfEntry.set(entry.id, channel)
     })
+    // Channels whose names give the same slug ("Sport 1" and "Sport 1+"): the one with the smallest entry
+    // id keeps the plain slug, the others get their own smallest entry id after it.
+    const bySlug = new Map<string, Draft[]>()
+    for (const draft of drafts) {
+      const shown = displayName(draft.base)
+      Object.assign(draft.channel, { name: shown.name, remark: shown.remark, country: shown.country })
+      const id = slug(draft.base) || `ch-${draft.smallest}`
+      const list = bySlug.get(id)
+      if (list) list.push(draft)
+      else bySlug.set(id, [draft])
+    }
+    const ids = new Set(bySlug.keys())
+    for (const [id, list] of bySlug) {
+      list.sort((a, b) => a.smallest - b.smallest)
+      list[0].channel.id = id
+      for (const draft of list.slice(1)) {
+        let unique = `${id}-${draft.smallest}`
+        while (ids.has(unique)) unique += `-${draft.smallest}`
+        ids.add(unique)
+        draft.channel.id = unique
+      }
+    }
     // Two versions of a channel must not carry the same label: the second "HD" is the spare, "HD yedek".
     for (const channel of this.channels) {
       const taken = new Set<string>()
@@ -329,18 +362,25 @@ export class Catalog {
   /**
    * Free text to a channel and the version to play. `options.avoid` lists entries that
    * recently failed, `preferred` the version the household last chose for a channel.
+   * `options.play` says whether the best answer is played at once (see ResolveOptions). Unset, a caller
+   * that names a list length and nothing about the version to play (`variantOrder`, `preferred`) is
+   * listing (GET /api/search); any other is playing (POST /api/play), which is the safer guess.
    */
   findChannel(query: string, options: ResolveOptions & { preferred?: (channel: Channel) => number | undefined; includeHidden?: boolean } = {}) {
-    let result = resolve(this.liveIndex, query, { ...options, limit: (options.limit ?? 5) + 10 })
+    const play = options.play ?? (options.limit === undefined || options.variantOrder !== undefined || options.preferred !== undefined)
     const hidden = options.includeHidden ? new Set<string>() : this.hiddenGroupIds('live')
-    const wanted = tokenize(query).map((t) => HEARD_AS[t] ?? t).filter((t) => VARIANT_TAGS.has(t))
+    const tokens = queryTokens(query)
+    const wanted = tokens.filter((t) => VARIANT_TAGS.has(t))
     const askedForVersion = wanted.length > 0
-    // A version no entry of that name carries ("now raw") finds nothing: look for the channel alone,
-    // then for the version among everything that belongs to it.
-    if (!result.best && askedForVersion) {
-      const bare = tokenize(query).filter((t) => !VARIANT_TAGS.has(HEARD_AS[t] ?? t)).join(' ')
-      if (bare) result = resolve(this.liveIndex, bare, { ...options, limit: (options.limit ?? 5) + 10 })
-    }
+    // The channel is chosen by its name alone, the version then inside it: otherwise a version word pulls
+    // in whatever channel has that version ("bein spor 3 raw" would be BeIN Spor 1 RAW, as only that one
+    // has a RAW). The version words still tell apart names that fit equally well (see `versions`). A name
+    // made of version words only finds nothing this way, and is then looked up whole.
+    const bare = askedForVersion ? tokens.filter((t) => !VARIANT_TAGS.has(t)).join(' ') : ''
+    const resolveOptions = { ...options, versions: undefined, play, limit: (options.limit ?? 5) + 10 }
+    let result = bare ? resolve(this.liveIndex, bare, { ...resolveOptions, versions: wanted }) : resolve(this.liveIndex, query, resolveOptions)
+    if (!result.best && bare) result = resolve(this.liveIndex, query, resolveOptions)
+    const order = options.variantOrder ?? DEFAULT_VARIANT_ORDER
     const out: Array<{ channel: Channel; variant: Variant; score: number }> = []
     for (const match of [result.best, ...result.alternatives]) {
       if (!match) continue
@@ -348,15 +388,16 @@ export class Catalog {
       if (!channel || out.some((o) => o.channel === channel)) continue
       if (channel.groups.every((g) => hidden.has(g))) continue
       let variant = channel.variants.find((v) => v.id === match.item.id)!
+      // The version asked for, among every entry of the channel (it may sit under a misspelt name: "NOV 4K"
+      // for "now 4k"). The closest one wins: most of the words asked for, fewest others, then the usual
+      // order. When the channel has none of them it plays in its usual version (the household's, if chosen).
+      const fitting = channel.variants
+        .map((v, i) => ({ v, i, fit: versionFit(wanted, v.tags) }))
+        .filter((x) => x.fit > 0 && !options.avoid?.has(x.v.id))
+        .sort((a, b) => b.fit - a.fit || a.v.tags.length - b.v.tags.length || variantRank(a.v.tags, order) - variantRank(b.v.tags, order) || a.i - b.i)
       const sticky = options.preferred?.(channel)
-      if (!askedForVersion && sticky !== undefined && !options.avoid?.has(sticky)) {
-        variant = channel.variants.find((v) => v.id === sticky) ?? variant
-      }
-      // The version asked for may sit under a misspelt name the text did not match ("NOV 4K" for "now 4k").
-      if (wanted.length > 0 && !wanted.every((t) => variant.tags.includes(t))) {
-        const exact = channel.variants.find((v) => wanted.every((t) => v.tags.includes(t)) && !options.avoid?.has(v.id))
-        if (exact) variant = exact
-      }
+      if (fitting.length > 0) variant = fitting[0].v
+      else if (sticky !== undefined && !options.avoid?.has(sticky)) variant = channel.variants.find((v) => v.id === sticky) ?? variant
       out.push({ channel, variant, score: match.score })
     }
     const limit = options.limit ?? 5
@@ -371,13 +412,13 @@ export class Catalog {
 
   searchMovies(query: string, limit = 20, includeHidden = false): Movie[] {
     const hidden = includeHidden ? new Set<string>() : this.hiddenGroupIds('movie')
-    const r = resolve(this.movieIndex, query, { limit: limit + 20 })
+    const r = resolve(this.movieIndex, query, { limit: limit + 20, play: false })
     return [r.best, ...r.alternatives].filter((m) => m && !hidden.has(m.item.groupId)).slice(0, limit).map((m) => m!.item)
   }
 
   searchSeries(query: string, limit = 20, includeHidden = false): Series[] {
     const hidden = includeHidden ? new Set<string>() : this.hiddenGroupIds('series')
-    const r = resolve(this.seriesIndex, query, { limit: limit + 20 })
+    const r = resolve(this.seriesIndex, query, { limit: limit + 20, play: false })
     return [r.best, ...r.alternatives].filter((m) => m && !hidden.has(m.item.groupId)).slice(0, limit).map((m) => m!.item)
   }
 }
