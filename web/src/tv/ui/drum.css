@@ -17,7 +17,10 @@
 .drum--channel .drum-row, .drum--switcher .drum-row { font-size: 34px; }
 /* Leaves room for the right-aligned note ("3 sürüm"). */
 .drum--channel .drum-label { max-width: 480px; }
+/* Switcher channel rows get their width from Drum.tsx (400 less the note) and step to condensed
+   before the ellipsis (DESIGN.md 3, "Rows"); this is only the fallback. */
 .drum--switcher .drum-label { max-width: 270px; }
+.drum--switcher .drum-row .drum-label--2 { font-family: var(--font-condensed); }
 
 /* Version rows sit on bant, where sis is not allowed: label and figures are satir. */
 .drum--version .drum-row { height: 56px; line-height: 56px; font-size: 28px; font-weight: 600; }

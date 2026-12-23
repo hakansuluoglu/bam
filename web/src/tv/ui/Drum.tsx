@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useStore } from '../../shared/react'
 import { useFontsReady, useShell, type DrumKind, type DrumProps, type DrumRow } from '../app'
-import { ladderStep } from './ladder'
+import { ladderStep, rowStep, textWidth } from './ladder'
 import { Lamp } from './Lamp'
-import { claimRowPlate, pointerMoved, releaseRowPlate, rowPlateStore } from './pointer'
+import { claimRowPlate, pointerMoved, releaseRowPlate, rowPlateStore, wheelNotches } from './pointer'
 import './drum.css'
 
 interface Geometry {
@@ -94,12 +94,31 @@ function Figures({ row, prefix }: { row: DrumRow; prefix: string }) {
   return row.figuresNote ? <span className={`${prefix} ${prefix}--1`}>{row.figuresNote}</span> : null
 }
 
-/** `step`: the version ladder step of the label on the band (1 is full width). */
-function RowContent({ row, digits, step = 1 }: { row: DrumRow; digits: boolean; step?: number }) {
+/** DESIGN.md 6.8: a switcher row is 400 wide; its name ends 16 before the right-aligned note. */
+const SWITCHER_ROW = 400
+const NOTE_GAP = 16
+/** Room kept for a note until the fonts are loaded and it can be measured. */
+const NOTE_GUESS = 130
+
+/**
+ * The name of a channel row in the switcher (DESIGN.md 3 and 6.8): as wide as the row leaves it,
+ * 34 normal, then 34 condensed, then the ellipsis, so numbered channels keep their number.
+ * The versions view's rows (figures) keep their own column.
+ */
+function switcherFit(row: DrumRow, fontsReady: boolean): { width: number; step: number } | undefined {
+  if (row.figures || row.figuresNote) return undefined
+  const note = !row.note ? 0 : fontsReady ? Math.ceil(textWidth(row.note, '500 24px "Archivo"')) : NOTE_GUESS
+  const width = SWITCHER_ROW - (note ? note + NOTE_GAP : 0)
+  return { width, step: rowStep(row.label, width, fontsReady) }
+}
+
+/** `step`: the version ladder step of the label on the band (1 is full width). `fit`: a switcher row's name box. */
+function RowContent({ row, digits, step = 1, fit }: { row: DrumRow; digits: boolean; step?: number; fit?: { width: number; step: number } }) {
+  const labelStep = fit ? fit.step : step
   return (
     <>
       <Glyph row={row} digits={digits} />
-      <span className={step > 1 ? `drum-label drum-label--${step}` : 'drum-label'}>{row.label}</span>
+      <span className={labelStep > 1 ? `drum-label drum-label--${labelStep}` : 'drum-label'} style={fit ? { maxWidth: fit.width } : undefined}>{row.label}</span>
       <Figures row={row} prefix="drum-fig" />
       {row.note ? <span className="drum-note">{row.note}</span> : null}
     </>
@@ -177,6 +196,13 @@ export function Drum({ kind, count, row, index, plateHere, still, listKey, onPoi
     const delta = index - before.index
     const sameList = before.listKey === listKey
     if (delta === 0 && sameList) return
+    // The rows moved under a still pointer (a click, the wheel, a new list): the row it pointed at is
+    // somewhere else now. No row plate until the pointer really moves again, and the screen forgets it.
+    if (pointed !== null) {
+      setPointed(null)
+      releaseRowPlate(id.current)
+      if (onPoint) onPoint(null)
+    }
     const strips = [aboveRef.current, belowRef.current].filter((el): el is HTMLDivElement => !!el)
     const t = timers.current
     if (t.settle) clearTimeout(t.settle)
@@ -254,7 +280,7 @@ export function Drum({ kind, count, row, index, plateHere, still, listKey, onPoi
     const item = row(i)
     return (
       <div className="drum-row" key={i} data-i={i} style={{ top }} onMouseMove={move(i)} onClick={onPick ? () => onPick(i) : undefined}>
-        {item ? <RowContent row={item} digits={digits} /> : null}
+        {item ? <RowContent row={item} digits={digits} fit={kind === 'switcher' ? switcherFit(item, fontsReady) : undefined} /> : null}
       </div>
     )
   }
@@ -287,7 +313,10 @@ export function Drum({ kind, count, row, index, plateHere, still, listKey, onPoi
       data-index={index}
       data-count={count}
       onMouseLeave={() => point(null)}
-      onWheel={onTurn ? (event) => onTurn(event.deltaY > 0 ? 3 : -3) : undefined}
+      onWheel={onTurn ? (event) => {
+        const notches = wheelNotches(event)
+        if (notches) onTurn(notches * 3)
+      } : undefined}
     >
       <div className="drum-clip" style={{ left: stripLeft, top: clip.above.top, width: stripWidth, height: clip.above.height }}>
         <div className="drum-strip" ref={aboveRef}>{above}</div>

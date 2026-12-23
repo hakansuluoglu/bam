@@ -561,7 +561,7 @@ export function SettingsScreen({ params }: ScreenProps<'settings'>) {
         still={still}
         listKey="settings"
         onPoint={(i) => {
-          if (i !== null) pointed.current = i
+          pointed.current = i
         }}
         onPick={(i) => {
           moveTo(i, true)

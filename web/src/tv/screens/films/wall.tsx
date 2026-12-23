@@ -488,7 +488,7 @@ export function Wall<T extends LibraryItem>({ library, startKey, startId, descri
           still={still}
           listKey="categories"
           onPoint={(i) => {
-            if (i !== null) lastPointedCategory.current = i
+            lastPointedCategory.current = i
           }}
           onPick={(i) => {
             if (i === catIndex) moveTo({ key, index, column: 'category' }, true)

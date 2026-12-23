@@ -25,7 +25,10 @@ export function openFromNav(target: BrowseScreen): void {
   focusScreen()
 }
 
-/** Focus is in the header's nav row: Sol and Sağ move, Tamam opens, Aşağı returns, Geri leaves the app. */
+/**
+ * Focus is in the header's nav row: Sol and Sağ move; Tamam and Aşağı go down into the item the plate
+ * is on (the screen showing, or the one Sol / Sağ moved to, which opens); Geri leaves the app.
+ */
 export const navKeys: KeyHandler = (event: TvKeyEvent) => {
   const at = BROWSE_SCREENS.indexOf(shellStore.get().navItem)
   switch (event.key) {
@@ -36,10 +39,8 @@ export const navKeys: KeyHandler = (event: TvKeyEvent) => {
       if (at < BROWSE_SCREENS.length - 1) shellStore.patch({ navItem: BROWSE_SCREENS[at + 1] })
       return true
     case 'ok':
-      openFromNav(shellStore.get().navItem)
-      return true
     case 'down':
-      focusScreen()
+      openFromNav(shellStore.get().navItem)
       return true
     case 'back':
       platformBack()

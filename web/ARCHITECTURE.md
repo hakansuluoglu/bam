@@ -210,11 +210,15 @@ export function LiveScreen({ params }: ScreenProps<'live'>) {
   header draws the plate on "Canlı"); `platformBack()` (webOS `webOSSystem`/`PalmSystem.platformBack`,
   on webOS without them `window.close()`, nothing on a desktop browser).
 - **Pointer mode** (DESIGN 5.3): the shell enters it on webOS `cursorStateChange` (visible) or a
-  real mousemove, and leaves it on the next arrow key, which is consumed (it only brings the plate
-  back). In pointer mode a drum draws a row plate under the pointer (`useRowPlate()` tells the
-  screen one is up; the band plate hides meanwhile), a click picks the row (`onPick`), the wheel
-  turns by three rows (`onTurn`), and leaving pointer mode puts the last pointed row (`onPoint`)
-  on the band. Synthetic mousemoves (same position, fired by scrolling content) are ignored.
+  real mousemove, and leaves it on the next arrow key or when the pointer hides. The arrow is
+  consumed only while a row plate is up (it then only brings the plate back); otherwise it acts.
+  In pointer mode a drum draws a row plate under the pointer (`useRowPlate()` tells the
+  screen one is up; the band plate hides meanwhile), a click picks the row (`onPick`; Tamam while
+  a row plate is up is that click), the wheel turns by three rows per notch (`onTurn`), and
+  leaving pointer mode puts the pointed row (`onPoint`) on the band. `onPoint(null)` (the pointer
+  left the drum, or the rows moved under it) means there is no pointed row any more: forget it.
+  Synthetic mousemoves (same position, fired by scrolling content) are ignored. On the player a
+  click on the picture is Tamam and the wheel Yukarı / Aşağı.
 - **Picture window** (live, DESIGN 6.6): the card is the build that ships (DESIGN 12), so the
   settings row for it is shown only where `localSettings.pictureWindow` is already on (set by
   hand for trying); that setting switches to the window build, where the live screen calls `setPictureWindow({ left, top, width,
@@ -271,7 +275,8 @@ export function LiveScreen({ params }: ScreenProps<'live'>) {
     condensed, then extra-condensed 34, then ellipsis (`ladderStep(..., 'versionBand')`).
 - **Live screen** (tv-core): `?group=<id>` opens that group first; `?group=all` adds "Tüm
   kanallar" (every channel, for long-list testing) to the group drum. Positions per list and the
-  last place live in module memory for the app's life; coming back from the player, or opening
+  last place live in module memory for the app's life; the first open lands on Favoriler, or while
+  it is empty on the first group with channels (DESIGN 6.1); coming back from the player, or opening
   while this television plays a channel (a voice or phone command), lands on the channel on air
   (the player's `groupId`), found with one larger page if it is not loaded. Tamam on the version
   already playing here only returns to the player (no new start, no new token). Version order is

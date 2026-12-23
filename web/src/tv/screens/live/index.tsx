@@ -19,7 +19,7 @@ import { PictureCard } from './Card'
 import { liveCopy } from './copy'
 import {
   ALL, FAVORITES, RECENT, cachedGroups, dropAll, lastLivePlace, listFor, loadGroups, positionOf, rememberPlace,
-  rememberPosition, setFavoriteEverywhere, staleAll, updateEverywhere,
+  rememberPosition, setFavoriteEverywhere, staleAll, updateEverywhere, type ChannelList,
 } from './lists'
 import { drumOrder, versionRow } from './versions'
 import './live.css'
@@ -187,6 +187,8 @@ const noSubscribe = () => () => {}
 const noVersion = () => 0
 
 const PICTURE_WINDOW = { left: 1444, top: 118, width: 380, height: 214 }
+/** How soon a group list that could not be fetched is asked again (the shell's status uses the same). */
+const GROUPS_RETRY_MS = 5000
 
 interface Place {
   /** The group drum's entry on the band. */
@@ -197,8 +199,12 @@ interface Place {
   channel: number
 }
 
-/** Where the screen opens: on the channel this television plays, else where it was left, else Favoriler. */
-function startingPlace(params: ScreenProps<'live'>['params']): { place: Place; find: string | null } {
+/**
+ * Where the screen opens: on the channel this television plays, else where it was left, else
+ * Favoriler. `first`: none of those applied (the app's first open, or a cold start), so an empty
+ * Favoriler gives way to the first group that has channels (see `landingEntry`).
+ */
+function startingPlace(params: ScreenProps<'live'>['params']): { place: Place; find: string | null; first: boolean } {
   const snapshot = player.getSnapshot()
   const live = snapshot.item && snapshot.item.kind === 'live' && snapshot.state !== 'idle' ? snapshot.item : null
   let entry: string | null = null
@@ -217,10 +223,26 @@ function startingPlace(params: ScreenProps<'live'>['params']): { place: Place; f
     if (last) entry = last.entry
     else if (switched) entry = switched
   }
+  const first = !entry
   if (!entry) entry = FAVORITES
   const countries = entry.indexOf('abroad:') === 0
   const position = positionOf(entry)
-  return { place: { entry, countries, channel: position ? position.index : 0 }, find }
+  return { place: { entry, countries, channel: position ? position.index : 0 }, find, first }
+}
+
+/**
+ * The first open lands on Favoriler; while Favoriler is empty, on the first group that has
+ * channels instead: Son izlenenler, else the first home group with channels. undefined while the
+ * answers it needs are still coming; null to stay on Favoriler.
+ */
+function landingEntry(favorites: ChannelList, recent: ChannelList, groups: Group[] | null): string | null | undefined {
+  if (favorites.total < 0 && !favorites.error) return undefined
+  if (favorites.total !== 0) return null
+  if (recent.total < 0 && !recent.error) return undefined
+  if (recent.total > 0) return RECENT
+  if (!groups) return undefined
+  const group = groups.filter((g) => !g.abroad && !g.hidden && g.count > 0)[0]
+  return group ? group.id : null
 }
 
 export function LiveScreen({ params }: ScreenProps<'live'>) {
@@ -229,6 +251,8 @@ export function LiveScreen({ params }: ScreenProps<'live'>) {
   const withAll = env.query('group') === ALL
 
   const [groups, setGroups] = useState<Group[] | null>(cachedGroups())
+  /** The group list could not be fetched (none known from before): the band says so, Tamam retries. */
+  const [groupsFailed, setGroupsFailed] = useState(false)
   const [place, setPlace] = useState<Place>(start.current.place)
   const [column, setColumn] = useState<Column>('channel')
   const [versionIndex, setVersionIndex] = useState(0)
@@ -277,15 +301,70 @@ export function LiveScreen({ params }: ScreenProps<'live'>) {
 
   // --- loading -----------------------------------------------------------------------------------
 
+  const fetchGroups = () => {
+    setGroupsFailed(false)
+    loadGroups().then(setGroups, () => setGroupsFailed(true))
+  }
+
   useEffect(() => {
     staleAll()
-    loadGroups().then(setGroups, () => {})
+    fetchGroups()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useServerEvent('catalog', () => {
     dropAll()
-    loadGroups().then(setGroups, () => {})
+    fetchGroups()
   })
+
+  // A group list that failed is asked again every few seconds, and at once when the event stream is
+  // back after a drop.
+  useEffect(() => {
+    if (!groupsFailed) return
+    const timer = setTimeout(fetchGroups, GROUPS_RETRY_MS)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groupsFailed])
+  useServerEvent('hello', () => {
+    if (groupsFailed) fetchGroups()
+  })
+
+  // First open (startingPlace): an empty Favoriler gives way to the first group that has channels,
+  // with the plate on that group. Only until the viewer acts: a key, a click or the wheel first keeps
+  // everything where it is.
+  const landing = useRef(start.current.first)
+  const favorites = listFor(FAVORITES)
+  const recent = listFor(RECENT)
+  useSyncExternalStore(favorites.subscribe, favorites.getVersion)
+  useSyncExternalStore(recent.subscribe, recent.getVersion)
+  useEffect(() => {
+    if (landing.current) recent.ensure(0)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const landOn = landing.current ? landingEntry(favorites, recent, groups) : null
+  useEffect(() => {
+    if (!landing.current || landOn === undefined) return
+    landing.current = false
+    if (!landOn || place.entry !== FAVORITES) return
+    const position = positionOf(landOn)
+    setColumn('group')
+    moveTo({ entry: landOn, countries: false, channel: position ? position.index : 0 }, true)
+    // Runs when the answers are in, once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [landOn])
+  const acted = () => {
+    landing.current = false
+  }
+  useEffect(() => {
+    if (!landing.current) return
+    document.addEventListener('click', acted, true)
+    document.addEventListener('wheel', acted, true)
+    return () => {
+      document.removeEventListener('click', acted, true)
+      document.removeEventListener('wheel', acted, true)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useServerEvent('favorites', (event) => {
     if (event.kind !== 'live') return
@@ -474,6 +553,7 @@ export function LiveScreen({ params }: ScreenProps<'live'>) {
   const ok = (at: Column) => {
     if (at === 'group') {
       if (list && list.error && !channel) list.retry()
+      else if (groupsRetry) fetchGroups()
       else right('group')
     } else if (at === 'channel') {
       if (channel) play(channel, channelIndex)
@@ -485,6 +565,8 @@ export function LiveScreen({ params }: ScreenProps<'live'>) {
   useKeys((event) => {
     // A row plate under the pointer: the click acts, not a key that may come with it.
     if (rowPlate && event.key === 'ok') return true
+    // Tamam on "Sunucuya ulaşılamıyor" fetches the groups; the first landing may still follow it.
+    if (!(event.key === 'ok' && groupsRetry)) acted()
     if (col !== column) setColumn(col)
     const isStill = event.repeat > 0
     switch (event.key) {
@@ -546,8 +628,11 @@ export function LiveScreen({ params }: ScreenProps<'live'>) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pointer])
 
+  // Remembered only while that row is pointed at: a pointer that left the drums (or rows that moved
+  // under it) leaves nothing to jump to.
   const pointAt = (at: Column) => (index: number | null) => {
     if (index !== null) lastPointed.current = { column: at, index }
+    else if (lastPointed.current && lastPointed.current.column === at) lastPointed.current = null
   }
 
   // --- rows ------------------------------------------------------------------------------------------
@@ -589,15 +674,19 @@ export function LiveScreen({ params }: ScreenProps<'live'>) {
   const versionFacts = version ? versionRow(version) : null
   const starred = !!channel && channel.favorite
 
+  // Without the group list there is nothing to choose from: the band says so while no channel shows.
+  const groupsRetry = groupsFailed && !groups && !channel
   let empty: string | null = null
   if (entry && entry.kind === 'abroad') empty = liveCopy.countries(countryEntries(groups).length)
   else if (list && list.error && !channel) empty = list.error.message || copy.serverUnreachable
-  else if (loaded && total === 0) empty = listKey === FAVORITES ? liveCopy.favoritesEmpty : listKey === RECENT ? liveCopy.recentEmpty : liveCopy.groupEmpty
+  else if (groupsRetry) empty = copy.serverUnreachable
+  // While the first landing is decided, an empty Favoriler says nothing: it is about to give way.
+  else if (loaded && total === 0 && landOn !== undefined) empty = listKey === FAVORITES ? liveCopy.favoritesEmpty : listKey === RECENT ? liveCopy.recentEmpty : liveCopy.groupEmpty
 
   let hints: Hint[] = []
   if (col === 'group') {
     if (entry && entry.kind === 'abroad') hints = [{ cap: 'Tamam', text: liveCopy.countriesHint }]
-    else if (list && list.error && !channel) hints = [{ cap: 'Tamam', text: copy.retryHint }]
+    else if ((list && list.error && !channel) || groupsRetry) hints = [{ cap: 'Tamam', text: copy.retryHint }]
     else if (channel) hints = [{ cap: 'Tamam', text: liveCopy.channels }]
     if (place.countries) hints = hints.concat([{ cap: 'Geri', text: liveCopy.groups }])
   } else if (col === 'channel' && channel) {
@@ -664,20 +753,23 @@ export function LiveScreen({ params }: ScreenProps<'live'>) {
         }}
         onTurn={(rows) => turn('channel', rows, true)}
       />
-      <Drum
-        kind="version"
-        count={versions.length}
-        row={versionRowAt}
-        index={versionAt}
-        plateHere={plateOn('version')}
-        still={still}
-        listKey={channel ? channel.id : ''}
-        onPoint={pointAt('version')}
-        onPick={(i) => {
-          if (channel && versions[i]) play(channel, channelIndex, versions[i].id, true)
-        }}
-        onTurn={(rows) => turn('version', rows, true)}
-      />
+      {/* The star plate covers the band's figures from x 1432: they step aside while it is up. */}
+      <div className={starPlate ? 'live-versions live-versions--star' : 'live-versions'}>
+        <Drum
+          kind="version"
+          count={versions.length}
+          row={versionRowAt}
+          index={versionAt}
+          plateHere={plateOn('version')}
+          still={still}
+          listKey={channel ? channel.id : ''}
+          onPoint={pointAt('version')}
+          onPick={(i) => {
+            if (channel && versions[i]) play(channel, channelIndex, versions[i].id, true)
+          }}
+          onTurn={(rows) => turn('version', rows, true)}
+        />
+      </div>
 
       {empty ? <div className="live-empty" data-empty="">{empty}</div> : null}
 

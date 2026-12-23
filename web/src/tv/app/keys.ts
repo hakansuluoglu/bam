@@ -153,6 +153,14 @@ export function installKeys(shellHandler: KeyHandler): void {
   window.addEventListener('keyup', onKeyUp, true)
 }
 
+/**
+ * Hands the screens a key the pointer stands for (the shell's click and wheel on the player picture),
+ * as if the remote had sent it. true when a handler used it.
+ */
+export function sendKey(key: TvKey): boolean {
+  return dispatch({ key, digit: -1, repeat: 0, native: new KeyboardEvent('keydown') })
+}
+
 /** The shell takes every key for itself (nav row focused); null gives them back to the screens. */
 export function captureKeys(handler: KeyHandler | null): void {
   capture = handler

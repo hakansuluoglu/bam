@@ -343,7 +343,7 @@ export function SearchScreen({ params }: ScreenProps<'search'>) {
         still={still}
         listKey={found ? found.query : ''}
         onPoint={(i) => {
-          if (i !== null) pointed.current = i
+          pointed.current = i
         }}
         onPick={(i) => {
           moveTo(i, true)
