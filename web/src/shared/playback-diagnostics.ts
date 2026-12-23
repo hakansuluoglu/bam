@@ -90,12 +90,13 @@ export const playbackDiagnostics: Store<PlaybackDiagnostics> = createStore<Playb
 /** One Turkish line for a diagnostics row: which player plays, and why. */
 export function describeEngine(d: PlaybackDiagnostics): string {
   if (!d.engine) return 'Henüz bir şey açılmadı'
-  const name = d.engine === 'native' ? 'Televizyonun kendi oynatıcısı' : d.engine === 'mse' ? 'mpegts.js (MSE)' : 'hls.js (MSE)'
+  // Named by whose player it is, as in Ayarlar: the family never sees the library names.
+  const name = d.engine === 'native' ? 'Televizyonun kendi oynatıcısı' : 'Bam’ın oynatıcısı'
   const why =
     d.reason === 'forced' ? ', adresle seçildi'
       : d.reason === 'setting' ? ', ayarla seçildi'
         : d.reason === 'fallback' ? ', kendi oynatıcısı açamadığı için'
           : ''
-  const transport = d.engine === 'native' && d.transportApplied ? ', PLEX aktarımı açık' : ''
+  const transport = d.engine === 'native' && d.transportApplied ? ', kesinti önleme açık' : ''
   return `${name}${why}${transport}`
 }

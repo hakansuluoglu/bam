@@ -39,7 +39,7 @@ export const shellStore: Store<ShellState> = createStore<ShellState>({
 export interface BootState {
   /** null until the server answered once. */
   status: Status | null
-  /** The server could not be reached at start: the shell shows "Sunucuya ulaşılamıyor" on the band. */
+  /** The server is out of reach, at start or later (status.ts decides): the shell shows "Sunucuya ulaşılamıyor" on the band. */
   unreachable: boolean
   /** The ten font cuts are loaded: names can be measured for the ladder. */
   fontsReady: boolean
