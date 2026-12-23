@@ -350,8 +350,8 @@ set answered (its remote-control service on 3000/3001) but Developer Mode did no
 answered and the set's own list of apps lacked Bam (LG turns Developer Mode off when the 1000 hours
 run out, after some firmware updates, or when the same LG account turns it on at another set, and
 removes the app with it); `"unknown"` before the server could tell (nothing installed, or installed
-by an older server). The server looks once a day while the set is on (without showing anything on
-it) and on every play it tries to start the app for. `installed` stays as it is; with `"missing"`,
+by an older server). The server looks once a day while the set is on (every hour while it reads
+`"missing"`), without showing anything on it, and on every play it tries to start the app for. `installed` stays as it is; with `"missing"`,
 say that Bam is gone from the television and offer the install again.
 The server does not open LG's Developer Mode app to extend the session from here: that app takes
 over the screen. When the set no longer answers at `installed.host` and exactly one set on the network
