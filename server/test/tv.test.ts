@@ -768,10 +768,11 @@ test('text that fits two channels exactly as well starts nothing and asks which 
     const tv = await events(t.bam, 'tv-real1')
     assert.equal(tv.hello().pending, null)
     tv.close()
-    // A small lead is still a lead (as before): "İlke TV" plays Ülke TV and says it was a close call.
+    // A name said exactly is no close call, however alike its neighbour sounds: it plays, and the neighbour is offered.
     const close = await post(t.bam, '/api/play', { query: 'İlke TV', warm: false, launch: false })
     assert.equal(close.status, 200)
-    assert.equal(close.body.ambiguous, true)
+    assert.equal(close.body.playing.id, 'yerel-ilke-tv', JSON.stringify(close.body))
+    assert.deepEqual(close.body.alternatives, ['Ülke TV'])
     // Two channels of the very same name are no choice anybody can make by naming one: the first plays.
     const same = await post(t.bam, '/api/play', { query: 'agro tv', warm: false, launch: false })
     assert.equal(same.status, 200)
@@ -790,8 +791,7 @@ test('a channel asked for by its very name plays, even when another fits the tex
       const r = await post(t.bam, '/api/play', { query, warm: false, launch: false })
       assert.equal(r.status, 200, JSON.stringify(r.body))
       assert.equal(r.body.playing.id, 'yerel-es-tv')
-      assert.equal(r.body.ambiguous, true)
-      assert.deepEqual(r.body.alternatives, ['Baby TV'])
+      assert.deepEqual(r.body.alternatives, ['Baby TV'], JSON.stringify(r.body))
     }
     // A text that is neither one's name still asks.
     const asked = await post(t.bam, '/api/play', { query: 'tv 2', launch: false })
