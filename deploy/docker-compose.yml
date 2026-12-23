@@ -1,0 +1,20 @@
+# Runs on the home server next to the other stacks, as its own project. It listens
+# on one port and keeps everything it knows in ./data.
+name: bam
+services:
+  bam:
+    build:
+      context: ./app
+      dockerfile: deploy/Dockerfile
+    container_name: bam
+    restart: unless-stopped
+    ports:
+      - "8780:8780"
+    volumes:
+      - ./data:/data
+    # HLS segments for phones live in memory and are gone when nobody watches.
+    tmpfs:
+      - /tmp:size=768m,mode=1777
+    environment:
+      TZ: Europe/Istanbul
+    stop_grace_period: 5s

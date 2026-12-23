@@ -1,0 +1,200 @@
+# Bam server API
+
+Everything a screen (TV, phone, desktop) or the voice assistant needs. The server
+listens on port 8780 by default. All bodies are JSON. Errors are
+`{ "error": "<Turkish sentence for the screen>" }` with a 4xx/5xx status.
+There is no sign-in: the server is meant for the home network and the tailnet.
+
+Paths that return pictures or streams are **relative** (`/img?...`, `/live/...`);
+prefix them with the server's address.
+
+## Setup and status
+
+### `GET /api/status`
+```json
+{ "app": "Bam", "version": "0.1.0", "configured": true,
+  "source": "http://host (account name)",
+  "account": { "status": "Active", "expiresAt": 1819565862000, "maxConnections": 1,
+               "activeConnections": 0, "outputFormats": ["m3u8","ts"], "timezone": "Europe/Istanbul", "panel": "XUI 1.5.13" },
+  "sync": { "running": false, "lastAt": 1798017544911, "error": null },
+  "counts": { "channels": 2179, "entries": 2382, "movies": 5688, "series": 969 },
+  "settings": { "showHidden": false, "cushionSeconds": 10 } }
+```
+`configured: false` means no playlist link has been entered: show the setup screen.
+`account` is null for a plain playlist file.
+
+### `POST /api/source` `{ "url": "<playlist link>" }`
+Checks the link with the provider, saves it and fetches the catalog (takes 2-10 s).
+200 `{ ok, source, account, counts }`; 422 with a Turkish reason when the link or account is refused.
+The link is never returned by any endpoint afterwards.
+
+### `POST /api/sync`
+Fetches the catalog again. 200 `{ ok, counts, sync }`.
+
+### `POST /api/settings` `{ "showHidden"?: boolean, "cushionSeconds"?: number }`
+`showHidden` reveals adult groups. `cushionSeconds` (0-30) is how far behind the newest
+data a live viewer starts; more means fewer stalls on lumpy channels and more delay.
+
+## Catalog
+
+A **channel** is what a person means by "BeIN Spor 1". The provider lists the same
+channel several times in different qualities; those are its **versions**.
+
+```ts
+type Channel = {
+  id: string            // "bein-spor-1"
+  name: string          // "BeIN Spor 1"
+  logo: string          // "/img?u=..." or ""  (often missing: design for no logo)
+  groups: string[]      // group ids this channel appears in
+  favorite: boolean
+  preferred: number     // version id that plays by default (household's last choice, else best working)
+  variants: Array<{ id: number; label: string; tags: string[]; resting: boolean }>
+  // label: "UHD", "RAW KUTU", "HD -2", or "" for a plain entry. Sorted, default first.
+  // resting: this version failed a moment ago and is skipped for a few minutes.
+}
+type Movie  = { id: number; name: string; year: string; poster: string; group: string; ext: string;
+                rating: number; plot: string; genre: string; favorite: boolean; resume: number /* seconds */ }
+type Series = { id: number; name: string; year: string; poster: string; backdrop: string; group: string;
+                rating: number; plot: string; genre: string; favorite: boolean }
+type Group  = { id: string; kind: "live" | "movie" | "series"; name: string; count: number; hidden: boolean }
+```
+
+| Request | Answer |
+|---|---|
+| `GET /api/groups?kind=live\|movie\|series` | `{ groups: Group[] }` in the provider's order |
+| `GET /api/channels?group=<id>&offset=0&limit=60` | `{ total, items: Channel[] }`. Without `group`: all channels. `?favorites=1`: favourites in the household's order. `limit` max 500. |
+| `GET /api/channels/<id>` | `Channel & { playing: LiveStats \| null }` |
+| `GET /api/movies?group=&offset=&limit=&sort=added\|name` | `{ total, items: Movie[] }`; `?favorites=1` |
+| `GET /api/series?group=&offset=&limit=&sort=added\|name` | `{ total, items: Series[] }`; `?favorites=1` |
+| `GET /api/series/<id>` | `Series & { seasons: Array<{ season: number; episodes: Episode[] }> }` |
+| `GET /api/search?q=<text>&limit=12` | `{ query, channels: (Channel & { match: number; score: number })[], movies: Movie[], series: Series[] }`. Tolerant of spelling, Turkish letters, "sport/spor", spoken numbers. `match` is the version the text pointed at (for "trt 1 raw", the RAW one). Fast enough to call on every keystroke (2 or more characters). |
+| `GET /api/home` | `{ recentChannels: Channel[], favoriteChannels: Channel[], continueWatching: Array<{ kind: "movie"\|"episode", id, name, position, duration, seriesId, poster }>, newMovies: Movie[] }` |
+| `GET /api/epg/<versionId>` | `{ programmes: Array<{ title, description, start, end }> }` (ms timestamps). Empty for most channels: guide data is a bonus. |
+
+```ts
+type Episode = { id: string; episode: number; title: string; ext: string; duration: number /* s */;
+                 image: string; plot: string; src: string /* "/vod/episode/<id>.<ext>" */; resume: number }
+```
+
+### `POST /api/favorites` `{ "kind": "live"|"movie"|"series", "id": <channel id or number>, "on"?: boolean }`
+Toggles when `on` is absent. 200 `{ ok, on }`. Every connected screen gets a `favorites` event.
+
+### `POST /api/preferred` `{ "channelId": "...", "variantId": 123 }`
+Remembers the version the household wants for a channel. 200 `{ ok, channel }`.
+
+## Playing
+
+Screens play streams from this server, never from the provider.
+
+```ts
+type PlayItem = {
+  kind: "live" | "movie" | "episode"
+  id: string            // channel id for live; numeric id as text otherwise
+  variantId?: number    // live: the version asked for
+  name: string
+  label?: string        // live: version label; films: year; episodes: e.g. "S02 B05"
+  logo?: string
+  src: string           // live: "/live/c/<channel>.ts?prefer=<version>" (MPEG-TS, endless)
+                        // film: "/vod/movie/<id>.<ext>"; episode: "/vod/episode/<id>.<ext>" (byte ranges)
+  hls?: string          // live only: "/hls/c/<channel>/index.m3u8?prefer=<version>" for Safari / iOS
+  position?: number     // seconds to start from (films and episodes)
+  seriesId?: number
+}
+```
+
+* **TV (webOS) and anything that plays MPEG-TS**: use `src`.
+* **Safari, iPhone, iPad**: use `hls` for live (fMP4 HLS, audio AAC). It starts about 1.5 s after the request.
+* Chrome / Firefox on a computer: `hls` through hls.js, or `src` through mpegts.js.
+* `GET /live/c/<channel>.ts?prefer=<version>` tries the preferred version first and silently falls
+  back to the channel's other versions if it is dead. The answer carries `x-bam-entry: <version id>`.
+  A dead channel answers 502/404 with a JSON error **before** any stream data.
+* `GET /live/e/<version>.ts` plays exactly one version, no fallback.
+* A live stream begins with a burst (about `cushionSeconds` of video at once) and then continues in
+  real time. Do not skip to the newest data: that burst is the protection against stalls.
+* Only one thing can be fetched from the provider at a time (for this account). Starting a new
+  channel or film ends whatever was playing on other screens: their stream simply ends. A screen
+  whose stream ended because another screen took over should show that plainly, not retry at once.
+  The same channel on two screens is fine: they share the one connection.
+* Films: `/vod/...` supports `Range`; seeking works. The first request after live may take up to
+  4 s (the provider's own delay); later seeks about 1 s.
+
+### `POST /api/play`
+"Play this on that screen." Used by the phone, by any screen for itself or another, and by the voice assistant.
+```json
+{ "query": "beinsport 1 raw", "device": "tv" }
+```
+Give exactly one of: `query` (free text, live channels), `channelId` (+ optional `variantId`,
+`remember: true` to make that version the household's choice), `movieId` (+ `position`),
+`episodeId` (+ `ext`, `name`, `label`, `seriesId`, `position`).
+`device`: a device id, or `"tv"` (default) for the household's television. `from`: who asks (a device id).
+
+200:
+```json
+{ "ok": true, "playing": PlayItem,
+  "device": { "id": "tv-1a2b", "name": "Televizyon", "kind": "tv", "online": true },
+  "delivered": true, "needsLaunch": false, "app": "Bam",
+  "alternatives": ["BeIN Spor MAX 1"], "ambiguous": false,
+  "say": "BeIN Spor 1 RAW KUTU, Televizyon ekranında açılıyor." }
+```
+* `delivered: false` / `needsLaunch: true`: the screen's app is not running. The command waits
+  (10 minutes); the app picks it up the moment it starts. The voice assistant then launches the
+  TV app named in `app`.
+* `say` is a ready Turkish sentence for the assistant to speak.
+* 404 `{ ok: false, error, say, alternatives }` when no channel matches the text.
+* The server starts fetching the channel immediately, so the picture is ready when the screen asks.
+
+### `POST /api/control` `{ "device"?: "tv", "action": "stop"|"pause"|"resume"|"toggle"|"seek"|"next"|"prev"|"reload", "value"?: seconds }`
+200 `{ ok, delivered, device }`. `next` / `prev` step through the list the TV is showing.
+
+## Screens (devices)
+
+1. `POST /api/devices/register` `{ "id"?: "<saved id>", "kind": "tv"|"phone"|"desktop", "name"?: "Salon TV" }`
+   → `{ device: Device, devices: Device[] }`. Save `device.id` (localStorage) and send it next time.
+2. `GET /api/events?device=<id>`: a `text/event-stream` (EventSource). Keep it open; reconnect if it drops.
+3. `POST /api/devices/<id>/state`: report what the screen is doing, on every change and every 10 s while playing:
+   `{ "status": "idle"|"loading"|"playing"|"buffering"|"paused"|"error", "item": PlayItem|null, "position"?: s, "duration"?: s, "info"?: { "width": 1920, "height": 1080 }, "error"?: "..." }`
+4. `GET /api/devices` → `{ devices: Device[] }`.
+
+```ts
+type Device = { id: string; name: string; kind: "tv"|"phone"|"desktop"; online: boolean; seenAt: number;
+                state: (PlaybackState & { at: number }) | null }
+```
+
+Events on the stream (`event:` name, JSON `data:`):
+
+| Event | Data | Meaning |
+|---|---|---|
+| `hello` | `{ device, devices, pending: Command \| null }` | First message. `pending` is a play command that arrived while the app was closed: start it now. |
+| `command` | `Command` | Do this now. |
+| `devices` | `Device[]` | Some screen connected, left, or changed what it plays. |
+| `favorites` | `{ kind, id, on }` | A favourite changed on another screen. |
+| `catalog` | counts | The catalog was refreshed: reload lists. |
+
+```ts
+type Command = { id: string; type: "play"|"stop"|"pause"|"resume"|"toggle"|"seek"|"next"|"prev"|"reload";
+                 item?: PlayItem; value?: number; at: number; from: string }
+```
+
+## Stream health
+
+### `GET /api/relay/status`
+```json
+{ "holding": ["live:34623"],
+  "live": [ { "key": "34623", "name": "BeIN Spor 1 RAW KUTU", "state": "live", "viewers": 1, "codec": "h264",
+              "mbps": 8.8, "bufferedSeconds": 31.2, "reconnects": 0, "longestGapSeconds": 1.1,
+              "bytes": 123456789, "sinceMs": 1798017571633, "error": null } ],
+  "vod": null, "hls": [], "resting": [ { "entryId": 32458, "reason": "…", "seconds": 140 } ],
+  "account": { … } }
+```
+`holding` tells who has the provider connection. `mbps`, `reconnects` and `longestGapSeconds` are
+what the "stream info" panel shows next to the picture size the screen measured itself.
+
+## Pictures
+
+`GET /img?u=<encoded address>`: logos and posters, fetched once and kept. Only addresses that occur
+in the catalog are served. 404 when the provider has no such picture: show the typographic fallback.
+
+## Pages
+
+`/` phone and desktop interface, `/tv` television interface. The server serves the built files
+from `web/dist`; unknown paths fall back to the page.
