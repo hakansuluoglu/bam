@@ -4,14 +4,23 @@
 
 :root {
   --font: "Archivo", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  /* DESIGN.md 6.14 measures the phone on a 393 x 852 screen that includes a 54 px status area at
-     the top and a 34 px home area at the bottom (a Home Screen web app on a current iPhone). The
-     shell always keeps both, at least that tall, so every position in the spec (plate top 104,
-     band top 124, toast top 58, transport top 676, tab bar 82) holds as written. */
-  --status: max(54px, env(safe-area-inset-top, 0px));
-  --home: max(34px, env(safe-area-inset-bottom, 0px));
+  /* In a browser tab the browser's own bars lie outside the page: only the real safe areas count
+     (none in a Safari tab, none on a computer), so nothing is lost to bars that are not there. */
+  --status: env(safe-area-inset-top, 0px);
+  --home: env(safe-area-inset-bottom, 0px);
   /* The tab bar's own height, above the home area. */
   --tabs: 48px;
+}
+
+/* DESIGN.md 6.14 measures the phone on a 393 x 852 screen that includes a 54 px status area at the
+   top and a 34 px home area at the bottom: a Home Screen web app on a current iPhone (the manifest
+   asks for standalone). There the shell keeps both, at least that tall, so every position in the
+   spec (plate top 104, band top 124, toast top 58, transport top 676, tab bar 82) holds as written. */
+@media (display-mode: standalone) {
+  :root {
+    --status: max(54px, env(safe-area-inset-top, 0px));
+    --home: max(34px, env(safe-area-inset-bottom, 0px));
+  }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
