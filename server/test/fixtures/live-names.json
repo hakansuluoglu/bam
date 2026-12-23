@@ -1,0 +1,11912 @@
+[
+{
+"id": 15,
+"name": "TRT 1 HD",
+"group": "ULUSAL"
+},
+{
+"id": 143,
+"name": "TRT 1 UHD",
+"group": "ULUSAL"
+},
+{
+"id": 132,
+"name": "TRT 1 FHD [-hevc-]",
+"group": "ULUSAL"
+},
+{
+"id": 9,
+"name": "SHOW TV HD",
+"group": "ULUSAL"
+},
+{
+"id": 139,
+"name": "SHOW TV UHD",
+"group": "ULUSAL"
+},
+{
+"id": 129,
+"name": "SHOW TV FHD [-hevc-]",
+"group": "ULUSAL"
+},
+{
+"id": 11,
+"name": "KANAL D HD",
+"group": "ULUSAL"
+},
+{
+"id": 142,
+"name": "KANAL D UHD",
+"group": "ULUSAL"
+},
+{
+"id": 130,
+"name": "KANAL D FHD [-hevc-]",
+"group": "ULUSAL"
+},
+{
+"id": 5,
+"name": "ATV HD",
+"group": "ULUSAL"
+},
+{
+"id": 137,
+"name": "ATV UHD",
+"group": "ULUSAL"
+},
+{
+"id": 127,
+"name": "ATV FHD [-hevc-]",
+"group": "ULUSAL"
+},
+{
+"id": 7,
+"name": "STAR TV HD",
+"group": "ULUSAL"
+},
+{
+"id": 138,
+"name": "STAR TV UHD",
+"group": "ULUSAL"
+},
+{
+"id": 128,
+"name": "STAR TV FHD [-hevc-]",
+"group": "ULUSAL"
+},
+{
+"id": 20,
+"name": "TV8 HD",
+"group": "ULUSAL"
+},
+{
+"id": 140,
+"name": "TV8 UHD",
+"group": "ULUSAL"
+},
+{
+"id": 134,
+"name": "TV8 FHD [-hevc-]",
+"group": "ULUSAL"
+},
+{
+"id": 13,
+"name": "NOW HD",
+"group": "ULUSAL"
+},
+{
+"id": 141,
+"name": "NOW UHD",
+"group": "ULUSAL"
+},
+{
+"id": 131,
+"name": "NOW FHD [-hevc-]",
+"group": "ULUSAL"
+},
+{
+"id": 30,
+"name": "KANAL 7 HD",
+"group": "ULUSAL"
+},
+{
+"id": 145,
+"name": "KANAL 7 UHD",
+"group": "ULUSAL"
+},
+{
+"id": 28,
+"name": "BEYAZ TV HD",
+"group": "ULUSAL"
+},
+{
+"id": 29,
+"name": "BEYAZ TV FHD",
+"group": "ULUSAL"
+},
+{
+"id": 19,
+"name": "TRT 4K",
+"group": "ULUSAL"
+},
+{
+"id": 17,
+"name": "TRT 2 HD",
+"group": "ULUSAL"
+},
+{
+"id": 37,
+"name": "TRT AVAZ",
+"group": "ULUSAL"
+},
+{
+"id": 36,
+"name": "TRT TURK HD",
+"group": "ULUSAL"
+},
+{
+"id": 34,
+"name": "360 HD",
+"group": "ULUSAL"
+},
+{
+"id": 26,
+"name": "A2 HD",
+"group": "ULUSAL"
+},
+{
+"id": 25,
+"name": "TEVE2",
+"group": "ULUSAL"
+},
+{
+"id": 32458,
+"name": "TRT 1 RAW",
+"group": "ULUSAL 4K"
+},
+{
+"id": 32443,
+"name": "TRT 1 4K",
+"group": "ULUSAL 4K"
+},
+{
+"id": 32463,
+"name": "SHOW TV RAW",
+"group": "ULUSAL 4K"
+},
+{
+"id": 32438,
+"name": "SHOW TV 4K",
+"group": "ULUSAL 4K"
+},
+{
+"id": 32461,
+"name": "KANAL D RAW",
+"group": "ULUSAL 4K"
+},
+{
+"id": 32440,
+"name": "KANAL D 4K",
+"group": "ULUSAL 4K"
+},
+{
+"id": 32464,
+"name": "ATV RAW",
+"group": "ULUSAL 4K"
+},
+{
+"id": 32437,
+"name": "ATV 4K",
+"group": "ULUSAL 4K"
+},
+{
+"id": 32462,
+"name": "STAR TV RAW",
+"group": "ULUSAL 4K"
+},
+{
+"id": 32439,
+"name": "STAR TV 4K",
+"group": "ULUSAL 4K"
+},
+{
+"id": 32459,
+"name": "TV8 RAW",
+"group": "ULUSAL 4K"
+},
+{
+"id": 32442,
+"name": "TV8 4K",
+"group": "ULUSAL 4K"
+},
+{
+"id": 32460,
+"name": "NOV RAW",
+"group": "ULUSAL 4K"
+},
+{
+"id": 32441,
+"name": "NOV 4K",
+"group": "ULUSAL 4K"
+},
+{
+"id": 32456,
+"name": "KANAL 7 RAW",
+"group": "ULUSAL 4K"
+},
+{
+"id": 32449,
+"name": "KANAL 7 4K",
+"group": "ULUSAL 4K"
+},
+{
+"id": 32452,
+"name": "BEYAZ TV RAW",
+"group": "ULUSAL 4K"
+},
+{
+"id": 32444,
+"name": "BEYAZ TV 4K",
+"group": "ULUSAL 4K"
+},
+{
+"id": 32453,
+"name": "360 RAW",
+"group": "ULUSAL 4K"
+},
+{
+"id": 32446,
+"name": "360 4K",
+"group": "ULUSAL 4K"
+},
+{
+"id": 3894,
+"name": "CNBC-E",
+"group": "ULUSAL"
+},
+{
+"id": 37005,
+"name": "STAR AVRUPA",
+"group": "ULUSAL"
+},
+{
+"id": 37006,
+"name": "KANAL D AVRUPA",
+"group": "ULUSAL"
+},
+{
+"id": 37007,
+"name": "SHOW TURK AVRUPA",
+"group": "ULUSAL"
+},
+{
+"id": 3361,
+"name": "DUYURU",
+"group": "ULUSAL"
+},
+{
+"id": 2850,
+"name": "NTV",
+"group": "HABER"
+},
+{
+"id": 2851,
+"name": "NTV FHD",
+"group": "HABER"
+},
+{
+"id": 2852,
+"name": "CNN TURK",
+"group": "HABER"
+},
+{
+"id": 2853,
+"name": "CNN TURK FHD",
+"group": "HABER"
+},
+{
+"id": 2854,
+"name": "A HABER",
+"group": "HABER"
+},
+{
+"id": 2855,
+"name": "A HABER FHD",
+"group": "HABER"
+},
+{
+"id": 2856,
+"name": "TRT HABER",
+"group": "HABER"
+},
+{
+"id": 2857,
+"name": "TRT HABER FHD",
+"group": "HABER"
+},
+{
+"id": 2858,
+"name": "24",
+"group": "HABER"
+},
+{
+"id": 2859,
+"name": "24 FHD",
+"group": "HABER"
+},
+{
+"id": 2860,
+"name": "ULKE TV",
+"group": "HABER"
+},
+{
+"id": 2861,
+"name": "ULKE TV HD",
+"group": "HABER"
+},
+{
+"id": 2862,
+"name": "HABERTURK",
+"group": "HABER"
+},
+{
+"id": 2863,
+"name": "HABERTURK FHD",
+"group": "HABER"
+},
+{
+"id": 2864,
+"name": "BLOOMBERG HT",
+"group": "HABER"
+},
+{
+"id": 2865,
+"name": "BLOOMBERG HT FHD",
+"group": "HABER"
+},
+{
+"id": 2866,
+"name": "HALK TV",
+"group": "HABER"
+},
+{
+"id": 2867,
+"name": "HALK TV FHD",
+"group": "HABER"
+},
+{
+"id": 2869,
+"name": "HABER GLOBAL FHD",
+"group": "HABER"
+},
+{
+"id": 2870,
+"name": "HABER GLOBAL HD",
+"group": "HABER"
+},
+{
+"id": 2871,
+"name": "TGRT HABER",
+"group": "HABER"
+},
+{
+"id": 2872,
+"name": "TELE 1 HD",
+"group": "HABER"
+},
+{
+"id": 2873,
+"name": "TELE 1 FHD",
+"group": "HABER"
+},
+{
+"id": 2874,
+"name": "EKOTURK",
+"group": "HABER"
+},
+{
+"id": 2875,
+"name": "KRT TV",
+"group": "HABER"
+},
+{
+"id": 2876,
+"name": "TV 100 HD",
+"group": "HABER"
+},
+{
+"id": 42703,
+"name": "TV 100 UHD",
+"group": "HABER"
+},
+{
+"id": 48537,
+"name": "Koza TV",
+"group": "HABER"
+},
+{
+"id": 2877,
+"name": "MEDYA HABER",
+"group": "HABER"
+},
+{
+"id": 2878,
+"name": "A PARA",
+"group": "HABER"
+},
+{
+"id": 2880,
+"name": "AKiT TV HD",
+"group": "HABER"
+},
+{
+"id": 2881,
+"name": "TVNET",
+"group": "HABER"
+},
+{
+"id": 2883,
+"name": "FLASH TV",
+"group": "HABER"
+},
+{
+"id": 2884,
+"name": "TRT WORLD",
+"group": "HABER"
+},
+{
+"id": 2885,
+"name": "TURK HABER FHD",
+"group": "HABER"
+},
+{
+"id": 2886,
+"name": "LiDER HABER",
+"group": "HABER"
+},
+{
+"id": 2887,
+"name": "EKOL TV",
+"group": "HABER"
+},
+{
+"id": 4073,
+"name": "SOZCU TV",
+"group": "HABER"
+},
+{
+"id": 3360,
+"name": "BeIN Spor Haber",
+"group": "BeIN SPOR"
+},
+{
+"id": 1,
+"name": "BeIN Spor 1 SD",
+"group": "BeIN SPOR"
+},
+{
+"id": 2,
+"name": "BeIN Spor 1 HD",
+"group": "BeIN SPOR"
+},
+{
+"id": 28014,
+"name": "BeIN Spor 1 HD -2",
+"group": "BeIN SPOR"
+},
+{
+"id": 6532,
+"name": "BeIN Spor 1 FHD",
+"group": "BeIN SPOR"
+},
+{
+"id": 3,
+"name": "BeIN Spor 1 UHD",
+"group": "BeIN SPOR"
+},
+{
+"id": 32652,
+"name": "BeIN Spor 1 4K",
+"group": "BeIN SPOR"
+},
+{
+"id": 4,
+"name": "BeIN Spor 1 50 FPS",
+"group": "BeIN SPOR"
+},
+{
+"id": 2938,
+"name": "BeIN SPOR 1 (10k) FEED",
+"group": "BeIN SPOR"
+},
+{
+"id": 34623,
+"name": "BeIN Spor 1 RAW KUTU",
+"group": "BeIN SPOR"
+},
+{
+"id": 2928,
+"name": "BeIN Spor 2 HD",
+"group": "BeIN SPOR"
+},
+{
+"id": 2929,
+"name": "BeIN Spor 2 UHD",
+"group": "BeIN SPOR"
+},
+{
+"id": 25952,
+"name": "BeIN Spor 2 UHD 50 FPS",
+"group": "BeIN SPOR"
+},
+{
+"id": 2930,
+"name": "BeIN Spor 3 HD",
+"group": "BeIN SPOR"
+},
+{
+"id": 2931,
+"name": "BeIN Spor 3 UHD",
+"group": "BeIN SPOR"
+},
+{
+"id": 25953,
+"name": "BeIN Spor 3 UHD 50 FPS",
+"group": "BeIN SPOR"
+},
+{
+"id": 2932,
+"name": "BeIN Spor 4 HD",
+"group": "BeIN SPOR"
+},
+{
+"id": 2933,
+"name": "BeIN Spor 4 UHD",
+"group": "BeIN SPOR"
+},
+{
+"id": 25954,
+"name": "BeIN Spor 4 UHD 50 FPS",
+"group": "BeIN SPOR"
+},
+{
+"id": 2934,
+"name": "BeIN Spor 5 HD",
+"group": "BeIN SPOR"
+},
+{
+"id": 2935,
+"name": "BeIN Spor 5 UHD",
+"group": "BeIN SPOR"
+},
+{
+"id": 25955,
+"name": "BeIN Spor 5 UHD 50 FPS",
+"group": "BeIN SPOR"
+},
+{
+"id": 2936,
+"name": "BeIN Spor MAX 1",
+"group": "BeIN SPOR"
+},
+{
+"id": 2937,
+"name": "BeIN Spor MAX 2",
+"group": "BeIN SPOR"
+},
+{
+"id": 3346,
+"name": "TRT SPOR",
+"group": "SPOR"
+},
+{
+"id": 3347,
+"name": "TRT SPOR UHD",
+"group": "SPOR"
+},
+{
+"id": 32455,
+"name": "TRT SPOR RAW",
+"group": "SPOR"
+},
+{
+"id": 32448,
+"name": "TRT SPOR 4K",
+"group": "SPOR"
+},
+{
+"id": 3348,
+"name": "TRT SPOR YILDIZ UHD",
+"group": "SPOR"
+},
+{
+"id": 3350,
+"name": "A SPOR HD",
+"group": "SPOR"
+},
+{
+"id": 3351,
+"name": "A SPOR FHD",
+"group": "SPOR"
+},
+{
+"id": 32451,
+"name": "A SPOR RAW",
+"group": "SPOR"
+},
+{
+"id": 32445,
+"name": "A SPOR 4K",
+"group": "SPOR"
+},
+{
+"id": 22,
+"name": "TV8.5 HD",
+"group": "SPOR"
+},
+{
+"id": 146,
+"name": "TV8.5 UHD",
+"group": "SPOR"
+},
+{
+"id": 32457,
+"name": "TV8.5 RAW",
+"group": "SPOR"
+},
+{
+"id": 32450,
+"name": "TV8.5 4K",
+"group": "SPOR"
+},
+{
+"id": 3352,
+"name": "FB TV",
+"group": "SPOR"
+},
+{
+"id": 34550,
+"name": "GS TV",
+"group": "SPOR"
+},
+{
+"id": 3354,
+"name": "NBA TV",
+"group": "SPOR"
+},
+{
+"id": 2888,
+"name": "S SPORT HD",
+"group": "S SPORT + PLUS"
+},
+{
+"id": 33155,
+"name": "S SPORT FHD",
+"group": "S SPORT + PLUS"
+},
+{
+"id": 2889,
+"name": "S SPORT RAW",
+"group": "S SPORT + PLUS"
+},
+{
+"id": 2890,
+"name": "S SPORT 2 HD",
+"group": "S SPORT + PLUS"
+},
+{
+"id": 2891,
+"name": "S SPORT 2 UHD",
+"group": "S SPORT + PLUS"
+},
+{
+"id": 43241,
+"name": "S SPORT PLUS Info",
+"group": "S SPORT + PLUS"
+},
+{
+"id": 2892,
+"name": "S SPORT PLUS 1",
+"group": "S SPORT + PLUS"
+},
+{
+"id": 2893,
+"name": "S SPORT PLUS 2",
+"group": "S SPORT + PLUS"
+},
+{
+"id": 2894,
+"name": "S SPORT PLUS 3",
+"group": "S SPORT + PLUS"
+},
+{
+"id": 2895,
+"name": "S SPORT PLUS 4",
+"group": "S SPORT + PLUS"
+},
+{
+"id": 43395,
+"name": "S SPORT PLUS 5",
+"group": "S SPORT + PLUS"
+},
+{
+"id": 2897,
+"name": "S SPORT PLUS 6",
+"group": "S SPORT + PLUS"
+},
+{
+"id": 40630,
+"name": "S SPORT PLUS 7",
+"group": "S SPORT + PLUS"
+},
+{
+"id": 43414,
+"name": "S SPORT PLUS 8",
+"group": "S SPORT + PLUS"
+},
+{
+"id": 28668,
+"name": "TABii SPOR HD",
+"group": "TABİİ SPOR"
+},
+{
+"id": 28667,
+"name": "TABii SPOR FHD",
+"group": "TABİİ SPOR"
+},
+{
+"id": 2898,
+"name": "TABİİ SPOR 1 HD",
+"group": "TABİİ SPOR"
+},
+{
+"id": 35967,
+"name": "TABİİ SPOR 1 FHD",
+"group": "TABİİ SPOR"
+},
+{
+"id": 2899,
+"name": "TABİİ SPOR 2 HD",
+"group": "TABİİ SPOR"
+},
+{
+"id": 2900,
+"name": "TABİİ SPOR 3 HD",
+"group": "TABİİ SPOR"
+},
+{
+"id": 2901,
+"name": "TABİİ SPOR 4 HD",
+"group": "TABİİ SPOR"
+},
+{
+"id": 2902,
+"name": "TABİİ SPOR 5 HD",
+"group": "TABİİ SPOR"
+},
+{
+"id": 2903,
+"name": "TABİİ SPOR 6 HD",
+"group": "TABİİ SPOR"
+},
+{
+"id": 2904,
+"name": "TABİİ SPOR 7 HD",
+"group": "TABİİ SPOR"
+},
+{
+"id": 2905,
+"name": "TABİİ SPOR 8 HD",
+"group": "TABİİ SPOR"
+},
+{
+"id": 2906,
+"name": "TABİİ SPOR 9 HD",
+"group": "TABİİ SPOR"
+},
+{
+"id": 2911,
+"name": "Tivibu Spor HD",
+"group": "TİVİBU SPOR"
+},
+{
+"id": 2910,
+"name": "Tivibu Spor 1 HD",
+"group": "TİVİBU SPOR"
+},
+{
+"id": 2909,
+"name": "Tivibu Spor 2 HD",
+"group": "TİVİBU SPOR"
+},
+{
+"id": 2908,
+"name": "Tivibu Spor 3 HD",
+"group": "TİVİBU SPOR"
+},
+{
+"id": 2907,
+"name": "Tivibu Spor 4 HD",
+"group": "TİVİBU SPOR"
+},
+{
+"id": 2912,
+"name": "SMART SPOR 2 UHD",
+"group": "D-SMART SPOR"
+},
+{
+"id": 2913,
+"name": "SMART SPOR 2 HD",
+"group": "D-SMART SPOR"
+},
+{
+"id": 2914,
+"name": "SMART SPOR 1 UHD",
+"group": "D-SMART SPOR"
+},
+{
+"id": 2915,
+"name": "SMART SPOR 1 HD",
+"group": "D-SMART SPOR"
+},
+{
+"id": 2916,
+"name": "SMART SPOR 1 SD",
+"group": "D-SMART SPOR"
+},
+{
+"id": 2919,
+"name": "EXXEN SPOR 1 SD",
+"group": "EXXEN SPOR"
+},
+{
+"id": 2920,
+"name": "EXXEN SPOR 1 HD",
+"group": "EXXEN SPOR"
+},
+{
+"id": 5622,
+"name": "EXXEN SPOR 1 FHD",
+"group": "EXXEN SPOR"
+},
+{
+"id": 2921,
+"name": "EXXEN SPOR 2 HD",
+"group": "EXXEN SPOR"
+},
+{
+"id": 28900,
+"name": "TABİİ SPOR 2 FHD",
+"group": "TABİİ SPOR"
+},
+{
+"id": 2922,
+"name": "EXXEN SPOR 3 HD",
+"group": "EXXEN SPOR"
+},
+{
+"id": 2923,
+"name": "EXXEN SPOR 4 HD",
+"group": "EXXEN SPOR"
+},
+{
+"id": 2924,
+"name": "EXXEN SPOR 5 HD",
+"group": "EXXEN SPOR"
+},
+{
+"id": 2925,
+"name": "EXXEN SPOR 6 HD",
+"group": "EXXEN SPOR"
+},
+{
+"id": 2926,
+"name": "EXXEN SPOR 7 HD",
+"group": "EXXEN SPOR"
+},
+{
+"id": 2927,
+"name": "EXXEN SPOR 8 HD",
+"group": "EXXEN SPOR"
+},
+{
+"id": 3342,
+"name": "EUROSPORT 1",
+"group": "SPOR"
+},
+{
+"id": 3343,
+"name": "EUROSPORT 1 FHD",
+"group": "SPOR"
+},
+{
+"id": 3344,
+"name": "EUROSPORT 2",
+"group": "SPOR"
+},
+{
+"id": 3349,
+"name": "SPORTS TV",
+"group": "SPOR"
+},
+{
+"id": 3355,
+"name": "FIGHT SCREEN (FIGHTBOX)",
+"group": "SPOR"
+},
+{
+"id": 3357,
+"name": "TJK",
+"group": "SPOR"
+},
+{
+"id": 3359,
+"name": "HT SPOR",
+"group": "SPOR"
+},
+{
+"id": 32447,
+"name": "HT SPOR 4K",
+"group": "SPOR"
+},
+{
+"id": 34998,
+"name": "Ekol Sports",
+"group": "SPOR"
+},
+{
+"id": 5855,
+"name": "BLACK SPOR 1 SD",
+"group": "BLACK SPOR"
+},
+{
+"id": 28700,
+"name": "BLACK SPOR 1 HD",
+"group": "BLACK SPOR"
+},
+{
+"id": 28701,
+"name": "BLACK SPOR 1 UHD",
+"group": "BLACK SPOR"
+},
+{
+"id": 40094,
+"name": "BLACK SPOR 1 RAW",
+"group": "BLACK SPOR"
+},
+{
+"id": 49552,
+"name": "BLACK SPOR 1 (15k) 4K+ (TEST)",
+"group": "BLACK SPOR"
+},
+{
+"id": 28882,
+"name": "Line TV",
+"group": "SPOR"
+},
+{
+"id": 29059,
+"name": "NBA LEAGUE PASS 1 (Maç Saati Açık)",
+"group": "SPOR"
+},
+{
+"id": 29058,
+"name": "NBA LEAGUE PASS 2 (Maç Saati Açık)",
+"group": "SPOR"
+},
+{
+"id": 29057,
+"name": "NBA LEAGUE PASS 3 (Maç Saati Açık)",
+"group": "SPOR"
+},
+{
+"id": 29054,
+"name": "NBA LEAGUE PASS 5 (Maç Saati Açık)",
+"group": "SPOR"
+},
+{
+"id": 29055,
+"name": "NBA LEAGUE PASS 6 (Maç Saati Açık)",
+"group": "SPOR"
+},
+{
+"id": 31009,
+"name": "BLACK SPOR 2 HD",
+"group": "BLACK SPOR"
+},
+{
+"id": 34618,
+"name": "BLACK SPOR 2 RAW",
+"group": "BLACK SPOR"
+},
+{
+"id": 34857,
+"name": "Bi Kanal",
+"group": "SPOR"
+},
+{
+"id": 36668,
+"name": "TRT SPOR YILDIZ HD",
+"group": "SPOR"
+},
+{
+"id": 43240,
+"name": "beIN Connect INFO",
+"group": "BeIN SPOR"
+},
+{
+"id": 41538,
+"name": "BEINCONNET CANLI MAC 1",
+"group": "BeIN SPOR"
+},
+{
+"id": 41539,
+"name": "BEINCONNET CANLI MAC 2",
+"group": "BeIN SPOR"
+},
+{
+"id": 41540,
+"name": "BEINCONNET CANLI MAC 3",
+"group": "BeIN SPOR"
+},
+{
+"id": 41541,
+"name": "BEINCONNET CANLI MAC 4",
+"group": "BeIN SPOR"
+},
+{
+"id": 6128,
+"name": "DUYURU",
+"group": "SPOR"
+},
+{
+"id": 41901,
+"name": "Prime Video",
+"group": "SPOR"
+},
+{
+"id": 3851,
+"name": "24 KITCHEN (EN)",
+"group": "BELGESEL"
+},
+{
+"id": 3852,
+"name": "24 KITCHEN FHD (EN)",
+"group": "BELGESEL"
+},
+{
+"id": 3853,
+"name": "ANIMAL STAR",
+"group": "BELGESEL"
+},
+{
+"id": 3854,
+"name": "ANIMAL STAR 2",
+"group": "BELGESEL"
+},
+{
+"id": 3855,
+"name": "ANIMAUX (Original Language)",
+"group": "BELGESEL"
+},
+{
+"id": 3856,
+"name": "AUTOMOTO (TR/FR)",
+"group": "BELGESEL"
+},
+{
+"id": 3857,
+"name": "BBC EARTH",
+"group": "BELGESEL"
+},
+{
+"id": 3858,
+"name": "BBC EARTH FHD",
+"group": "BELGESEL"
+},
+{
+"id": 3859,
+"name": "beIN GURME",
+"group": "BELGESEL"
+},
+{
+"id": 3861,
+"name": "beIN IZ HD",
+"group": "BELGESEL"
+},
+{
+"id": 3863,
+"name": "CHASSE ET PECHE",
+"group": "BELGESEL"
+},
+{
+"id": 3864,
+"name": "DISCOVERY CHANNEL",
+"group": "BELGESEL"
+},
+{
+"id": 3865,
+"name": "DISCOVERY CHANNEL FHD",
+"group": "BELGESEL"
+},
+{
+"id": 3866,
+"name": "DMAX",
+"group": "BELGESEL"
+},
+{
+"id": 3867,
+"name": "DMAX FHD",
+"group": "BELGESEL"
+},
+{
+"id": 3868,
+"name": "DOCU SCREEN (DOCUBOX)",
+"group": "BELGESEL"
+},
+{
+"id": 3869,
+"name": "DISCOVERY TURBO ENGLISH",
+"group": "BELGESEL"
+},
+{
+"id": 3871,
+"name": "FISHING & HUNTING (RO)",
+"group": "BELGESEL"
+},
+{
+"id": 3872,
+"name": "HISTORY CHANNEL",
+"group": "BELGESEL"
+},
+{
+"id": 3873,
+"name": "HISTORY CHANNEL FHD",
+"group": "BELGESEL"
+},
+{
+"id": 3874,
+"name": "ID FHD",
+"group": "BELGESEL"
+},
+{
+"id": 3875,
+"name": "ID HD",
+"group": "BELGESEL"
+},
+{
+"id": 3876,
+"name": "LOVE NATURE",
+"group": "BELGESEL"
+},
+{
+"id": 3877,
+"name": "NAT GEO WILD",
+"group": "BELGESEL"
+},
+{
+"id": 3878,
+"name": "NAT GEO WILD FHD",
+"group": "BELGESEL"
+},
+{
+"id": 3879,
+"name": "NATIONAL GEOGRAPHIC",
+"group": "BELGESEL"
+},
+{
+"id": 3880,
+"name": "NATIONAL GEOGRAPHIC FHD",
+"group": "BELGESEL"
+},
+{
+"id": 3881,
+"name": "OUTDOOR CHANNEL",
+"group": "BELGESEL"
+},
+{
+"id": 3882,
+"name": "SCIENCE ET VIE TV",
+"group": "BELGESEL"
+},
+{
+"id": 3883,
+"name": "TGRT BELGESEL",
+"group": "BELGESEL"
+},
+{
+"id": 3884,
+"name": "TRT BELGESEL",
+"group": "BELGESEL"
+},
+{
+"id": 3885,
+"name": "TRT BELGESEL FHD",
+"group": "BELGESEL"
+},
+{
+"id": 3886,
+"name": "VIASAT EXPLORE",
+"group": "BELGESEL"
+},
+{
+"id": 3887,
+"name": "VIASAT HISTORY",
+"group": "BELGESEL"
+},
+{
+"id": 3888,
+"name": "VIASAT HISTORY FHD",
+"group": "BELGESEL"
+},
+{
+"id": 3889,
+"name": "YABAN TV",
+"group": "BELGESEL"
+},
+{
+"id": 3890,
+"name": "ENGLISH CLUB TV",
+"group": "BELGESEL"
+},
+{
+"id": 3891,
+"name": "INSIGHT TV",
+"group": "BELGESEL"
+},
+{
+"id": 3892,
+"name": "TARiH TV",
+"group": "BELGESEL"
+},
+{
+"id": 3895,
+"name": "FX",
+"group": "BELGESEL"
+},
+{
+"id": 32,
+"name": "TLC HD",
+"group": "BELGESEL"
+},
+{
+"id": 33,
+"name": "TLC FHD",
+"group": "BELGESEL"
+},
+{
+"id": 4288,
+"name": "beIN MOVIES TURK",
+"group": "SİNEMA"
+},
+{
+"id": 4285,
+"name": "beIN MOVIES PREMIERE",
+"group": "SİNEMA"
+},
+{
+"id": 4286,
+"name": "beIN MOVIES PREMIERE 2",
+"group": "SİNEMA"
+},
+{
+"id": 4287,
+"name": "beIN MOVIES STARS",
+"group": "SİNEMA"
+},
+{
+"id": 4289,
+"name": "beIN SERIES 1",
+"group": "SİNEMA"
+},
+{
+"id": 4290,
+"name": "beIN SERIES 2",
+"group": "SİNEMA"
+},
+{
+"id": 4291,
+"name": "beIN SERIES 3",
+"group": "SİNEMA"
+},
+{
+"id": 4292,
+"name": "beIN SERIES 4",
+"group": "SİNEMA"
+},
+{
+"id": 3244,
+"name": "BOX OFFICE 1",
+"group": "SİNEMA"
+},
+{
+"id": 3245,
+"name": "BOX OFFICE 2",
+"group": "SİNEMA"
+},
+{
+"id": 3246,
+"name": "BOX OFFICE 3",
+"group": "SİNEMA"
+},
+{
+"id": 3157,
+"name": "SINEMA TV",
+"group": "SİNEMA"
+},
+{
+"id": 3158,
+"name": "SINEMA TV 2",
+"group": "SİNEMA"
+},
+{
+"id": 3159,
+"name": "SINEMA TV AKSIYON",
+"group": "SİNEMA"
+},
+{
+"id": 3160,
+"name": "SINEMA TV AKSIYON 2",
+"group": "SİNEMA"
+},
+{
+"id": 3161,
+"name": "SINEMA TV AILE",
+"group": "SİNEMA"
+},
+{
+"id": 3162,
+"name": "SINEMA TV AILE 2",
+"group": "SİNEMA"
+},
+{
+"id": 3163,
+"name": "SINEMA TV KOMEDI",
+"group": "SİNEMA"
+},
+{
+"id": 3164,
+"name": "SINEMA TV KOMEDI 2",
+"group": "SİNEMA"
+},
+{
+"id": 3165,
+"name": "SINEMA TV 1001",
+"group": "SİNEMA"
+},
+{
+"id": 3166,
+"name": "SINEMA TV 1002",
+"group": "SİNEMA"
+},
+{
+"id": 3168,
+"name": "SINEMA TV YERLI",
+"group": "SİNEMA"
+},
+{
+"id": 3169,
+"name": "SINEMA TV YERLI 2",
+"group": "SİNEMA"
+},
+{
+"id": 3156,
+"name": "DIZISMART MAX",
+"group": "SİNEMA"
+},
+{
+"id": 3155,
+"name": "DIZISMART PREMIUM",
+"group": "SİNEMA"
+},
+{
+"id": 3167,
+"name": "MOVIESMART TURK",
+"group": "SİNEMA"
+},
+{
+"id": 3154,
+"name": "MOVIESMART CLASSIC",
+"group": "SİNEMA"
+},
+{
+"id": 3893,
+"name": "EPIC DRAMA",
+"group": "SİNEMA"
+},
+{
+"id": 48101,
+"name": "Recep İvedik TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48150,
+"name": "Çok Güzel Hareketler Bunlar TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48130,
+"name": "Guldur Guldur Show TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48132,
+"name": "Cem Yılmaz TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48146,
+"name": "Leyla ile Mecnun TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48102,
+"name": "Kemal Sunal TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48106,
+"name": "Hababam Sınıfı TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48107,
+"name": "Kolpacino TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48149,
+"name": "Zengin Kız Fakir Oğlan TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48145,
+"name": "Kurtlar Vadisi TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48143,
+"name": "Çocuklar Duymasın TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48108,
+"name": "Cakallarla Dans TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48144,
+"name": "Kardeş Payı TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48142,
+"name": "Akasya Durağı TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48148,
+"name": "Geniş Aile TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48147,
+"name": "Selena TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48133,
+"name": "Konusanlar TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48131,
+"name": "Tolgshow TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48151,
+"name": "Yüzüklerin Efendisi TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48141,
+"name": "Harry Potter TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48109,
+"name": "IMDB TOP 10 TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48140,
+"name": "Vizyon TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48098,
+"name": "Yerli TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48099,
+"name": "Yerli TV 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48100,
+"name": "Yerli TV 3",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48134,
+"name": "Aksiyon TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48135,
+"name": "Aksiyon TV 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48110,
+"name": "Komedi TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48111,
+"name": "Komedi TV 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48112,
+"name": "Korku TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48113,
+"name": "Korku TV 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48139,
+"name": "Romantik TV 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48138,
+"name": "Romantik TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48116,
+"name": "Dram TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48117,
+"name": "Dram TV 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48114,
+"name": "Bilim Kurgu TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48115,
+"name": "Fantastik TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48103,
+"name": "Yesilcam TV",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48104,
+"name": "Yesilcam TV 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48105,
+"name": "Yesilcam TV 3",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39792,
+"name": "MOVIE MAX 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39793,
+"name": "MOVIE MAX 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39794,
+"name": "MOVIE MAX 3",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39795,
+"name": "MOVIE MAX 4",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39796,
+"name": "MOVIE MAX 5",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39797,
+"name": "MOVIE MAX 6",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39798,
+"name": "MOVIE MAX 7",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39799,
+"name": "MOVIE MAX ORIGINAL 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39800,
+"name": "MOVIE MAX ORIGINAL 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39801,
+"name": "MOVIE MAX ORIGINAL 3",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39802,
+"name": "MOVIE MAX YERLi 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39803,
+"name": "MOVIE MAX YERLi 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39804,
+"name": "MOVIE MAX YERLi 3",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39805,
+"name": "MOON MOVIE 4K",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39806,
+"name": "MOON MOVIE AiLE 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39807,
+"name": "MOON MOVIE AKSiYON 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39808,
+"name": "MOON MOVIE AKSIYON 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39809,
+"name": "MOON MOVIE DRAM 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39810,
+"name": "MOON MOVIE FANTASTiK",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39811,
+"name": "MOON MOVIE KORKU 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39812,
+"name": "MOON MOVIE HINT",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39813,
+"name": "MOON MOVIE JASON",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39814,
+"name": "MOON MOVIE KOMEDi",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39815,
+"name": "MOON MOVIE KORE",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39816,
+"name": "MOON MOVIE KORKU 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39817,
+"name": "MOON MOVIE NETFLIX",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39818,
+"name": "MOON MOVIE AILE 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39819,
+"name": "MOON MOVIE TR",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39820,
+"name": "MOON MOVIE DRAM 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39821,
+"name": "MOON STAR ODULLU FILMLER",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39822,
+"name": "MOON STAR BiLiM KURGU",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39823,
+"name": "MOON STAR KOMEDi",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39824,
+"name": "MOON STAR ORiGiNAL 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39825,
+"name": "MOON STAR YERLi KOMEDi",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39826,
+"name": "MOON MAX AKSiYON",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39827,
+"name": "MOON MAX AKSiYON ORIGINAL",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39828,
+"name": "MOON MAX ANiMASYON",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39829,
+"name": "MOON MAX DRAM",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39830,
+"name": "MOON MAX DRAM ORIGINAL",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39831,
+"name": "MOON MAX GiZEM",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39832,
+"name": "MOON MAX GERiLiM",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39833,
+"name": "MOON MAX MACERA",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39834,
+"name": "MOON MAX KOMEDi",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39835,
+"name": "MOON MAX KOMEDi ORIGINAL",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39836,
+"name": "MOON MAX KORKU",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39837,
+"name": "MOON MAX ROMANTiK",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39838,
+"name": "MOON MAX YERLi DRAM",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39839,
+"name": "MOON STAR YERLi DRAM 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39840,
+"name": "MOON MAX KORKU ORIGINAL",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39841,
+"name": "MOON MAX WESTERN",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39842,
+"name": "MOON MAX SUC",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39843,
+"name": "MOON MAX SAVAS",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39844,
+"name": "MOON MAX FANTASTiK",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39845,
+"name": "MOON STAR AiLE",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39846,
+"name": "MOON STAR AKSiYON",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39847,
+"name": "MOON STAR DRAM 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39848,
+"name": "MOON STAR DRAM 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39849,
+"name": "MOON STAR GERiLiM",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39850,
+"name": "MOON STAR GiZEM",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39851,
+"name": "MOON STAR HiNT",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39852,
+"name": "MOON STAR KORKU",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39853,
+"name": "MOON STAR MACERA",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39854,
+"name": "MOON STAR MIX",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39855,
+"name": "MOON STAR ORIGINAL 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39856,
+"name": "MOON STAR ROMANTiK",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39857,
+"name": "MOON STAR WESTERN",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39858,
+"name": "MOON STAR WESTERN ORIGINAL",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39859,
+"name": "MOON STAR YERLi DRAM 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39860,
+"name": "ViZYONTV NEW ANiMiX 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39861,
+"name": "ViZYONTV NEW ANiMiX 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39862,
+"name": "TR : ViZYONTV FILMMIX 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39863,
+"name": "TR : ViZYONTV FILMMIX 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39864,
+"name": "TR : ViZYONTV FILMMIX 3",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39865,
+"name": "TR : ViZYONTV FILMMIX 4",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39866,
+"name": "TR : ViZYONTV FILMMIX 5",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39867,
+"name": "TR : KOMPEDAN TURKCE",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39868,
+"name": "TR : KOMPEDAN VIDEOMIX",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39869,
+"name": "TR : ViZYONTV NEW WESTERN",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39870,
+"name": "TR : ViZYONTV REBETiKO",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39871,
+"name": "TR : ViZYONTV TURK MIX",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39872,
+"name": "TR : VIZYONTV FILMMIX",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39873,
+"name": "XERO KOMEDi",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39874,
+"name": "TR : CAKALLARLA DANS",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39875,
+"name": "TR : CINE SHOW",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39876,
+"name": "TR : ELiT MOVIES FESTIVAL",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39877,
+"name": "NETFLIX KOMEDI",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39878,
+"name": "SL KEMAL SUNAL",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39879,
+"name": "CINE KOMEDi 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39880,
+"name": "CINE KOMEDi 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39881,
+"name": "CINE TURK 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39882,
+"name": "CINE TURK 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39883,
+"name": "CINE TURK 3",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39884,
+"name": "CINE TURK 4",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39885,
+"name": "CINE TURK 5",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39886,
+"name": "ELiT NETFLIX 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39887,
+"name": "ELiT NETFLIX 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39888,
+"name": "ELiT NETFLIX 3",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39889,
+"name": "ELiT SiNEMA AiLE 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39890,
+"name": "ELiT SiNEMA AiLE 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39891,
+"name": "ELiT SiNEMA AKSiYON 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39892,
+"name": "ELiT SiNEMA AKSiYON 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39893,
+"name": "ELiT SiNEMA BiLiM KURGU 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39894,
+"name": "ELiT SiNEMA BiLiM KURGU 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39895,
+"name": "ELiT SiNEMA KOMEDi 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39896,
+"name": "ELiT SiNEMA KOMEDi 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39897,
+"name": "ELiT SiNEMA KORKU 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39898,
+"name": "ELiT SiNEMA KORKU 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39899,
+"name": "ELiT YESiLCAM 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39900,
+"name": "ELiT YESiLCAM 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39901,
+"name": "ELiT YESiLCAM 3",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39902,
+"name": "NETFLIX ANıMASYON",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39903,
+"name": "STAR ANiMASYON",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39904,
+"name": "STAR WESTERN 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39905,
+"name": "STAR WESTERN 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39906,
+"name": "TURK STAR 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39907,
+"name": "TURK STAR 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39908,
+"name": "ENO KOMEDi 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39909,
+"name": "ENO KOMEDi 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39910,
+"name": "ENO KOMEDi TV 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39911,
+"name": "ENO AKSiYON.1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39912,
+"name": "ENO AKSiYON.2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39913,
+"name": "ENO MACERA 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39914,
+"name": "ENO HINT 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39915,
+"name": "ENO HINT 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39916,
+"name": "ENO BILIM KURGU.1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39917,
+"name": "ENO BILIM KURGU.2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39918,
+"name": "ENO YESILCAM 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39919,
+"name": "ENO YESILCAM 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39920,
+"name": "ENO YESILCAM 3",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39921,
+"name": "ENOFLIX.4",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39922,
+"name": "ENOFLIX.5",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39923,
+"name": "ENOFLIX.6",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39924,
+"name": "ENOFLIX.1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39925,
+"name": "ENOFLIX.2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39926,
+"name": "ENOFLIX.3",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39927,
+"name": "ENOVIZYON 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39928,
+"name": "ENOVIZYON 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39929,
+"name": "ENOVIZYON 3",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39930,
+"name": "ENOVIZYON 4",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39931,
+"name": "ENOVIZYON 5",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39932,
+"name": "ENOVIZYON 6",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39933,
+"name": "ENO WESTERN 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39934,
+"name": "ENO WESTERN 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39935,
+"name": "BBC TURKEY",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39936,
+"name": "BBC NIGHT",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39937,
+"name": "BBC FAMILY",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39938,
+"name": "BBC DRAMA",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39939,
+"name": "BBC ACTION",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39940,
+"name": "FIX CINEMA YESiLCAM",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39941,
+"name": "BBC SCI-FI",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39942,
+"name": "BBC ORIGINAL 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39943,
+"name": "BBC ORIGINAL 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39944,
+"name": "XERO KOMEDi TURKiYE",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39945,
+"name": "FIX CINEMA YERLI",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39946,
+"name": "NEXTBOX GERiLiM",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39947,
+"name": "NEXTBOX ANiMASYON",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39948,
+"name": "NEXTBOX TURK",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39949,
+"name": "SiNEBOX YESILCAM 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39950,
+"name": "DINAMIK SENER SEN",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39951,
+"name": "XERO GULDUR GULDUR",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39952,
+"name": "FILMBOX FAMILY",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39953,
+"name": "FILMBOX TARIK AKAN",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39954,
+"name": "FILMBOX TURK",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39955,
+"name": "FILMBOX ZEKI METiN",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39956,
+"name": "ELiT YESiLCAM 4",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39957,
+"name": "CINETIME YESILCAM 3",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39958,
+"name": "CINETIME YESILCAM 1",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39959,
+"name": "CINETIME YESILCAM 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39960,
+"name": "REDBOX VIZYON",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39961,
+"name": "STAR ACTION",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39962,
+"name": "STAR ANiMASYON",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39963,
+"name": "STAR BOLLYWOOD",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39964,
+"name": "STAR DRAM",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39965,
+"name": "STAR FANTASTIK",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39966,
+"name": "STAR HORROR",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39967,
+"name": "STAR PREMIER",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39968,
+"name": "STAR SCI-FI",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39969,
+"name": "BYZBOX KEMAL SUNAL",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39970,
+"name": "YESILCAM CUNEYT ARKIN",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39971,
+"name": "YESILCAM KADIR INANIR",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39972,
+"name": "YESILCAM KARISIK",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39973,
+"name": "YESILCAM KEMAL SUNAL",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39974,
+"name": "YESILCAM KEMAL SUNAL 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39975,
+"name": "YESILCAM TARIK AKAN",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39976,
+"name": "YESILCAM YILMAZ GUNEY",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39977,
+"name": "YESILCAM ZEKI METIN",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39978,
+"name": "SINEBOX YESiLCAM 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 39979,
+"name": "YESILCAM CUNEYT ARKIN 2",
+"group": "EXTRA SİNEMA"
+},
+{
+"id": 48121,
+"name": "Buz Devri TV",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 48122,
+"name": "Şirinler TV",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4174,
+"name": "ŞİRİNLER TV 2",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 48118,
+"name": "Kral Şakir TV",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4175,
+"name": "KRAL SAKİR TV 2",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 48123,
+"name": "Sünger Bob TV",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 48120,
+"name": "Maşa ile Koca Ayı",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 48136,
+"name": "Animasyon TV",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 48137,
+"name": "Animasyon TV 2",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 48124,
+"name": "Cars TV",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 48129,
+"name": "Simpsons TV",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 48128,
+"name": "Adventure Time TV",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 48127,
+"name": "South Park TV",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 48126,
+"name": "Gumball TV",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 48125,
+"name": "Family Guy TV",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4161,
+"name": "TOM ve JERRY TV",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4137,
+"name": "BABY TV",
+"group": "ÇOCUK"
+},
+{
+"id": 4138,
+"name": "BABY FIRST",
+"group": "ÇOCUK"
+},
+{
+"id": 4139,
+"name": "CBEEBIES",
+"group": "ÇOCUK"
+},
+{
+"id": 4140,
+"name": "TRT COCUK",
+"group": "ÇOCUK"
+},
+{
+"id": 4141,
+"name": "SMART COCUK",
+"group": "ÇOCUK"
+},
+{
+"id": 4142,
+"name": "CARTOONITO",
+"group": "ÇOCUK"
+},
+{
+"id": 4143,
+"name": "CARTOON NETWORK",
+"group": "ÇOCUK"
+},
+{
+"id": 4144,
+"name": "DISNEY XD (ENGLISH)",
+"group": "ÇOCUK"
+},
+{
+"id": 4145,
+"name": "DISNEY JUNIOR",
+"group": "ÇOCUK"
+},
+{
+"id": 4146,
+"name": "DA VINCI",
+"group": "ÇOCUK"
+},
+{
+"id": 4147,
+"name": "DUCK TV",
+"group": "ÇOCUK"
+},
+{
+"id": 4148,
+"name": "NICK JUNIOR",
+"group": "ÇOCUK"
+},
+{
+"id": 4149,
+"name": "NICKTOONS",
+"group": "ÇOCUK"
+},
+{
+"id": 4150,
+"name": "NICKELODEON HD",
+"group": "ÇOCUK"
+},
+{
+"id": 4151,
+"name": "MINIKA COCUK",
+"group": "ÇOCUK"
+},
+{
+"id": 4152,
+"name": "MINIKA GO",
+"group": "ÇOCUK"
+},
+{
+"id": 4153,
+"name": "MOONBUG KIDS",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4155,
+"name": "ANiMASYON 1",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4156,
+"name": "ANiMASYON 2",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4157,
+"name": "ENO ANiMASYON 3",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4158,
+"name": "ENO NiLOYA",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4159,
+"name": "KUKULi",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4160,
+"name": "ENO TAYO",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4162,
+"name": "BOSS NiLOYA",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4163,
+"name": "NETSERVER ANIMASYON 1",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4164,
+"name": "NETSERVER ANIMASYON 2",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4165,
+"name": "NETSERVER ANIMASYON 3",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4166,
+"name": "NETSERVER ANIMASYON 4",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4167,
+"name": "NETSERVER ANIMASYON 5",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4168,
+"name": "NETSERVER ANIMASYON 6",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4169,
+"name": "NILOYA",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4170,
+"name": "AKILLI TAVSAN MOMO",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4171,
+"name": "PIJAMASKELILER",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4172,
+"name": "MASHA ile KOCA AYI",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4173,
+"name": "EGE ILE GAGA",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4176,
+"name": "KELOGLAN TV",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4177,
+"name": "RAFADAN TAYFA TV",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 4178,
+"name": "TRT DiYANET COCUK",
+"group": "ÇOCUK"
+},
+{
+"id": 3022,
+"name": "ITFAIYECI SAM",
+"group": "ÇOCUK SİNEMA"
+},
+{
+"id": 35726,
+"name": "YEREL | TYT TURK ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35727,
+"name": "YEREL | TV264 ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35728,
+"name": "YEREL | YILDIZ EN TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35729,
+"name": "YEREL | VAV TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35730,
+"name": "YEREL | SUN RTV ʜᴅ 1080",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35731,
+"name": "YEREL | Bi KANAL ʜᴅ 1080",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35732,
+"name": "YEREL | KONTV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35733,
+"name": "YEREL | GENC TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35734,
+"name": "YEREL | MALATYA VUSLAT TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35735,
+"name": "YEREL | ER TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35736,
+"name": "YEREL | AGRO TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35737,
+"name": "YEREL | TİVİ 6 ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35738,
+"name": "YEREL | ON4 TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35739,
+"name": "YEREL | TARIMTURK TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35740,
+"name": "YEREL | GOZDE ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35741,
+"name": "YEREL | KANAL V ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35742,
+"name": "YEREL | KANAL 26 ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35743,
+"name": "YEREL | TV 2020 ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35744,
+"name": "YEREL | LUYS ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35745,
+"name": "YEREL | AKSU TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35746,
+"name": "YEREL | TVDEN ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35747,
+"name": "YEREL | MERCAN TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35748,
+"name": "YEREL | BRTV  ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35749,
+"name": "YEREL | BiR TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35750,
+"name": "YEREL | TV 41 ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35751,
+"name": "YEREL | MAVI KARADENIZ ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35752,
+"name": "YEREL | TEMPO TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35753,
+"name": "YEREL | KANAL 58 ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35754,
+"name": "YEREL | KANAL 23 ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35755,
+"name": "YEREL | KANAL 15 ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35756,
+"name": "YEREL | iLKE TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35757,
+"name": "YEREL | SAT7TURK ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35758,
+"name": "YEREL | KOZA TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35759,
+"name": "TV4 ʜᴅ 720",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35760,
+"name": "YEREL | KARDELEN ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35761,
+"name": "YEREL | KANAL EGE ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35762,
+"name": "YEREL | CIFTCI TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35763,
+"name": "YEREL | KANAL 3",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35764,
+"name": "YEREL | TV A  ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35765,
+"name": "YEREL | YENİ KOCAELİ TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35766,
+"name": "YEREL | KUDUS TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35767,
+"name": "YEREL | KANAL AVRUPA ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35768,
+"name": "YEREL | KANAL 33 ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35769,
+"name": "YEREL | ES TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35770,
+"name": "YEREL | AS TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35771,
+"name": "YEREL | MELTEM TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35772,
+"name": "YEREL | EDESSA TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35773,
+"name": "YEREL | KANAL URFA ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35774,
+"name": "YEREL | TV5 ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35775,
+"name": "YEREL | GUNEYDOGU TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35776,
+"name": "YEREL | LINE TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35777,
+"name": "YEREL | SIFIR TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35778,
+"name": "YEREL | REHBER TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35779,
+"name": "YEREL | AKIT TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35780,
+"name": "YEREL | TMB TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35781,
+"name": "YEREL | CAY TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35782,
+"name": "YEREL | DOST TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35783,
+"name": "YEREL | TV 1 ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35784,
+"name": "YEREL | GZT TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35785,
+"name": "YEREL | TV KAYSERI ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35786,
+"name": "YEREL | KANAL FIRAT ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35787,
+"name": "YEREL | KANAL 32 ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35788,
+"name": "EKOL TV ʜᴅ 720",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35789,
+"name": "YEREL | TV 42 ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35790,
+"name": "YEREL | BENGUTURK ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35791,
+"name": "YEREL | KOY TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35792,
+"name": "YEREL | ORDU ALTAS TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35793,
+"name": "YEREL | ULUSAL TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35794,
+"name": "YEREL | iKRA TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35795,
+"name": "YEREL | BRT 1 ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35796,
+"name": "YEREL | BRT 2 ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35797,
+"name": "YEREL | HRT ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35798,
+"name": "YEREL | KADIRGA TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35799,
+"name": "YEREL | KANAL 1 ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35800,
+"name": "YEREL | KANAL T ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35801,
+"name": "YEREL | KIBRIS TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35802,
+"name": "YEREL | RUMELİ TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35803,
+"name": "YEREL | EKiN TURK TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35804,
+"name": "YEREL | ANADOLU DERNEK TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35805,
+"name": "YEREL | KABE(CANLI) AL QURAN ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35806,
+"name": "YEREL | TEK RUMELi ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35807,
+"name": "YEREL | TV 52 ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 35808,
+"name": "YEREL | LALEGUL TV ʜᴅ",
+"group": "YEREL KANALLAR"
+},
+{
+"id": 4179,
+"name": "TR: NR1",
+"group": "MÜZİK"
+},
+{
+"id": 4180,
+"name": "TR: NR1 HD",
+"group": "MÜZİK"
+},
+{
+"id": 4181,
+"name": "TR: NR1 TURK",
+"group": "MÜZİK"
+},
+{
+"id": 4182,
+"name": "TR: DREAM TURK FHD",
+"group": "MÜZİK"
+},
+{
+"id": 4183,
+"name": "TR: POWER TV",
+"group": "MÜZİK"
+},
+{
+"id": 4184,
+"name": "TR: POWERTURK FHD",
+"group": "MÜZİK"
+},
+{
+"id": 4185,
+"name": "TR: KRAL POP HD",
+"group": "MÜZİK"
+},
+{
+"id": 4186,
+"name": "TR: TRT MUZIK",
+"group": "MÜZİK"
+},
+{
+"id": 4187,
+"name": "TR: TATLISES TV",
+"group": "MÜZİK"
+},
+{
+"id": 4188,
+"name": "TR: TURKULER DiNLE",
+"group": "MÜZİK"
+},
+{
+"id": 4189,
+"name": "TR: POP MIX",
+"group": "MÜZİK"
+},
+{
+"id": 4190,
+"name": "TR: ARABESK FANTAZi MUZiK",
+"group": "MÜZİK"
+},
+{
+"id": 4191,
+"name": "TR: POWERTURK AKUSTiK",
+"group": "MÜZİK"
+},
+{
+"id": 4192,
+"name": "TR: SLOW KARADENiZ",
+"group": "MÜZİK"
+},
+{
+"id": 4193,
+"name": "TR: POWERTURK SLOW",
+"group": "MÜZİK"
+},
+{
+"id": 4194,
+"name": "TR: POWERTURK TAPTAZE",
+"group": "MÜZİK"
+},
+{
+"id": 4195,
+"name": "TR: DANCE RADIO HITS",
+"group": "MÜZİK"
+},
+{
+"id": 4196,
+"name": "TR: PAL NOSTALJi",
+"group": "MÜZİK"
+},
+{
+"id": 4197,
+"name": "TR: POPULER TURKCE POP",
+"group": "MÜZİK"
+},
+{
+"id": 4198,
+"name": "TR: RADYO DRAM",
+"group": "MÜZİK"
+},
+{
+"id": 4199,
+"name": "TR: SHOW RADYO",
+"group": "MÜZİK"
+},
+{
+"id": 4200,
+"name": "TR: RADYO 7",
+"group": "MÜZİK"
+},
+{
+"id": 4201,
+"name": "TR: RADYO ARABESK",
+"group": "MÜZİK"
+},
+{
+"id": 4202,
+"name": "TR: BABA RADYO",
+"group": "MÜZİK"
+},
+{
+"id": 4203,
+"name": "TR: FASHION TV",
+"group": "MÜZİK"
+},
+{
+"id": 4204,
+"name": "TR: WORLD FASHION TV",
+"group": "MÜZİK"
+},
+{
+"id": 4205,
+"name": "TR: RADYO TURKU",
+"group": "MÜZİK"
+},
+{
+"id": 4206,
+"name": "TR: THE GOOD LIFE RADIO",
+"group": "MÜZİK"
+},
+{
+"id": 4207,
+"name": "TR: GREEK LIVE MUSIC",
+"group": "MÜZİK"
+},
+{
+"id": 4208,
+"name": "TR: YILDIZ EN TV",
+"group": "MÜZİK"
+},
+{
+"id": 4209,
+"name": "TR: NR1 ASK",
+"group": "MÜZİK"
+},
+{
+"id": 4210,
+"name": "RADYO DAMAR",
+"group": "MÜZİK"
+},
+{
+"id": 39500,
+"name": "ALBA HD 1",
+"group": "ADULT +18"
+},
+{
+"id": 39501,
+"name": "PORN HUB GAY TV",
+"group": "ADULT +18"
+},
+{
+"id": 39502,
+"name": "SEXCO CASTING",
+"group": "ADULT +18"
+},
+{
+"id": 39503,
+"name": "DORCEL XXX",
+"group": "ADULT +18"
+},
+{
+"id": 39504,
+"name": "EVIL ANGEL",
+"group": "ADULT +18"
+},
+{
+"id": 39505,
+"name": "FAKE TAXI",
+"group": "ADULT +18"
+},
+{
+"id": 39506,
+"name": "FAKE DRIVING SCHOOL",
+"group": "ADULT +18"
+},
+{
+"id": 39507,
+"name": "SEXCO ANAL",
+"group": "ADULT +18"
+},
+{
+"id": 39508,
+"name": "DEUTSCHLAND PORNO",
+"group": "ADULT +18"
+},
+{
+"id": 39509,
+"name": "PEGAS",
+"group": "ADULT +18"
+},
+{
+"id": 39510,
+"name": "PLAYBOY TV EU",
+"group": "ADULT +18"
+},
+{
+"id": 39511,
+"name": "PLAYBOY PLUS",
+"group": "ADULT +18"
+},
+{
+"id": 39512,
+"name": "PUBLIC AGENT",
+"group": "ADULT +18"
+},
+{
+"id": 39513,
+"name": "SEXCO ASSIAN",
+"group": "ADULT +18"
+},
+{
+"id": 39514,
+"name": "PURE TABOO",
+"group": "ADULT +18"
+},
+{
+"id": 39515,
+"name": "MAGMA FILM",
+"group": "ADULT +18"
+},
+{
+"id": 39516,
+"name": "REDLIGHT HD",
+"group": "ADULT +18"
+},
+{
+"id": 39517,
+"name": "XY MAX",
+"group": "ADULT +18"
+},
+{
+"id": 39518,
+"name": "XY MIX",
+"group": "ADULT +18"
+},
+{
+"id": 39519,
+"name": "XY PLUS",
+"group": "ADULT +18"
+},
+{
+"id": 39520,
+"name": "SHALUN TV",
+"group": "ADULT +18"
+},
+{
+"id": 39521,
+"name": "PASSION XXX",
+"group": "ADULT +18"
+},
+{
+"id": 39522,
+"name": "PINKoCLUB TV",
+"group": "ADULT +18"
+},
+{
+"id": 39523,
+"name": "ANAL ONLY",
+"group": "ADULT +18"
+},
+{
+"id": 39524,
+"name": "PRIVATE HD",
+"group": "ADULT +18"
+},
+{
+"id": 39525,
+"name": "PENTHOUSE GOLD",
+"group": "ADULT +18"
+},
+{
+"id": 39526,
+"name": "DORCEL TV",
+"group": "ADULT +18"
+},
+{
+"id": 39527,
+"name": "VIVID RED",
+"group": "ADULT +18"
+},
+{
+"id": 39528,
+"name": "BRAZZERS",
+"group": "ADULT +18"
+},
+{
+"id": 39529,
+"name": "BALKAN EROTIC",
+"group": "ADULT +18"
+},
+{
+"id": 39530,
+"name": "XXL",
+"group": "ADULT +18"
+},
+{
+"id": 39531,
+"name": "HUSTLER HD",
+"group": "ADULT +18"
+},
+{
+"id": 39532,
+"name": "BLUE HUSTLER",
+"group": "ADULT +18"
+},
+{
+"id": 39533,
+"name": "HUSTLER TV",
+"group": "ADULT +18"
+},
+{
+"id": 39534,
+"name": "EROXXX",
+"group": "ADULT +18"
+},
+{
+"id": 39535,
+"name": "BEATE UHSE",
+"group": "ADULT +18"
+},
+{
+"id": 39536,
+"name": "DUSK",
+"group": "ADULT +18"
+},
+{
+"id": 39537,
+"name": "BARELY LEGAL",
+"group": "ADULT +18"
+},
+{
+"id": 39538,
+"name": "MOFOS",
+"group": "ADULT +18"
+},
+{
+"id": 39539,
+"name": "REALITY KINGS RK",
+"group": "ADULT +18"
+},
+{
+"id": 39540,
+"name": "ANAL 4K",
+"group": "ADULT +18"
+},
+{
+"id": 39541,
+"name": "PENTHOUSE PASSION",
+"group": "ADULT +18"
+},
+{
+"id": 39542,
+"name": "LUST PUR",
+"group": "ADULT +18"
+},
+{
+"id": 39543,
+"name": "PINK EROTIC 1",
+"group": "ADULT +18"
+},
+{
+"id": 39544,
+"name": "PINK EROTIC 2",
+"group": "ADULT +18"
+},
+{
+"id": 39545,
+"name": "PINK EROTIC 3",
+"group": "ADULT +18"
+},
+{
+"id": 39546,
+"name": "PINK EROTIC 4",
+"group": "ADULT +18"
+},
+{
+"id": 39547,
+"name": "PINK EROTIC 5",
+"group": "ADULT +18"
+},
+{
+"id": 39548,
+"name": "PINK EROTIC 6",
+"group": "ADULT +18"
+},
+{
+"id": 39549,
+"name": "PINK EROTIC 7",
+"group": "ADULT +18"
+},
+{
+"id": 39550,
+"name": "PINK EROTIC 8",
+"group": "ADULT +18"
+},
+{
+"id": 39551,
+"name": "EXTASY",
+"group": "ADULT +18"
+},
+{
+"id": 39552,
+"name": "FAMILY STROKES",
+"group": "ADULT +18"
+},
+{
+"id": 39553,
+"name": "SEXMEX",
+"group": "ADULT +18"
+},
+{
+"id": 39554,
+"name": "DESIRE",
+"group": "ADULT +18"
+},
+{
+"id": 39555,
+"name": "ENO TRANS",
+"group": "ADULT +18"
+},
+{
+"id": 39556,
+"name": "FAKE DRIVING SCHOOL",
+"group": "ADULT +18"
+},
+{
+"id": 39557,
+"name": "BABES",
+"group": "ADULT +18"
+},
+{
+"id": 39558,
+"name": "EXXXOTICA",
+"group": "ADULT +18"
+},
+{
+"id": 39559,
+"name": "VIP +18 ASIAN",
+"group": "ADULT +18"
+},
+{
+"id": 39560,
+"name": "VIP +18 FAKE TAXI",
+"group": "ADULT +18"
+},
+{
+"id": 39561,
+"name": "VIP +18 JAPANESE",
+"group": "ADULT +18"
+},
+{
+"id": 39562,
+"name": "VIP +18 SOLO",
+"group": "ADULT +18"
+},
+{
+"id": 39563,
+"name": "PORN HUB LESBIAN",
+"group": "ADULT +18"
+},
+{
+"id": 39564,
+"name": "X BOX 1",
+"group": "ADULT +18"
+},
+{
+"id": 39565,
+"name": "X BOX 11",
+"group": "ADULT +18"
+},
+{
+"id": 39566,
+"name": "X BOX 2",
+"group": "ADULT +18"
+},
+{
+"id": 39567,
+"name": "X BOX 3",
+"group": "ADULT +18"
+},
+{
+"id": 39568,
+"name": "X BOX 4",
+"group": "ADULT +18"
+},
+{
+"id": 39569,
+"name": "X BOX 5",
+"group": "ADULT +18"
+},
+{
+"id": 39570,
+"name": "X BOX 6",
+"group": "ADULT +18"
+},
+{
+"id": 39571,
+"name": "X BOX 7",
+"group": "ADULT +18"
+},
+{
+"id": 39572,
+"name": "X BOX 8",
+"group": "ADULT +18"
+},
+{
+"id": 39573,
+"name": "X BOX 9",
+"group": "ADULT +18"
+},
+{
+"id": 39574,
+"name": "X BOX 10",
+"group": "ADULT +18"
+},
+{
+"id": 39575,
+"name": "X BOX 12",
+"group": "ADULT +18"
+},
+{
+"id": 39576,
+"name": "HOT 1",
+"group": "ADULT +18"
+},
+{
+"id": 39577,
+"name": "HOT 2",
+"group": "ADULT +18"
+},
+{
+"id": 39578,
+"name": "HOT 3",
+"group": "ADULT +18"
+},
+{
+"id": 39579,
+"name": "HOT 4",
+"group": "ADULT +18"
+},
+{
+"id": 39580,
+"name": "HOT 5",
+"group": "ADULT +18"
+},
+{
+"id": 39581,
+"name": "HOT 6",
+"group": "ADULT +18"
+},
+{
+"id": 39582,
+"name": "MOON MAX ADULT 1",
+"group": "ADULT +18"
+},
+{
+"id": 39583,
+"name": "MOON MAX ADULT 2",
+"group": "ADULT +18"
+},
+{
+"id": 39584,
+"name": "MOON MAX ADULT 3",
+"group": "ADULT +18"
+},
+{
+"id": 39585,
+"name": "MOON MAX ADULT 4",
+"group": "ADULT +18"
+},
+{
+"id": 39586,
+"name": "MOON MAX ADULT 5",
+"group": "ADULT +18"
+},
+{
+"id": 39587,
+"name": "MOON MAX ADULT 6",
+"group": "ADULT +18"
+},
+{
+"id": 39588,
+"name": "MOON MAX ADULT 7",
+"group": "ADULT +18"
+},
+{
+"id": 39589,
+"name": "MOON MAX ADULT 8",
+"group": "ADULT +18"
+},
+{
+"id": 39590,
+"name": "MOON MAX ADULT 9",
+"group": "ADULT +18"
+},
+{
+"id": 39591,
+"name": "MOON MAX ADULT 10",
+"group": "ADULT +18"
+},
+{
+"id": 39592,
+"name": "MOON MAX ADULT 11",
+"group": "ADULT +18"
+},
+{
+"id": 39593,
+"name": "MOON MAX ADULT 12",
+"group": "ADULT +18"
+},
+{
+"id": 39594,
+"name": "MOON MAX ADULT 13",
+"group": "ADULT +18"
+},
+{
+"id": 39595,
+"name": "MOON MAX ADULT 14",
+"group": "ADULT +18"
+},
+{
+"id": 39596,
+"name": "MOON MAX ADULT 15",
+"group": "ADULT +18"
+},
+{
+"id": 39597,
+"name": "MOON MAX ADULT 16",
+"group": "ADULT +18"
+},
+{
+"id": 39598,
+"name": "MOON MAX ADULT 17",
+"group": "ADULT +18"
+},
+{
+"id": 39599,
+"name": "MOON MAX ADULT 18",
+"group": "ADULT +18"
+},
+{
+"id": 39600,
+"name": "MOON MAX ADULT 19",
+"group": "ADULT +18"
+},
+{
+"id": 39601,
+"name": "MOON MAX ADULT 20",
+"group": "ADULT +18"
+},
+{
+"id": 39602,
+"name": "MOON MAX ADULT 21",
+"group": "ADULT +18"
+},
+{
+"id": 39603,
+"name": "MOON MAX ADULT 22",
+"group": "ADULT +18"
+},
+{
+"id": 39980,
+"name": "ADULT BOX 1",
+"group": "ADULT +18"
+},
+{
+"id": 39981,
+"name": "ADULT BOX 2",
+"group": "ADULT +18"
+},
+{
+"id": 39982,
+"name": "ADULT BOX 3",
+"group": "ADULT +18"
+},
+{
+"id": 39983,
+"name": "ADULT BOX 4",
+"group": "ADULT +18"
+},
+{
+"id": 39984,
+"name": "ADULT BOX 5",
+"group": "ADULT +18"
+},
+{
+"id": 39985,
+"name": "ADULT BOX 6",
+"group": "ADULT +18"
+},
+{
+"id": 39986,
+"name": "ADULT BOX 7",
+"group": "ADULT +18"
+},
+{
+"id": 39987,
+"name": "ADULT BOX 8",
+"group": "ADULT +18"
+},
+{
+"id": 39988,
+"name": "ADULT BOX 9",
+"group": "ADULT +18"
+},
+{
+"id": 18403,
+"name": ":--- DEUTSCHLAND ---:",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18404,
+"name": "DE: DAS ERSTE",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18405,
+"name": "DE: DAS ERSTE HD FHD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18406,
+"name": "DE: ZDF HD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18407,
+"name": "DE: ZDF HD FHD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18408,
+"name": "DE: RTL HD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18409,
+"name": "DE: RTL HD FHD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18410,
+"name": "DE: SAT.1 HD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18411,
+"name": "DE: SAT.1 HD FHD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18412,
+"name": "DE: PRO 7 HD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18413,
+"name": "DE: PRO 7 HD FHD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18414,
+"name": "DE: VOX HD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18415,
+"name": "DE: VOX HD FHD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18416,
+"name": "DE: KABEL EINS HD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18417,
+"name": "DE: KABEL EINS HD FHD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18418,
+"name": "DE: KABEL EINS CLASSICS",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18419,
+"name": "DE: SIXX HD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18420,
+"name": "DE: SIXX HD FHD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18421,
+"name": "DE: NITRO.HD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18422,
+"name": "DE: NITRO.HD FHD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18423,
+"name": "DE: COMEDY CENTRAL HD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18424,
+"name": "DE: COMEDY CENTRAL HD FHD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18425,
+"name": "DE: 3SAT HD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18426,
+"name": "DE: 3SAT HD FHD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18427,
+"name": "DE: ZDF INFO HD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18428,
+"name": "DE: ZDF NEO HD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18429,
+"name": "DE: PRO 7 FUN HD FHD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18430,
+"name": "DE: SAT.1 GOLD HD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18431,
+"name": "DE: SAT.1 GOLD HD FHD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18432,
+"name": "DE: SAT 1 EMOTIONS",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18433,
+"name": "DE: PRO 7 MAXX HD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18434,
+"name": "DE: PRO 7 MAXX HD FHD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18435,
+"name": "DE: RTL 2 HD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18436,
+"name": "DE: RTL 2 HD FHD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18437,
+"name": "DE: RTL PLUS",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18438,
+"name": "DE: RTL LIVING HD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18439,
+"name": "DE: RTL CRIME HD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18440,
+"name": "DE: RTL PASSION HD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18441,
+"name": "DE: SYFY HD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18442,
+"name": "DE: SYFY HD FHD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18443,
+"name": "DE: N-TV HD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18444,
+"name": "DE: N-TV HD FHD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18445,
+"name": "DE: WELT HD FHD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18446,
+"name": "DE: WDR",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18447,
+"name": "DE: ARTE",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18448,
+"name": "DE: FOX (S-REPLAY)",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18449,
+"name": "DE: FOX HD FHD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18450,
+"name": "DE: TELE 5 HD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18451,
+"name": "DE: TELE 5 FHD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18452,
+"name": "DE: TLC HD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18453,
+"name": "DE: PHOENIX",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18454,
+"name": "DE: ONE HD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18455,
+"name": "DE: EURONEWS GERMANY",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18456,
+"name": "DE: E! ENTERTAINMENT",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18457,
+"name": "DE: HEIMATKANAL",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18458,
+"name": "DE: SERVUS TV",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18459,
+"name": "DE: SWR HD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18460,
+"name": "DE: NDR",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18461,
+"name": "DE: MDR",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18462,
+"name": "DE: MUNCHEN.TV",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18463,
+"name": "DE: ROMANCE",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18464,
+"name": "DE: TAGESSCHAU 24",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18465,
+"name": "DE: SPIEGEL TV WISSEN",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18466,
+"name": "DE: INSIGHT TV",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18467,
+"name": "DE: SERVUS TV FHD",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18468,
+"name": "DE: SR HD FERNSEHEN",
+"group": "DE:DEUTSCHLAND"
+},
+{
+"id": 18469,
+"name": ":--- DE KINDER ---:",
+"group": "DE:KİDS"
+},
+{
+"id": 18470,
+"name": "DE: ANIXE",
+"group": "DE:KİDS"
+},
+{
+"id": 18471,
+"name": "DE: BOOMERANG",
+"group": "DE:KİDS"
+},
+{
+"id": 18472,
+"name": "DE: CARTOON NETWORK",
+"group": "DE:KİDS"
+},
+{
+"id": 18473,
+"name": "DE: DISNEY CINEMAGIC HD",
+"group": "DE:KİDS"
+},
+{
+"id": 18474,
+"name": "DE: DISNEY CHANNEL",
+"group": "DE:KİDS"
+},
+{
+"id": 18475,
+"name": "DE: JUNIOR",
+"group": "DE:KİDS"
+},
+{
+"id": 18476,
+"name": "DE: KIKA HD",
+"group": "DE:KİDS"
+},
+{
+"id": 18477,
+"name": "DE: NICKELODEON",
+"group": "DE:KİDS"
+},
+{
+"id": 18478,
+"name": "DE: SUPER RTL HD",
+"group": "DE:KİDS"
+},
+{
+"id": 18479,
+"name": "DE: SUPER RTL HD FHD",
+"group": "DE:KİDS"
+},
+{
+"id": 18480,
+"name": "DE: TOGGO PLUS",
+"group": "DE:KİDS"
+},
+{
+"id": 18481,
+"name": "DE: FIX&FOXI",
+"group": "DE:KİDS"
+},
+{
+"id": 18482,
+"name": "DE: ENO RAPUNZEL",
+"group": "DE:KİDS"
+},
+{
+"id": 18483,
+"name": "DE: ENO KINDERMARCHEN 1",
+"group": "DE:KİDS"
+},
+{
+"id": 18484,
+"name": "DE: ENO KINDERMARCHEN 2",
+"group": "DE:KİDS"
+},
+{
+"id": 18485,
+"name": "DE: ENO PJ MASKS",
+"group": "DE:KİDS"
+},
+{
+"id": 18486,
+"name": "AT: PULS 24",
+"group": "DE:KİDS"
+},
+{
+"id": 18487,
+"name": "AT: ORF 1 HD",
+"group": "DE:KİDS"
+},
+{
+"id": 18488,
+"name": "AT: ORF 2",
+"group": "DE:KİDS"
+},
+{
+"id": 18489,
+"name": "AT: ORF 3 HD",
+"group": "DE:KİDS"
+},
+{
+"id": 18490,
+"name": "AT: SERVUS TV HD",
+"group": "DE:KİDS"
+},
+{
+"id": 18491,
+"name": "AT: PULS 4",
+"group": "DE:KİDS"
+},
+{
+"id": 18492,
+"name": "AT: OE24.TV (Oostenrijk)",
+"group": "DE:KİDS"
+},
+{
+"id": 18493,
+"name": "AT: W24",
+"group": "DE:KİDS"
+},
+{
+"id": 18494,
+"name": "DE: PEPPA WUTZ",
+"group": "DE:KİDS"
+},
+{
+"id": 18495,
+"name": "DE: FEUERWEHRMANN SAM",
+"group": "DE:KİDS"
+},
+{
+"id": 18496,
+"name": "DE: SERIAX TOM UND JERRY",
+"group": "DE:KİDS"
+},
+{
+"id": 18497,
+"name": "DE: PAW PATROL",
+"group": "DE:KİDS"
+},
+{
+"id": 18498,
+"name": "DE: BARBIE COLLECTION",
+"group": "DE:KİDS"
+},
+{
+"id": 18499,
+"name": "DE: SPONGEBOB SCHWAMMKOPF",
+"group": "DE:KİDS"
+},
+{
+"id": 18500,
+"name": "DE: HEIDI 3D",
+"group": "DE:KİDS"
+},
+{
+"id": 18501,
+"name": "DE: BABY TV",
+"group": "DE:KİDS"
+},
+{
+"id": 18502,
+"name": "DE: BADEN TV",
+"group": "DE:KİDS"
+},
+{
+"id": 18503,
+"name": "DE: SONNENKLAR.TV HD",
+"group": "DE:KİDS"
+},
+{
+"id": 18504,
+"name": "DE: DISNEY+",
+"group": "DE:KİDS"
+},
+{
+"id": 18505,
+"name": "DE: RICK and MORTY",
+"group": "DE:KİDS"
+},
+{
+"id": 29108,
+"name": "DAZN 1 HD",
+"group": "DE:SPORTS"
+},
+{
+"id": 29109,
+"name": "DAZN 1 FHD",
+"group": "DE:SPORTS"
+},
+{
+"id": 29110,
+"name": "DAZN 2 HD",
+"group": "DE:SPORTS"
+},
+{
+"id": 29111,
+"name": "DAZN 2 FHD",
+"group": "DE:SPORTS"
+},
+{
+"id": 18512,
+"name": "DE: SPORT 1 HD",
+"group": "DE:SPORTS"
+},
+{
+"id": 18513,
+"name": "DE: SPORT 1+ HD",
+"group": "DE:SPORTS"
+},
+{
+"id": 18514,
+"name": "DE: EUROSPORT 1 SD",
+"group": "DE:SPORTS"
+},
+{
+"id": 18515,
+"name": "DE: EUROSPORT 1 HD",
+"group": "DE:SPORTS"
+},
+{
+"id": 18516,
+"name": "DE: EUROSPORT 2 HD",
+"group": "DE:SPORTS"
+},
+{
+"id": 18517,
+"name": "DE: EUROSPORT 2 HD Xtra",
+"group": "DE:SPORTS"
+},
+{
+"id": 18518,
+"name": "DE: EUROSPORT 2 SD",
+"group": "DE:SPORTS"
+},
+{
+"id": 18519,
+"name": "DE: MOTORVISION TV",
+"group": "DE:SPORTS"
+},
+{
+"id": 18520,
+"name": "DE: FC BAYERN TV",
+"group": "DE:SPORTS"
+},
+{
+"id": 18521,
+"name": "DE: SPORTDIGITAL",
+"group": "DE:SPORTS"
+},
+{
+"id": 18522,
+"name": "DE: ESPORTS 1",
+"group": "DE:SPORTS"
+},
+{
+"id": 18523,
+"name": "AT: ORF SPORT+ HD",
+"group": "DE:SPORTS"
+},
+{
+"id": 18524,
+"name": "DE: TELEKOM FUSSBALL 1 HD",
+"group": "DE:SPORTS"
+},
+{
+"id": 18525,
+"name": "DE: TELEKOM FUSSBALL 2 HD",
+"group": "DE:SPORTS"
+},
+{
+"id": 18526,
+"name": "DE: TELEKOM FUSSBALL 3 HD",
+"group": "DE:SPORTS"
+},
+{
+"id": 18527,
+"name": "DE: TELEKOM FUSSBALL 4 HD",
+"group": "DE:SPORTS"
+},
+{
+"id": 18528,
+"name": "DE: TELEKOM FUSSBALL 5 HD",
+"group": "DE:SPORTS"
+},
+{
+"id": 18529,
+"name": "DE: TELEKOM FUSSBALL 6 HD [Game Time]",
+"group": "DE:SPORTS"
+},
+{
+"id": 18530,
+"name": "DE: TELEKOM FUSSBALL 7 HD [Game Time]",
+"group": "DE:SPORTS"
+},
+{
+"id": 18531,
+"name": "DE: TELEKOM FUSSBALL 8 HD [Game Time]",
+"group": "DE:SPORTS"
+},
+{
+"id": 18532,
+"name": "DE: BUNDESLIGA 3.LIGA-1",
+"group": "DE:SPORTS"
+},
+{
+"id": 18533,
+"name": "DE: BUNDESLIGA 3.LIGA-2",
+"group": "DE:SPORTS"
+},
+{
+"id": 18534,
+"name": "DE: BUNDESLIGA 3.LIGA-3",
+"group": "DE:SPORTS"
+},
+{
+"id": 18535,
+"name": "DE: BUNDESLIGA 3.LIGA-4",
+"group": "DE:SPORTS"
+},
+{
+"id": 18536,
+"name": "DE: BUNDESLIGA 3.LIGA-5",
+"group": "DE:SPORTS"
+},
+{
+"id": 18537,
+"name": "DE: BUNDESLIGA 3.LIGA-6",
+"group": "DE:SPORTS"
+},
+{
+"id": 18538,
+"name": "DE: BUNDESLIGA 3.LIGA-7",
+"group": "DE:SPORTS"
+},
+{
+"id": 18539,
+"name": "DE: BUNDESLIGA 3.LIGA-8",
+"group": "DE:SPORTS"
+},
+{
+"id": 23673,
+"name": "DE: ANIMAL PLANET HD",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23674,
+"name": "DE: CRIME & INVESTIGATION",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23675,
+"name": "DE: DMAX HD",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23676,
+"name": "DE: DMAX HD FHD",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23677,
+"name": "DE: DISCOVERY CHANNEL HD",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23678,
+"name": "DE: DISCOVERY CHANNEL HD FHD",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23679,
+"name": "DE: HISTORY CHANNEL HD",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23680,
+"name": "DE: HISTORY HD FHD",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23681,
+"name": "DE: NAT GEO WILD HD",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23682,
+"name": "DE: NAT GEO WILD HD FHD",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23683,
+"name": "DE: NATIONAL GEOGRAHIC HD",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23684,
+"name": "DE: NATIONAL GEOGRAPHIC FHD",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23685,
+"name": "DE: N24 DOKU FHD",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23686,
+"name": "DE: KABEL EINS DOCU",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23687,
+"name": "DE: E! ENTERTAINMENT FHD",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23688,
+"name": "DE: TLC FHD",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23689,
+"name": "DE: KABEL EINS DOCU FHD",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23690,
+"name": "DE: N24 DOKU",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23691,
+"name": "DE: ANIMAL PLANET FHD",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23692,
+"name": "DE: HGTV",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23693,
+"name": "DE: WAIDWERK",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23694,
+"name": "DE: CLASSICA",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23695,
+"name": "DE: DELUXE MUSIC",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23696,
+"name": "DE: JUKEBOX",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23697,
+"name": "DE: MTV HD",
+"group": "DE:DOCUMENTARY"
+},
+{
+"id": 23767,
+"name": "DE: UNIVERSAL TV HD",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23768,
+"name": "DE: SONY AXN HD",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23769,
+"name": "DE: 13TH STREET FHD",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23770,
+"name": "DE: 13TH STREET HD",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23771,
+"name": "DE: TNT FILM",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23772,
+"name": "DE: TNT FILM FHD",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23773,
+"name": "DE: TNT COMEDY HD",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23774,
+"name": "DE: TNT SERIE HD",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23775,
+"name": "DE: KINOWELT",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23776,
+"name": "DE: UNIVERSAL CHANNEL",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23777,
+"name": "DE: RTL PASSION FHD",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23778,
+"name": "DE: S_K_Y SELECT 1",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23779,
+"name": "DE: S_K_Y SELECT 2",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23780,
+"name": "DE: S_K_Y SELECT 3",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23781,
+"name": "DE: S_K_Y SELECT 4",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23782,
+"name": "DE: S_K_Y SELECT 5",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23783,
+"name": "DE: S_K_Y SELECT 6",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23784,
+"name": "DE: S_K_Y SELECT 7",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23785,
+"name": "DE: GERMANY ACTION",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23786,
+"name": "DE: GERMANY COMEDY",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23787,
+"name": "DE: GERMANY DOKUMENTAR",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23788,
+"name": "DE: GERMANY DRAMA",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23789,
+"name": "DE: GERMANY FAMILIE",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23790,
+"name": "DE: GERMANY HORROR",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23791,
+"name": "DE: GERMANY LIEBES",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23792,
+"name": "DE: GERMANY SCIENCE",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23793,
+"name": "DE: GERMANY VISION",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23794,
+"name": "DE: GERMANY THRILLER",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23795,
+"name": "DE: CINE MAX DISNEY",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23796,
+"name": "DE: CINE MAX FAST & FURIOUS",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23797,
+"name": "DE: CINE MAX HARRY POTTER",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23798,
+"name": "DE: CINE MAX IMDB",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23799,
+"name": "DE: CINE MAX JAMES BOND",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23800,
+"name": "DE: CINE MAX JURASSIC PARK",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23801,
+"name": "DE: CINE MAX MARVEL",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23802,
+"name": "DE: MIX SELECT 1",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23803,
+"name": "DE: MIX SELECT 2",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23804,
+"name": "DE: MIX SELECT 3",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23805,
+"name": "DE: EAGLE CINEMA ABENTEUER",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23806,
+"name": "DE: EAGLE CINEMA ANIMATION",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23807,
+"name": "DE: EAGLE CINEMA DRAMA",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23808,
+"name": "DE: EAGLE CINEMA GESCHICHTE",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23809,
+"name": "DE: EAGLE CINEMA HORROR",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23810,
+"name": "DE: EAGLE CINEMA KINOSAAL",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23811,
+"name": "DE: EAGLE CINEMA PREMIERE",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23812,
+"name": "DE: EAGLE CINEMA ROMANTISCH",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23813,
+"name": "DE: EAGLE CINEMA SCI-FI",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23814,
+"name": "DE: EAGLE PEPPA WUTZ",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23815,
+"name": "DE: NETFLIX CINEMA 1",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23816,
+"name": "DE: NETFLIX CINEMA 2",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23817,
+"name": "DE: NETFLIX CINEMA 3",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23818,
+"name": "DE: NETFLIX CINEMA 4",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23819,
+"name": "DE: NETFLIX CINEMA 5",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23820,
+"name": "DE: NETFLIX CINEMA 6",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23821,
+"name": "DE: SELECT HD 1",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23822,
+"name": "DE: SELECT HD 2",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23823,
+"name": "DE: SELECT HD 3",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23824,
+"name": "DE: SELECT HD 4",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23825,
+"name": "DE: SELECT HD 5",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23826,
+"name": "DE: SELECT HD 6",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23827,
+"name": "DE: SELECT HD 7",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23828,
+"name": "DE: SELECT HD 8",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23829,
+"name": "DE: POPCORN SELECT",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23830,
+"name": "DE: HTE TSUBASA 7/24",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23831,
+"name": "DE: MARVEL 7/24",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23832,
+"name": "DE: MR.BEAN 7/24",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23833,
+"name": "DE: MAX SELECT 3",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23834,
+"name": "DE: MAX SELECT 1",
+"group": "DE:CİNEMA"
+},
+{
+"id": 23835,
+"name": "DE: MAX SELECT 2",
+"group": "DE:CİNEMA"
+},
+{
+"id": 28616,
+"name": "DE: SKY SPORT BUNDESLIGA 1 HD",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28617,
+"name": "DE: SKY SPORT BUNDESLIGA 1 FHD",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28618,
+"name": "DE: SKY SPORT BUNDESLIGA 1 UHD",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28619,
+"name": "DE: SKY SPORT BUNDESLIGA 2 HD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28620,
+"name": "DE: SKY SPORT BUNDESLIGA 2 FHD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28621,
+"name": "DE: SKY SPORT BUNDESLIGA 3 HD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28622,
+"name": "DE: SKY SPORT BUNDESLIGA 3 FHD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28623,
+"name": "DE: SKY SPORT BUNDESLIGA 4 HD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28624,
+"name": "DE: SKY SPORT BUNDESLIGA 4 FHD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28625,
+"name": "DE: SKY SPORT BUNDESLIGA 5 HD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28626,
+"name": "DE: SKY SPORT BUNDESLIGA 5 FHD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28627,
+"name": "DE: SKY SPORT BUNDESLIGA 6 HD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28628,
+"name": "DE: SKY SPORT BUNDESLIGA 6 FHD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28629,
+"name": "DE: SKY SPORT BUNDESLIGA 7 HD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28630,
+"name": "DE: SKY SPORT BUNDESLIGA 7 FHD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28631,
+"name": "DE: SKY SPORT BUNDESLIGA 8 HD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28632,
+"name": "DE: SKY SPORT BUNDESLIGA 8 FHD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28633,
+"name": "DE: SKY SPORT BUNDESLIGA 9 HD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28634,
+"name": "DE: SKY SPORT BUNDESLIGA 9 FHD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28635,
+"name": "DE: SKY SPORT BUNDESLIGA 10 HD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28636,
+"name": "DE: SKY SPORT BUNDESLIGA 10 FHD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28637,
+"name": "DE: SKY SPORT 2 FHD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28638,
+"name": "DE: SKY SPORT 2 HD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28639,
+"name": "DE: SKY SPORT 3 FHD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28640,
+"name": "DE: SKY SPORT 3 HD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28641,
+"name": "DE: SKY SPORT 4 FHD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28642,
+"name": "DE: SKY SPORT 4 HD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28643,
+"name": "DE: SKY SPORT 5 FHD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28644,
+"name": "DE: SKY SPORT 5 HD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28645,
+"name": "DE: SKY SPORT 6 FHD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28646,
+"name": "DE: SKY SPORT 6 HD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28647,
+"name": "DE: SKY SPORT 7 FHD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28648,
+"name": "DE: SKY SPORT 7 HD [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28649,
+"name": "DE: SKY SPORT 8 [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28650,
+"name": "DE: SKY SPORT 9 [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28651,
+"name": "DE: SKY SPORT 10 [Game Time]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28652,
+"name": "DE: SKY SPORT NEWS HD",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28653,
+"name": "DE: SKY SPORT NEWS FHD",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28654,
+"name": "DE: SKY SPORT TOP EVENT",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28655,
+"name": "DE: SKY SPORT TOP EVENT FHD",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28656,
+"name": "DE: SKY SPORT TOP EVENT (SAT)",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28657,
+"name": "DE: SKY SPORT PREMIER LEAGUE [SAT]",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28658,
+"name": "DE: SKY SPORT GOLF",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28659,
+"name": "DE: SKY SPORT MIX",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28660,
+"name": "DE: SKY SPORT TENNIS",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28661,
+"name": "DE: SKY SPORT F1 HD",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 28662,
+"name": "DE: SKY SPORT F1 FHD",
+"group": "DE: SKY SPORT"
+},
+{
+"id": 23836,
+"name": ":--- NL NEDERLAND ---:",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23837,
+"name": "NL: NPO 1",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23838,
+"name": "NL: NPO 2",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23839,
+"name": "NL: NPO 3",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23840,
+"name": "NL: RTL 4",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23841,
+"name": "NL: RTL 5",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23842,
+"name": "NL: SBS6",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23843,
+"name": "NL: RTL 7",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23844,
+"name": "NL: NET5 HD FHD",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23845,
+"name": "NL: RTL 8 HD FHD",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23846,
+"name": "NL: SBS9 HD",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23847,
+"name": "NL: FOX HD FHD",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23848,
+"name": "NL: SPIKE",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23849,
+"name": "NL: RTL Z",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23850,
+"name": "NL: NPO POLITIEK & NIEUWS",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23851,
+"name": "NL: E!",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23852,
+"name": "NL: TLC",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23853,
+"name": "NL: FILM1 ACTION",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23854,
+"name": "NL: FILM1 DRAMA",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23855,
+"name": "NL: FILM1 FAMILY",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23856,
+"name": "NL: FILM1 PREMIERE",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23857,
+"name": "NL: RTL CRIME",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23858,
+"name": "NL: L1 LIMBURG",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23859,
+"name": "NL: ANIMAL PLANET HD",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23860,
+"name": "NL: CRIME INVESTIGATION",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23861,
+"name": "NL: DISCOVERY CHANNEL",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23862,
+"name": "NL: DISCOVERY SCIENCE",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23863,
+"name": "NL: LOVE NATURE",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23864,
+"name": "NL: HISTORY",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23865,
+"name": "NL: ID",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23866,
+"name": "NL: 24 KITCHEN HD+",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23867,
+"name": "NL: NAT GEO CHANNEL",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23868,
+"name": "NL: NAT GEO WILD",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23869,
+"name": "NL: XITE",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23870,
+"name": "NL: COMEDY CENTRAL",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23871,
+"name": "NL: MTV HD",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23872,
+"name": "NL: MTV LIVE",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23873,
+"name": "NL: CARTOON NETWORK",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23874,
+"name": "NL: DISNEY CHANNEL",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23875,
+"name": "NL: BOOMERANG",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23876,
+"name": "NL: NICK JR",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23877,
+"name": "NL: KETNET",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23878,
+"name": "NL: RTL TELEKIDS!",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23879,
+"name": "NL: BABY TV",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23880,
+"name": "NL: DISNEY XD / VERONICA",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23881,
+"name": "NL: NICKTOONS",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23882,
+"name": "NL: NICK MUSIC",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23883,
+"name": "NL: PEBBLE TV",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23884,
+"name": "NL: EXTREME SPORTS",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23885,
+"name": "NL: BBC FIRST",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23886,
+"name": "NL: BBC FIRST FHD",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23887,
+"name": "NL: RTL LOUNGE",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23888,
+"name": "NL: BBC ENTERTAINMENT",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23889,
+"name": "NL: SHORTS TV",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23890,
+"name": "NL: NICKELODEON",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23891,
+"name": "NL: AT5 HD",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23892,
+"name": "NL: AT 5",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23893,
+"name": "NL: NPO EXTRA 1",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23894,
+"name": "NL: COMEDY CENTRAL EXTRA",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23895,
+"name": "NL: OMROEP ZEELAND",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23896,
+"name": "NL: RTV MAASTRICHT",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23897,
+"name": "BE: NOTELE TOURNAI",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23898,
+"name": "BE: BX1",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23899,
+"name": "NL: EUROSPORT 1 HD FHD",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23900,
+"name": "NL: EUROSPORT 2 HD",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23901,
+"name": "NL: ESPN 1 (FOX SPORTS)",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23902,
+"name": "NL: ESPN 2 (FOX SPORTS)",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23903,
+"name": "NL: ESPN 3 (FOX SPORTS)",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23904,
+"name": "NL: ESPN 4 (FOX SPORTS)",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23905,
+"name": "NL: ZIGGO SPORT SELECT",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23906,
+"name": "NL: ZIGGO SPORT VOETBAL",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23907,
+"name": "NL: ZIGGO SPORT RACING",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23908,
+"name": "NL: ZIGGO SPORT GOLF",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23909,
+"name": "NL: ZIGGO SPORT DOCU",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23910,
+"name": "NL: ZIGGO SPORT EXTRA",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23911,
+"name": "NL: HORSE & COUNTRY TV",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 23912,
+"name": "NL: VIAPLAY",
+"group": "NL:NETHERLANDS"
+},
+{
+"id": 24056,
+"name": "FR: TF1 HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24057,
+"name": "FR: FRANCE 2 HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24058,
+"name": "FR: FRANCE 3 HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24059,
+"name": "FR: FRANCE 4 HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24060,
+"name": "FR: FRANCE 5 FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24061,
+"name": "FR: M6 HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24062,
+"name": "FR: NRJ 12",
+"group": "FR:FRANCE"
+},
+{
+"id": 24063,
+"name": "FR: TF1 SERIES FILMS HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24064,
+"name": "FR: C8 HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24065,
+"name": "FR: W9 FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24066,
+"name": "FR: RTL 9 HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24067,
+"name": "FR: 6TER HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24068,
+"name": "FR: TFX HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24069,
+"name": "FR: TMC HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24070,
+"name": "FR: FRANCE O HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24071,
+"name": "FR: CSTAR HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24072,
+"name": "FR: RT FRANCE HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24073,
+"name": "FR: CNEWS FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24074,
+"name": "FR: BFM TV",
+"group": "FR:FRANCE"
+},
+{
+"id": 24075,
+"name": "FR: EURONEWS HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24076,
+"name": "FR: LCI HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24077,
+"name": "FR: LCP HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24078,
+"name": "FR: FRANCE 24 HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24079,
+"name": "FR: TV5 MONDE HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24080,
+"name": "FR: RMC STORY HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24081,
+"name": "FR: BFM BUSINESS",
+"group": "FR:FRANCE"
+},
+{
+"id": 24082,
+"name": "FR: LA CHAINE METEO FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24083,
+"name": "FR: CANAL+",
+"group": "FR:FRANCE"
+},
+{
+"id": 24084,
+"name": "FR: CANAL+ CINEMA HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24085,
+"name": "FR: CANAL+ DECALE HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24086,
+"name": "FR: CANAL+ FAMILY HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24087,
+"name": "FR: CANAL+ SERIES HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24088,
+"name": "FR: CINE+ PREMIER HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24089,
+"name": "FR: CINE+ FRISSON FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24090,
+"name": "FR: CINE+ FAMIZ HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24091,
+"name": "FR: CINE+ EMOTION",
+"group": "FR:FRANCE"
+},
+{
+"id": 24092,
+"name": "FR: CINE+ CLASSIC",
+"group": "FR:FRANCE"
+},
+{
+"id": 24093,
+"name": "FR: CINE+ CLUB HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24094,
+"name": "FR: POLAR+ FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24095,
+"name": "FR: OCS CHOC FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24096,
+"name": "FR: OCS CITY FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24097,
+"name": "FR: OCS GEANTS HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24098,
+"name": "FR: OCS MAX FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24099,
+"name": "FR: TCM CINEMA HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24100,
+"name": "FR: ALTICE STUDIO HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24101,
+"name": "FR: ACTION HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24102,
+"name": "FR: PARAMOUNT CHANNEL HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24103,
+"name": "FR: SOFY.TV HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24104,
+"name": "FR: SERIE CLUB HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24105,
+"name": "FR: RMC STORY HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24106,
+"name": "FR: PARIS PREMIERE HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24107,
+"name": "FR: AB1 HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24108,
+"name": "FR: AB3 HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24109,
+"name": "FR: 13 EME RUE HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24110,
+"name": "FR: TV BREIZH",
+"group": "FR:FRANCE"
+},
+{
+"id": 24111,
+"name": "FR: E! ENTERTAINMENT HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24112,
+"name": "FR: VICE HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24113,
+"name": "FR: COMEDIE+ HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24114,
+"name": "FR: NOVELAS FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24115,
+"name": "FR: BET HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24116,
+"name": "FR: TEVA",
+"group": "FR:FRANCE"
+},
+{
+"id": 24117,
+"name": "FR: CHERIE 25 HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24118,
+"name": "FR: NOLLYWOOD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24119,
+"name": "FR: ANIMAUX HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24120,
+"name": "FR: ARTE FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24121,
+"name": "FR: TOUTE L'HISTOIRE HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24122,
+"name": "FR: HISTOIRE",
+"group": "FR:FRANCE"
+},
+{
+"id": 24123,
+"name": "FR: USHUAIA TV HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24124,
+"name": "FR: SCIENCE ET VIE",
+"group": "FR:FRANCE"
+},
+{
+"id": 24125,
+"name": "FR: SEASONS HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24126,
+"name": "FR: TREK HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24127,
+"name": "FR: RMC DECOUVERTE HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24128,
+"name": "FR: PLANETE A&E HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24129,
+"name": "FR: PLANETE+ CI HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24130,
+"name": "FR: CHASSE & PECHE HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24131,
+"name": "FR: DISCOVERY CHANNEL HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24132,
+"name": "FR: DISCOVERY FAMILY HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24133,
+"name": "FR: ID",
+"group": "FR:FRANCE"
+},
+{
+"id": 24134,
+"name": "FR: CRIME DISTRICT HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24135,
+"name": "FR: NAT GEO HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24136,
+"name": "FR: NAT GEO WILD HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24137,
+"name": "FR: PIWI+ HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24138,
+"name": "FR: CANAL J FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24139,
+"name": "FR: CARTOON NETWORK HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24140,
+"name": "FR: DISNEY CHANNEL HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24141,
+"name": "FR: DISNEY+",
+"group": "FR:FRANCE"
+},
+{
+"id": 24142,
+"name": "FR: TELETOON FHD1 HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24143,
+"name": "FR: BOING HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24144,
+"name": "FR: NICKELODEON HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24145,
+"name": "FR: TOONAMI HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24146,
+"name": "FR: NICKELODEON JUNIOR HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24147,
+"name": "FR: MANGAS",
+"group": "FR:FRANCE"
+},
+{
+"id": 24148,
+"name": "FR: J-ONE HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24149,
+"name": "FR: GULLI HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24150,
+"name": "FR: BOOMERANG HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24151,
+"name": "FR: TIJI HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24152,
+"name": "FR: M6 MUSIC",
+"group": "FR:FRANCE"
+},
+{
+"id": 24153,
+"name": "FR: TRACE AFRICA HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24154,
+"name": "FR: MTV HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24155,
+"name": "FR: MTV HITS",
+"group": "FR:FRANCE"
+},
+{
+"id": 24156,
+"name": "FR: TRACE URBAN",
+"group": "FR:FRANCE"
+},
+{
+"id": 24157,
+"name": "FR: CANAL+ SPORT HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24158,
+"name": "FR: EUROSPORT 1 HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24159,
+"name": "FR: EUROSPORT 2 HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24160,
+"name": "FR: AUTOMOTO LA CHAINE",
+"group": "FR:FRANCE"
+},
+{
+"id": 24161,
+"name": "FR: L EQUIPE 21 HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24162,
+"name": "FR: WARNER TV (FOOT+ 24/24 HD)",
+"group": "FR:FRANCE"
+},
+{
+"id": 24163,
+"name": "FR: GOLF+",
+"group": "FR:FRANCE"
+},
+{
+"id": 24164,
+"name": "FR: beOUT SPORTS 1 HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24165,
+"name": "FR: beOUT SPORTS 2 HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24166,
+"name": "FR: beOUT SPORTS 2 HD FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24167,
+"name": "FR: beOUT SPORTS 3 FHD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24168,
+"name": "FR: beOUT SPORTS MAX 4",
+"group": "FR:FRANCE"
+},
+{
+"id": 24169,
+"name": "FR: beOUT SPORTS MAX 5",
+"group": "FR:FRANCE"
+},
+{
+"id": 24170,
+"name": "FR: beOUT SPORTS MAX 6",
+"group": "FR:FRANCE"
+},
+{
+"id": 24171,
+"name": "FR: beOUT SPORTS MAX 7",
+"group": "FR:FRANCE"
+},
+{
+"id": 24172,
+"name": "FR: beOUT SPORTS MAX 8",
+"group": "FR:FRANCE"
+},
+{
+"id": 24173,
+"name": "FR: beOUT SPORTS MAX 9",
+"group": "FR:FRANCE"
+},
+{
+"id": 24174,
+"name": "FR: beOUT SPORTS MAX 10",
+"group": "FR:FRANCE"
+},
+{
+"id": 24175,
+"name": "FR: RMC SPORT 1",
+"group": "FR:FRANCE"
+},
+{
+"id": 24176,
+"name": "FR: RMC SPORT 2",
+"group": "FR:FRANCE"
+},
+{
+"id": 24177,
+"name": "FR: RMC SPORT 3",
+"group": "FR:FRANCE"
+},
+{
+"id": 24178,
+"name": "FR: RMC SPORT 4",
+"group": "FR:FRANCE"
+},
+{
+"id": 24179,
+"name": "FR: RMC SPORT 5",
+"group": "FR:FRANCE"
+},
+{
+"id": 24180,
+"name": "FR: RMC SPORT 6",
+"group": "FR:FRANCE"
+},
+{
+"id": 24181,
+"name": "FR: RMC SPORT 7",
+"group": "FR:FRANCE"
+},
+{
+"id": 24182,
+"name": "FR: RMC SPORT 8",
+"group": "FR:FRANCE"
+},
+{
+"id": 24183,
+"name": "FR: RMC SPORT 9",
+"group": "FR:FRANCE"
+},
+{
+"id": 24184,
+"name": "FR: RMC SPORT 10",
+"group": "FR:FRANCE"
+},
+{
+"id": 24185,
+"name": "FR: RMC SPORT 11",
+"group": "FR:FRANCE"
+},
+{
+"id": 24186,
+"name": "FR: RMC SPORT 12",
+"group": "FR:FRANCE"
+},
+{
+"id": 24187,
+"name": "FR: RMC SPORT 13",
+"group": "FR:FRANCE"
+},
+{
+"id": 24188,
+"name": "FR: RMC SPORT 14",
+"group": "FR:FRANCE"
+},
+{
+"id": 24189,
+"name": "FR: RMC SPORT 15",
+"group": "FR:FRANCE"
+},
+{
+"id": 24190,
+"name": "FR: RMC SPORT 16",
+"group": "FR:FRANCE"
+},
+{
+"id": 24191,
+"name": "FR: RMC SPORT 1 HD ACCESS",
+"group": "FR:FRANCE"
+},
+{
+"id": 24192,
+"name": "FR: RMC SPORT 2 HD ACCESS",
+"group": "FR:FRANCE"
+},
+{
+"id": 24193,
+"name": "FR: RMC SPORT 3 HD ACCESS",
+"group": "FR:FRANCE"
+},
+{
+"id": 24194,
+"name": "FR: RMC SPORT 4 HD ACCESS",
+"group": "FR:FRANCE"
+},
+{
+"id": 24195,
+"name": "FR: ELEVEN PRO LEAGUE 1",
+"group": "FR:FRANCE"
+},
+{
+"id": 24196,
+"name": "FR: RMC ACCESS SPORT 2 HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24197,
+"name": "FR: RMC ACCESS SPORT 1 HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24198,
+"name": "FR: RMC ACCESS SPORT 3 HD",
+"group": "FR:FRANCE"
+},
+{
+"id": 24199,
+"name": "UK: BBC ONE",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24200,
+"name": "UK: BBC ONE FHD",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24201,
+"name": "UK: BBC TWO",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24202,
+"name": "UK: BBC TWO FHD",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24203,
+"name": "UK: BBC THREE/CBeebies",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24204,
+"name": "UK: BBC FOUR/Cbeebies",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24205,
+"name": "UK: ITV",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24206,
+"name": "UK: ITV HD FHD",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24207,
+"name": "UK: ITV 2",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24208,
+"name": "UK: ITV 2 *",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24209,
+"name": "UK: ITV 3",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24210,
+"name": "UK: ITV 3 FHD",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24211,
+"name": "UK: ITV 4",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24212,
+"name": "UK: ITV 4 *",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24213,
+"name": "UK: VH1",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24214,
+"name": "UK: TLC",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24215,
+"name": "UK: ITV Be.",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24216,
+"name": "UK: CITV",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24217,
+"name": "UK: CHANNEL 4",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24218,
+"name": "UK: CHANNEL 4 FHD",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24219,
+"name": "UK: CHANNEL 5",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24220,
+"name": "UK: CHANNEL 5 HD FHD",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24221,
+"name": "UK: ITV Be.",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24222,
+"name": "UK: BBC NEWS",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24223,
+"name": "UK: BBC NEWS HD",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24224,
+"name": "UK: EURONEWS",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24225,
+"name": "UK: CNN",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24226,
+"name": "UK: EDEN",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24227,
+"name": "UK: 4SEVEN",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24228,
+"name": "UK: 5 STAR",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24229,
+"name": "UK: 5USA",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24230,
+"name": "UK: 5 SELECT",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24231,
+"name": "UK: DAVE",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24232,
+"name": "UK: MORE4",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24233,
+"name": "UK: E4",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24234,
+"name": "UK: E!",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24235,
+"name": "UK: COMEDY CENTRAL",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24236,
+"name": "UK: PICK",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24237,
+"name": "UK: ALIBI",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24238,
+"name": "UK: FOX",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24239,
+"name": "UK: GOLD",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24240,
+"name": "UK: REALLY",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24241,
+"name": "UK: CBS DRAMA",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24242,
+"name": "UK: CBS REALITY",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24243,
+"name": "UK: SYFY",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24244,
+"name": "UK: AMC",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24245,
+"name": "UK: TCM HD FHD",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24246,
+"name": "UK: QUEST",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24247,
+"name": "UK: YESTERDAY",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24248,
+"name": "UK: DRAMA",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24249,
+"name": "UK: CHALLENGE",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24250,
+"name": "UK: UFC TV",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24251,
+"name": "UK: FILM4",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24252,
+"name": "UK: TRAVEL CHANNEL",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24253,
+"name": "UK: HISTORY CHANNEL",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24254,
+"name": "UK: H2",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24255,
+"name": "UK: FOOD NETWORK",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24256,
+"name": "UK: HORSE & COUNTRY",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24257,
+"name": "UK: CRIME & INVESTIGATION",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24258,
+"name": "UK: ANIMAL PLANET",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24259,
+"name": "UK: NAT GEO",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24260,
+"name": "UK: NAT GEO WILD",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24261,
+"name": "UK: DISCOVERY CHANNEL",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24262,
+"name": "UK: DISCOVERY SCIENCE",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24263,
+"name": "UK: DISCOVERY HISTORY",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24264,
+"name": "UK: BBC ENTERTAINMENT",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24265,
+"name": "UK: BABY TV",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24266,
+"name": "UK: DISNEY CHANNEL",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24267,
+"name": "UK: DISNEY XD",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24268,
+"name": "UK: NICK JR",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24269,
+"name": "UK: EUROSPORT 1",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24270,
+"name": "UK: EUROSPORT 2",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24271,
+"name": "UK: RACING UK",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24272,
+"name": "UK: BOX NATION",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24273,
+"name": "UK: RACING UK *",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24274,
+"name": "UK: WILLOW HD CRICKET",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24275,
+"name": "UK: STAR SPORTS 1",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24276,
+"name": "UK: STAR SPORTS 2",
+"group": "UK:ENGLAND"
+},
+{
+"id": 24277,
+"name": "UK: MUTV",
+"group": "UK:ENGLAND"
+},
+{
+"id": 33642,
+"name": "UK: SKY SPORT ARENA",
+"group": "UK:ENGLAND SPOR"
+},
+{
+"id": 33643,
+"name": "UK: SKY SPORT CRICKET *",
+"group": "UK:ENGLAND SPOR"
+},
+{
+"id": 33644,
+"name": "UK: SKY SPORT CRICKET HD",
+"group": "UK:ENGLAND SPOR"
+},
+{
+"id": 33645,
+"name": "UK: SKY SPORT F1",
+"group": "UK:ENGLAND SPOR"
+},
+{
+"id": 33646,
+"name": "UK: SKY SPORT F1 *",
+"group": "UK:ENGLAND SPOR"
+},
+{
+"id": 33647,
+"name": "UK: SKY SPORT FOOTBALL",
+"group": "UK:ENGLAND SPOR"
+},
+{
+"id": 33648,
+"name": "UK: SKY SPORT GOLF",
+"group": "UK:ENGLAND SPOR"
+},
+{
+"id": 33649,
+"name": "UK: SKY SPORT MAIN EVENT",
+"group": "UK:ENGLAND SPOR"
+},
+{
+"id": 33650,
+"name": "UK: SKY SPORT MAIN EVENT FHD",
+"group": "UK:ENGLAND SPOR"
+},
+{
+"id": 33651,
+"name": "UK: SKY SPORT MIX",
+"group": "UK:ENGLAND SPOR"
+},
+{
+"id": 33652,
+"name": "UK: SKY SPORT NEWS",
+"group": "UK:ENGLAND SPOR"
+},
+{
+"id": 33653,
+"name": "UK: SKY SPORT NEWS HD",
+"group": "UK:ENGLAND SPOR"
+},
+{
+"id": 33654,
+"name": "UK: SKY SPORT PREMIER LEAGUE",
+"group": "UK:ENGLAND SPOR"
+},
+{
+"id": 33655,
+"name": "UK: SKY SPORT PREMIER LEAGUE *",
+"group": "UK:ENGLAND SPOR"
+},
+{
+"id": 33656,
+"name": "UK: SKY SPORT RACING",
+"group": "UK:ENGLAND SPOR"
+},
+{
+"id": 33657,
+"name": "UK: TNT SPORTS 1",
+"group": "UK:ENGLAND SPOR"
+},
+{
+"id": 33658,
+"name": "UK: TNT SPORTS 1 FHD",
+"group": "UK:ENGLAND SPOR"
+},
+{
+"id": 33659,
+"name": "UK: TNT SPORTS 2",
+"group": "UK:ENGLAND SPOR"
+},
+{
+"id": 33660,
+"name": "UK: TNT SPORTS 2 FHD",
+"group": "UK:ENGLAND SPOR"
+},
+{
+"id": 33661,
+"name": "UK: TNT SPORTS 3",
+"group": "UK:ENGLAND SPOR"
+},
+{
+"id": 33662,
+"name": "UK: TNT SPORTS 3 FHD",
+"group": "UK:ENGLAND SPOR"
+},
+{
+"id": 33663,
+"name": "UK: TNT SPORTS 4",
+"group": "UK:ENGLAND SPOR"
+},
+{
+"id": 24278,
+"name": "BG: BNT 1",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24279,
+"name": "BG: BNT 1 HD FHD",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24280,
+"name": "BG: BNT 2",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24281,
+"name": "BG: BNT 3",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24282,
+"name": "BG: BNT 3 HD FHD",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24283,
+"name": "BG: BNT 4",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24284,
+"name": "BG: BTV FHD",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24285,
+"name": "BG: BTV ACTION HD",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24286,
+"name": "BG: BTV CINEMA",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24287,
+"name": "BG: BTV COMEDY",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24288,
+"name": "BG: BTV LADY",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24289,
+"name": "BG: NOVA TV",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24290,
+"name": "BG: KINO NOVA",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24291,
+"name": "BG: DIEMA",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24292,
+"name": "BG: DIEMA FAMILY",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24293,
+"name": "BG: TV PLUS",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24294,
+"name": "BG: KANAL 3",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24295,
+"name": "BG: TV EVROPA",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24296,
+"name": "BG: SKAT",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24297,
+"name": "BG: ALFA TV",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24298,
+"name": "BG: AXN",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24299,
+"name": "BG: AXN BLACK",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24300,
+"name": "BG: AXN WHITE",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24301,
+"name": "BG: FOX",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24302,
+"name": "BG: FOX CRIME",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24303,
+"name": "BG: FOX LIFE",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24304,
+"name": "BG: ACTION PLUS",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24305,
+"name": "BG: CINEMA PLUS",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24306,
+"name": "BG: COMEDY PLUS",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24307,
+"name": "BG: HBO 1",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24308,
+"name": "BG: HBO 2",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24309,
+"name": "BG: HBO 3",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24310,
+"name": "BG: CINEMAX",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24311,
+"name": "BG: CINEMAX 2",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24312,
+"name": "BG: FILMBOX STARS",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24313,
+"name": "BG: AMC",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24314,
+"name": "BG: TLC BALKAN",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24315,
+"name": "BG: EPIC DRAMA",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24316,
+"name": "BG: 24 KITCHEN",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24317,
+"name": "BG: ANIMAL PLANET",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24318,
+"name": "BG: NAT GEO",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24319,
+"name": "BG: NAT GEO WILD",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24320,
+"name": "BG: DISCOVERY SCIENCE",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24321,
+"name": "BG: DISCOVERY CHANNEL",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24322,
+"name": "BG: HISTORY CHANNEL",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24323,
+"name": "BG: VIASAT NATURE",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24324,
+"name": "BG: ID XTRA",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24325,
+"name": "BG: DOCUBOX",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24326,
+"name": "BG: TRAVEL CHANNEL",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24327,
+"name": "BG: WILD TV",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24328,
+"name": "BG: HOBBY LOV",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24329,
+"name": "BG: HOBBY TV",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24330,
+"name": "BG: EKIDS",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24331,
+"name": "BG: CARTOON NETWORK",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24332,
+"name": "BG: DISNEY CHANNEL",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24333,
+"name": "BG: NICKTOONS",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24334,
+"name": "BG: NICK JR.",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24335,
+"name": "BG: BG MUSIC",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24336,
+"name": "BG: FEN TV",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24337,
+"name": "BG: PLANETA",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24338,
+"name": "BG: MAGIC TV",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24339,
+"name": "BG: PLANETA FOLK",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24340,
+"name": "BG: THE VOICE TV",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24341,
+"name": "BG: TIANKOV FOLK",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24342,
+"name": "BG: FEN FOLK",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24343,
+"name": "BG: FOLKLOR TV",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24344,
+"name": "BG: BOX TV",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24345,
+"name": "BG: CITY TV",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24346,
+"name": "BG: FILMBOX EXTRA",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24347,
+"name": "BG: FOOD NETWORK",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24348,
+"name": "BG: DA VINCI LEARNING",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24349,
+"name": "BG: WNESS TV",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24350,
+"name": "BG: BULGARIA 24",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24351,
+"name": "BG: BULGARIA ON AIR",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24352,
+"name": "BG: 7/8 TV",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24353,
+"name": "BG: EVROKOM",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24354,
+"name": "BG: F+",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24355,
+"name": "BG: NOVA SPORT",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24356,
+"name": "BG: DIEMA SPORT",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24357,
+"name": "BG: DIEMA SPORT HD",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24358,
+"name": "BG: DIEMA SPORT 2",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24359,
+"name": "BG: DIEMA SPORT 2 HD",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24360,
+"name": "BG: DIEMA SPORT 3",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24361,
+"name": "BG: DIEMA SPORT 3 HD",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24362,
+"name": "BG: SPORT PLUS HD FHD",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24363,
+"name": "BG: MAX SPORT 1",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24364,
+"name": "BG: MAX SPORT 2",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24365,
+"name": "BG: MAX SPORT 3",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24366,
+"name": "BG: MAX SPORT 4",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24367,
+"name": "BG: EUROSPORT 1",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24368,
+"name": "BG: EUROSPORT 2",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24369,
+"name": "BG: SPORTAL",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24370,
+"name": "BG: EDGE SPORT",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24371,
+"name": "BG: RING.BG",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24372,
+"name": "BG: FIGHTBOX",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24373,
+"name": "BG: AUTOMOTO",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24374,
+"name": "BG: BALKANIKA TV",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24375,
+"name": "BG: HIT MIX MUSIC",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24376,
+"name": "BG: NOVA NEWS",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24377,
+"name": "BG: MOVISTAR",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24378,
+"name": "BG: NOVA TV HD FHD",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24379,
+"name": "BG: BTV",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24380,
+"name": "BG: BTV ACTION",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24381,
+"name": "BG: DUCK TV",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24382,
+"name": "BG: CBS REALITY",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24383,
+"name": "BG: DSTV",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24384,
+"name": "BG: PLANETA HD",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24385,
+"name": "BG: LOVE NATURE",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24386,
+"name": "BG: AGRO TV",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24387,
+"name": "BG: NICKELODEON",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24388,
+"name": "BG: B1B ACTION",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24389,
+"name": "BG: TDC",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24390,
+"name": "BG: BSTV",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24391,
+"name": "BG: THE WORLD",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24392,
+"name": "BG: VIASAT EXPLORE",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24393,
+"name": "BG: VIASAT HISTORY",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24394,
+"name": "BG: DNES HD",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24395,
+"name": "BG: TV 1000",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24396,
+"name": "BG: ROMA TV",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24397,
+"name": "BG: TIANKOV ORIENT",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24398,
+"name": "BG: EUROCHANNEL",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24399,
+"name": "BG: CINEMANIA HD",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24400,
+"name": "BG: VIVACOM ARENA",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24401,
+"name": "BG: PLODCHETATA",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24402,
+"name": "BG: SMURFOVETE",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24403,
+"name": "BG: PLACH BEBETA",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24404,
+"name": "BG: DOONTV MUSIC",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24405,
+"name": "BG: DOONTV SELECT 1",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24406,
+"name": "BG: DOONTV SELECT 2",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24407,
+"name": "BG: DOONTV SELECT 3",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24408,
+"name": "BG: DOONTV SELECT 4",
+"group": "BG:BULGARİA"
+},
+{
+"id": 24409,
+"name": "BG: DOONTV SELECT 5",
+"group": "BG:BULGARİA"
+},
+{
+"id": 25556,
+"name": "AZ: ATV 1",
+"group": "AZ:AZERBAYCAN"
+},
+{
+"id": 25557,
+"name": "AZ: REAL TV",
+"group": "AZ:AZERBAYCAN"
+},
+{
+"id": 25558,
+"name": "AZ: AZ TV",
+"group": "AZ:AZERBAYCAN"
+},
+{
+"id": 25559,
+"name": "AZ: INTER AZ",
+"group": "AZ:AZERBAYCAN"
+},
+{
+"id": 25560,
+"name": "AZ: SPACE TV",
+"group": "AZ:AZERBAYCAN"
+},
+{
+"id": 25561,
+"name": "AZ: ARB",
+"group": "AZ:AZERBAYCAN"
+},
+{
+"id": 25562,
+"name": "AZ: ARB 24",
+"group": "AZ:AZERBAYCAN"
+},
+{
+"id": 25563,
+"name": "AZ: ICTIMAI TV",
+"group": "AZ:AZERBAYCAN"
+},
+{
+"id": 25564,
+"name": "AZ: KEPEZ TV",
+"group": "AZ:AZERBAYCAN"
+},
+{
+"id": 25565,
+"name": "AZ: IDMAN TV",
+"group": "AZ:AZERBAYCAN"
+},
+{
+"id": 25566,
+"name": "AZ: CBC SPORT",
+"group": "AZ:AZERBAYCAN"
+},
+{
+"id": 25567,
+"name": "US: CNN HD+",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25568,
+"name": "US: CNN",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25569,
+"name": "US: MSNBC US",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25570,
+"name": "US: USA NETWORK",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25571,
+"name": "US: FOX NEWS",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25572,
+"name": "US: HGTV HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25573,
+"name": "US: CNBC HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25574,
+"name": "US: ESPN",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25575,
+"name": "US: ABC NEWS",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25576,
+"name": "US: ABC 7",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25577,
+"name": "US: CBS SPORTS NETWORK",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25578,
+"name": "US: ABC",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25579,
+"name": "US: NBC NEWS NOW",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25580,
+"name": "US: ESPN NEWS",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25581,
+"name": "US: NBC [WNBC] NY",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25582,
+"name": "US: FOX NY",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25583,
+"name": "US: CBS NEW YORK",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25584,
+"name": "US: NBC 4 NEW YORK",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25585,
+"name": "US: TNT HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25586,
+"name": "US: HBO SIGNATURE HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25587,
+"name": "US: E! ENTERTAINMENT",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25588,
+"name": "US: FXM RETRO",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25589,
+"name": "US: BLOOMBERG TV HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25590,
+"name": "US: STARZ ENCORE",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25591,
+"name": "US: AMC HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25592,
+"name": "US: HALLMARK CHANNEL HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25593,
+"name": "US: HBO COMEDY HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25594,
+"name": "US: HBO FAMILY HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25595,
+"name": "US: HBO ZONE HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25596,
+"name": "US: BBC AMERICA",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25597,
+"name": "US: STARZ EDGE FHD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25598,
+"name": "US: STARZ COMEDY HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25599,
+"name": "US: STARZ CINEMA HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25600,
+"name": "US: TBS HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25601,
+"name": "US: COMEDY CENTRAL HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25602,
+"name": "US: CARTOON NETWORK EAST HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25603,
+"name": "US: NICK JR HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25604,
+"name": "US: DISNEY CHANNEL",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25605,
+"name": "US: A&E",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25606,
+"name": "US: BRAVO HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25607,
+"name": "US: SPORTSMAN CHANNEL",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25608,
+"name": "US: DIY NETWORK HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25609,
+"name": "US: ANIMAL PLANET",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25610,
+"name": "US: INVESTIGATION DISCOVERY",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25611,
+"name": "US: DISCOVERY CHANNEL HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25612,
+"name": "US: DISCOVERY CHANNEL",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25613,
+"name": "US: DISCOVERY CHANNEL HD [EAST]",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25614,
+"name": "US: DISCOVERY FAMILY HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25615,
+"name": "US: DISCOVERY LIFE HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25616,
+"name": "US: NAT GEO WILD HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25617,
+"name": "US: NATIONAL GEOGRAPHIC HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25618,
+"name": "US: HISTORY HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25619,
+"name": "US: OUTDOOR CHANNEL",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25620,
+"name": "US: FOX SPORT 1 HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25621,
+"name": "US: FOX SPORT 2 HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25622,
+"name": "US: FOX SOCCER PLUS HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25623,
+"name": "US: GOLF CHANNEL",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25624,
+"name": "US: TENNIS CHANNEL HD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25625,
+"name": "US: WWE CHANNEL",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25626,
+"name": "US: NBA LEAGUE PASS 8 (Live on Event)",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25627,
+"name": "US: NBA LEAGUE PASS 7 (Live on Event)",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25628,
+"name": "US: NBA LEAGUE PASS 6 (Live on Event)",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25629,
+"name": "US: NBA LEAGUE PASS 5 (Live on Event)",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25630,
+"name": "US: NBA LEAGUE PASS 4 (Live on Event)",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25631,
+"name": "US: NBA LEAGUE PASS 3 (Live on Event)",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25632,
+"name": "US: NBA LEAGUE PASS 2 (Live on Event)",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25633,
+"name": "US: NBA LEAGUE PASS 1 (Live on Event)",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25634,
+"name": "US: TENNIS CHANNEL FHD",
+"group": "USA:AMERİCA"
+},
+{
+"id": 25635,
+"name": "RU: PERVIY KANAL",
+"group": "RU:RUSYA"
+},
+{
+"id": 25636,
+"name": "RU: CTC",
+"group": "RU:RUSYA"
+},
+{
+"id": 25637,
+"name": "RU: PEH TB",
+"group": "RU:RUSYA"
+},
+{
+"id": 25638,
+"name": "RU: PYATNITSA",
+"group": "RU:RUSYA"
+},
+{
+"id": 25639,
+"name": "RU: THT",
+"group": "RU:RUSYA"
+},
+{
+"id": 25640,
+"name": "RU: MOSKVA 24",
+"group": "RU:RUSYA"
+},
+{
+"id": 25641,
+"name": "RU: THT4",
+"group": "RU:RUSYA"
+},
+{
+"id": 25642,
+"name": "RU: TLC",
+"group": "RU:RUSYA"
+},
+{
+"id": 25643,
+"name": "RU: TV 1000 HD FHD",
+"group": "RU:RUSYA"
+},
+{
+"id": 25644,
+"name": "RU: FOX LIFE",
+"group": "RU:RUSYA"
+},
+{
+"id": 25645,
+"name": "RU: HTB HD",
+"group": "RU:RUSYA"
+},
+{
+"id": 25646,
+"name": "RU: KINO TV",
+"group": "RU:RUSYA"
+},
+{
+"id": 25647,
+"name": "RU: CTC LOVE",
+"group": "RU:RUSYA"
+},
+{
+"id": 25648,
+"name": "RU: RUTV",
+"group": "RU:RUSYA"
+},
+{
+"id": 25649,
+"name": "RU: MUSICBOX RUSSIA",
+"group": "RU:RUSYA"
+},
+{
+"id": 25650,
+"name": "RU: EUROPA PLUS",
+"group": "RU:RUSYA"
+},
+{
+"id": 25651,
+"name": "RU: MUZIKA",
+"group": "RU:RUSYA"
+},
+{
+"id": 25652,
+"name": "RU: ANI",
+"group": "RU:RUSYA"
+},
+{
+"id": 25653,
+"name": "RU: DA VINCI LEARNING",
+"group": "RU:RUSYA"
+},
+{
+"id": 25654,
+"name": "RU: DETSKIY MIR",
+"group": "RU:RUSYA"
+},
+{
+"id": 25655,
+"name": "RU: DISNEY CHANNEL HD FHD",
+"group": "RU:RUSYA"
+},
+{
+"id": 25656,
+"name": "RU: GULLI GIRL",
+"group": "RU:RUSYA"
+},
+{
+"id": 25657,
+"name": "RU: KARUSEL TV",
+"group": "RU:RUSYA"
+},
+{
+"id": 25658,
+"name": "RU: NICK JR.",
+"group": "RU:RUSYA"
+},
+{
+"id": 25659,
+"name": "RU: NICKELODEON",
+"group": "RU:RUSYA"
+},
+{
+"id": 25660,
+"name": "RU: TIJI",
+"group": "RU:RUSYA"
+},
+{
+"id": 25661,
+"name": "RU: MATCH PREMIER",
+"group": "RU:RUSYA"
+},
+{
+"id": 25662,
+"name": "RU: EUROSPORT 1 HD FHD",
+"group": "RU:RUSYA"
+},
+{
+"id": 25663,
+"name": "RU: VIASAT SPORT HD FHD",
+"group": "RU:RUSYA"
+},
+{
+"id": 25664,
+"name": "RU: NTV FOOTBALL 3 HD FHD",
+"group": "RU:RUSYA"
+},
+{
+"id": 25665,
+"name": "RU: VIASAT SPORT HD",
+"group": "RU:RUSYA"
+},
+{
+"id": 25666,
+"name": "RU: MATCH FOOTBAALL 1",
+"group": "RU:RUSYA"
+},
+{
+"id": 25667,
+"name": "RU: MATCH FOOTBAALL 2",
+"group": "RU:RUSYA"
+},
+{
+"id": 25668,
+"name": "RU: MATCH FOOTBAALL 3",
+"group": "RU:RUSYA"
+},
+{
+"id": 25669,
+"name": "RU: SHANSON",
+"group": "RU:RUSYA"
+},
+{
+"id": 25670,
+"name": "RU: FIRST MUSIC CHANNEL",
+"group": "RU:RUSYA"
+},
+{
+"id": 25671,
+"name": "GR: ERT 1 HD",
+"group": "GR:GREECE"
+},
+{
+"id": 25672,
+"name": "GR: ERT 2",
+"group": "GR:GREECE"
+},
+{
+"id": 25673,
+"name": "GR: ALFA SPORT CY",
+"group": "GR:GREECE"
+},
+{
+"id": 25674,
+"name": "GR: ERT WORLD",
+"group": "GR:GREECE"
+},
+{
+"id": 25675,
+"name": "GR: MEGA HD",
+"group": "GR:GREECE"
+},
+{
+"id": 25676,
+"name": "GR: ALPHA",
+"group": "GR:GREECE"
+},
+{
+"id": 25677,
+"name": "GR: ANT 1 HD",
+"group": "GR:GREECE"
+},
+{
+"id": 25678,
+"name": "GR: ANT 1 HD FHD",
+"group": "GR:GREECE"
+},
+{
+"id": 25679,
+"name": "GR: PELLA TV",
+"group": "GR:GREECE"
+},
+{
+"id": 25680,
+"name": "GR: START TV",
+"group": "GR:GREECE"
+},
+{
+"id": 25681,
+"name": "GR: STAR HD",
+"group": "GR:GREECE"
+},
+{
+"id": 25682,
+"name": "GR: NG RADIO",
+"group": "GR:GREECE"
+},
+{
+"id": 25683,
+"name": "GR: GRD CHANNEL",
+"group": "GR:GREECE"
+},
+{
+"id": 25684,
+"name": "GR: CRETA",
+"group": "GR:GREECE"
+},
+{
+"id": 25685,
+"name": "GR: RIK 1 CYPRUS",
+"group": "GR:GREECE"
+},
+{
+"id": 25686,
+"name": "GR: VOULI",
+"group": "GR:GREECE"
+},
+{
+"id": 25687,
+"name": "GR: GREEK TV LONDON",
+"group": "GR:GREECE"
+},
+{
+"id": 25688,
+"name": "GR: ACTION 24",
+"group": "GR:GREECE"
+},
+{
+"id": 25689,
+"name": "GR: NET TV TORONTO",
+"group": "GR:GREECE"
+},
+{
+"id": 25690,
+"name": "GR: EPSILON",
+"group": "GR:GREECE"
+},
+{
+"id": 25691,
+"name": "GR: DELTA TV",
+"group": "GR:GREECE"
+},
+{
+"id": 25692,
+"name": "GR: MAGIC",
+"group": "GR:GREECE"
+},
+{
+"id": 25693,
+"name": "GR: MESSINIA TV",
+"group": "GR:GREECE"
+},
+{
+"id": 25694,
+"name": "GR: ALERT TV",
+"group": "GR:GREECE"
+},
+{
+"id": 25695,
+"name": "GR: SIGMA TV",
+"group": "GR:GREECE"
+},
+{
+"id": 25696,
+"name": "GR: SKAI",
+"group": "GR:GREECE"
+},
+{
+"id": 25697,
+"name": "GR: IONIAN",
+"group": "GR:GREECE"
+},
+{
+"id": 25698,
+"name": "GR: CORFU",
+"group": "GR:GREECE"
+},
+{
+"id": 25699,
+"name": "GR: OTE CINEMA 1",
+"group": "GR:GREECE"
+},
+{
+"id": 25700,
+"name": "GR: OTE CINEMA 2",
+"group": "GR:GREECE"
+},
+{
+"id": 25701,
+"name": "GR: OTE CINEMA 3",
+"group": "GR:GREECE"
+},
+{
+"id": 25702,
+"name": "GR: NOVA CINEMA 1 HD",
+"group": "GR:GREECE"
+},
+{
+"id": 25703,
+"name": "GR: NOVA CINEMA 2 HD",
+"group": "GR:GREECE"
+},
+{
+"id": 25704,
+"name": "GR: NOVA CINEMA 3 HD",
+"group": "GR:GREECE"
+},
+{
+"id": 25705,
+"name": "GR: NOVA CINEMA 4 HD",
+"group": "GR:GREECE"
+},
+{
+"id": 25706,
+"name": "GR: NOVA PREMIERE 1 HD",
+"group": "GR:GREECE"
+},
+{
+"id": 25707,
+"name": "GR: NOVA PREMIERE 2 HD",
+"group": "GR:GREECE"
+},
+{
+"id": 25708,
+"name": "GR: NOVA PREMIERE 3 HD",
+"group": "GR:GREECE"
+},
+{
+"id": 25709,
+"name": "GR: NOVA PREMIERE 4 HD",
+"group": "GR:GREECE"
+},
+{
+"id": 25710,
+"name": "GR: SAMIAKI",
+"group": "GR:GREECE"
+},
+{
+"id": 25711,
+"name": "GR: DIAVATA",
+"group": "GR:GREECE"
+},
+{
+"id": 25712,
+"name": "GR: ATTICA TV",
+"group": "GR:GREECE"
+},
+{
+"id": 25713,
+"name": "GR: VIASAT HISTORY",
+"group": "GR:GREECE"
+},
+{
+"id": 25714,
+"name": "GR: XPLORE CHANNEL",
+"group": "GR:GREECE"
+},
+{
+"id": 25715,
+"name": "GR: CITY CHANNEL",
+"group": "GR:GREECE"
+},
+{
+"id": 25716,
+"name": "GR: NRG MUSIC",
+"group": "GR:GREECE"
+},
+{
+"id": 25717,
+"name": "GR: BCI 24 NEWS",
+"group": "GR:GREECE"
+},
+{
+"id": 25718,
+"name": "GR: MAD",
+"group": "GR:GREECE"
+},
+{
+"id": 25719,
+"name": "GR: GALAXY",
+"group": "GR:GREECE"
+},
+{
+"id": 25720,
+"name": "GR: NETMAX TV",
+"group": "GR:GREECE"
+},
+{
+"id": 25721,
+"name": "GR: ERT SPORTS 1 FHD",
+"group": "GR:GREECE"
+},
+{
+"id": 25722,
+"name": "GR: NOVA SPORTS PRIME",
+"group": "GR:GREECE"
+},
+{
+"id": 25723,
+"name": "GR: ERT LIVE",
+"group": "GR:GREECE"
+},
+{
+"id": 25724,
+"name": "GR: TV 100",
+"group": "GR:GREECE"
+},
+{
+"id": 25725,
+"name": "GR: OTE SPORT 1 FHD",
+"group": "GR:GREECE"
+},
+{
+"id": 25726,
+"name": "GR: OTE SPORT 4 FHD",
+"group": "GR:GREECE"
+},
+{
+"id": 25727,
+"name": "GR: NOVA SPORTS 1 HD",
+"group": "GR:GREECE"
+},
+{
+"id": 25728,
+"name": "GR: NOVA SPORTS 2 HD",
+"group": "GR:GREECE"
+},
+{
+"id": 25729,
+"name": "GR: NOVA SPORTS 3 HD",
+"group": "GR:GREECE"
+},
+{
+"id": 25730,
+"name": "GR: NOVA SPORTS 4 HD",
+"group": "GR:GREECE"
+},
+{
+"id": 25731,
+"name": "GR: NOVA PREMIERE 5",
+"group": "GR:GREECE"
+},
+{
+"id": 25732,
+"name": "GR: BARAZA MUSIC TV HD",
+"group": "GR:GREECE"
+},
+{
+"id": 25733,
+"name": "GR: NEA",
+"group": "GR:GREECE"
+},
+{
+"id": 25734,
+"name": "GR: TV FILOPOLI",
+"group": "GR:GREECE"
+},
+{
+"id": 25735,
+"name": "GR: NOVA SPORTS 1 VIP",
+"group": "GR:GREECE"
+},
+{
+"id": 25736,
+"name": "GR: NOVA SPORTS 2 VIP",
+"group": "GR:GREECE"
+},
+{
+"id": 25737,
+"name": "GR: NOVA SPORTS 3 VIP",
+"group": "GR:GREECE"
+},
+{
+"id": 25738,
+"name": "GR: SYROS TV1",
+"group": "GR:GREECE"
+},
+{
+"id": 25739,
+"name": "GR: CITY CHANNEL",
+"group": "GR:GREECE"
+},
+{
+"id": 25740,
+"name": "GR: EPIRUS TV",
+"group": "GR:GREECE"
+},
+{
+"id": 25741,
+"name": "GR: TILE MOUSIKI",
+"group": "GR:GREECE"
+},
+{
+"id": 25742,
+"name": "GR: CANNALI TV",
+"group": "GR:GREECE"
+},
+{
+"id": 25743,
+"name": "GR: SPINNIN TV",
+"group": "GR:GREECE"
+},
+{
+"id": 25744,
+"name": "ES: #0 HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25745,
+"name": "ES: TVE LA 1 HD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25746,
+"name": "ES: TVE LA 2",
+"group": "ES:SPAİN"
+},
+{
+"id": 25747,
+"name": "ES: TVE LA 2 HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25748,
+"name": "ES: 24 HORAS",
+"group": "ES:SPAİN"
+},
+{
+"id": 25749,
+"name": "ES: TV3 CAT",
+"group": "ES:SPAİN"
+},
+{
+"id": 25750,
+"name": "ES: LA SEXTA HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25751,
+"name": "ES: CUATRO HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25752,
+"name": "ES: TELECINCO HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25753,
+"name": "ES: ANTENA 3 HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25754,
+"name": "ES: MEGA",
+"group": "ES:SPAİN"
+},
+{
+"id": 25755,
+"name": "ES: FDF",
+"group": "ES:SPAİN"
+},
+{
+"id": 25756,
+"name": "ES: DIVINITY",
+"group": "ES:SPAİN"
+},
+{
+"id": 25757,
+"name": "ES: MOVISTAR ACCION HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25758,
+"name": "ES: MOVISTAR COMEDIA HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25759,
+"name": "ES: MOVISTAR DCINE",
+"group": "ES:SPAİN"
+},
+{
+"id": 25760,
+"name": "ES: MOVISTAR SERIES HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25761,
+"name": "ES: MOVISTAR SERIESMANIA HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25762,
+"name": "ES: MOVISTAR CINEDOC&ROLL HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25763,
+"name": "ES: MOVISTAR ESTRENOS HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25764,
+"name": "ES: MOVISTAR DRAMA HD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25765,
+"name": "ES: TOROS HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25766,
+"name": "ES: TCM",
+"group": "ES:SPAİN"
+},
+{
+"id": 25767,
+"name": "ES: M SERIES",
+"group": "ES:SPAİN"
+},
+{
+"id": 25768,
+"name": "ES: AMC HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25769,
+"name": "ES: CALLE 13 HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25770,
+"name": "ES: HOLLYWOOD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25771,
+"name": "ES: CANAL HOLLYWOOD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25772,
+"name": "ES: SUNDANCE",
+"group": "ES:SPAİN"
+},
+{
+"id": 25773,
+"name": "ES: FOX HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25774,
+"name": "ES: FOX LIFE HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25775,
+"name": "ES: SYFY HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25776,
+"name": "ES: AXN HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25777,
+"name": "ES: AXN WHITE HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25778,
+"name": "ES: COMEDY CENTRAL HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25779,
+"name": "ES: TNT HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25780,
+"name": "ES: CLAN TVE",
+"group": "ES:SPAİN"
+},
+{
+"id": 25781,
+"name": "ES: COSMO HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25782,
+"name": "ES: SOMOS HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25783,
+"name": "ES: DECASA",
+"group": "ES:SPAİN"
+},
+{
+"id": 25784,
+"name": "ES: TELECINCO HD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25785,
+"name": "ES: NOVA",
+"group": "ES:SPAİN"
+},
+{
+"id": 25786,
+"name": "ES: CANAL COCINA",
+"group": "ES:SPAİN"
+},
+{
+"id": 25787,
+"name": "ES: ENERGY",
+"group": "ES:SPAİN"
+},
+{
+"id": 25788,
+"name": "ES: NEOX",
+"group": "ES:SPAİN"
+},
+{
+"id": 25789,
+"name": "ES: TOROS HD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25790,
+"name": "ES: VIAJAR HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25791,
+"name": "ES: BOING",
+"group": "ES:SPAİN"
+},
+{
+"id": 25792,
+"name": "ES: DISNEY CHANNEL HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25793,
+"name": "ES: DISNEY JUNIOR",
+"group": "ES:SPAİN"
+},
+{
+"id": 25794,
+"name": "ES: CANAL PANDA",
+"group": "ES:SPAİN"
+},
+{
+"id": 25795,
+"name": "ES: NICKELODEON HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25796,
+"name": "ES: NICK JR",
+"group": "ES:SPAİN"
+},
+{
+"id": 25797,
+"name": "ES: BABY TV",
+"group": "ES:SPAİN"
+},
+{
+"id": 25798,
+"name": "ES: HISTORIA",
+"group": "ES:SPAİN"
+},
+{
+"id": 25799,
+"name": "ES: DISCOVERY",
+"group": "ES:SPAİN"
+},
+{
+"id": 25800,
+"name": "ES: NATIONAL GEOGRAPHIC HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25801,
+"name": "ES: NATIONAL GEOGRAPHIC WILD HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25802,
+"name": "ES: CAZA Y PESCA HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25803,
+"name": "ES: ODISSEIA HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25804,
+"name": "ES: A&E",
+"group": "ES:SPAİN"
+},
+{
+"id": 25805,
+"name": "ES: CRIMEN+INVES",
+"group": "ES:SPAİN"
+},
+{
+"id": 25806,
+"name": "ES: ODISEA",
+"group": "ES:SPAİN"
+},
+{
+"id": 25807,
+"name": "ES: TV GALICIA",
+"group": "ES:SPAİN"
+},
+{
+"id": 25808,
+"name": "ES: BE MAD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25809,
+"name": "ES: DKISS",
+"group": "ES:SPAİN"
+},
+{
+"id": 25810,
+"name": "ES: CANAL DE LAS ESTRELLAS",
+"group": "ES:SPAİN"
+},
+{
+"id": 25811,
+"name": "ES: IBERALIA TV",
+"group": "ES:SPAİN"
+},
+{
+"id": 25812,
+"name": "ES: MTV ESPANA",
+"group": "ES:SPAİN"
+},
+{
+"id": 25813,
+"name": "ES: MEZZO LIVE HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25814,
+"name": "ES: CANAL ORBE 21",
+"group": "ES:SPAİN"
+},
+{
+"id": 25815,
+"name": "ES: ETB 1 HD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25816,
+"name": "ES: BLAZE",
+"group": "ES:SPAİN"
+},
+{
+"id": 25817,
+"name": "ES: PARAMOUNT CH",
+"group": "ES:SPAİN"
+},
+{
+"id": 25818,
+"name": "ES: ARAGON TV INT",
+"group": "ES:SPAİN"
+},
+{
+"id": 25819,
+"name": "ES: CANAL SUR ANDALUCIA",
+"group": "ES:SPAİN"
+},
+{
+"id": 25820,
+"name": "ES: MOVISTAR ESTRENOS HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25821,
+"name": "ES: A3SERIES HD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25822,
+"name": "ES: PANDA KIDS",
+"group": "ES:SPAİN"
+},
+{
+"id": 25823,
+"name": "ES: MOVISTAR CINEDOC&ROLL",
+"group": "ES:SPAİN"
+},
+{
+"id": 25824,
+"name": "ES: SUNDANCE TV HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25825,
+"name": "ES: #VAMOS HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25826,
+"name": "ES: MOVISTAR GOLF HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25827,
+"name": "ES: GOL TV HD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25828,
+"name": "ES: MOVISTAR LA LIGA HD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25829,
+"name": "ES: MOVISTAR DEPORTES 1 HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25830,
+"name": "ES: MOVISTAR F1 HD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25831,
+"name": "ES: MOVISTAR FORMULA 1",
+"group": "ES:SPAİN"
+},
+{
+"id": 25832,
+"name": "ES: EUROSPORT 1 HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25833,
+"name": "ES: EUROSPORT 2",
+"group": "ES:SPAİN"
+},
+{
+"id": 25834,
+"name": "ES: TELEDEPORTE HD FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25835,
+"name": "ES: BARCA TV",
+"group": "ES:SPAİN"
+},
+{
+"id": 25836,
+"name": "ES: REAL MADRID TV HD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25837,
+"name": "ES: beOUT SPORTS N",
+"group": "ES:SPAİN"
+},
+{
+"id": 25838,
+"name": "ES: DMAX HD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25839,
+"name": "ES: XTRM",
+"group": "ES:SPAİN"
+},
+{
+"id": 25840,
+"name": "ES: M. LALIGA TV BAR HD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25841,
+"name": "ES: M. LALIGA TV BAR FHD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25842,
+"name": "ES: M. LIGA DE CAMPEONES",
+"group": "ES:SPAİN"
+},
+{
+"id": 25843,
+"name": "ES: TAQUILLA 1",
+"group": "ES:SPAİN"
+},
+{
+"id": 25844,
+"name": "ES: TAQUILLA 2",
+"group": "ES:SPAİN"
+},
+{
+"id": 25845,
+"name": "ES: TAQUILLA 3",
+"group": "ES:SPAİN"
+},
+{
+"id": 25846,
+"name": "ES: TAQUILLA 4",
+"group": "ES:SPAİN"
+},
+{
+"id": 25847,
+"name": "ES: TAQUILLA 5",
+"group": "ES:SPAİN"
+},
+{
+"id": 25848,
+"name": "ES: TAQUILLA 6",
+"group": "ES:SPAİN"
+},
+{
+"id": 25849,
+"name": "ES: TAQUILLA 7",
+"group": "ES:SPAİN"
+},
+{
+"id": 25850,
+"name": "ES: TAQUILLA 8",
+"group": "ES:SPAİN"
+},
+{
+"id": 25851,
+"name": "ES: SUPERTENNIS HD",
+"group": "ES:SPAİN"
+},
+{
+"id": 25852,
+"name": "BE: EEN FHD",
+"group": "BE:BELGİUM"
+},
+{
+"id": 25853,
+"name": "BE: EEN",
+"group": "BE:BELGİUM"
+},
+{
+"id": 25854,
+"name": "BE: VTM 3",
+"group": "BE:BELGİUM"
+},
+{
+"id": 25855,
+"name": "BE: VTM",
+"group": "BE:BELGİUM"
+},
+{
+"id": 25856,
+"name": "BE: VIER (PLAY4)",
+"group": "BE:BELGİUM"
+},
+{
+"id": 25857,
+"name": "BE: VIJF (PLAY5)",
+"group": "BE:BELGİUM"
+},
+{
+"id": 25858,
+"name": "BE: VTM 4",
+"group": "BE:BELGİUM"
+},
+{
+"id": 25859,
+"name": "BE: VTM GOLD",
+"group": "BE:BELGİUM"
+},
+{
+"id": 25860,
+"name": "BE: CANVAS",
+"group": "BE:BELGİUM"
+},
+{
+"id": 25861,
+"name": "BE: LA UNE HD",
+"group": "BE:BELGİUM"
+},
+{
+"id": 25862,
+"name": "BE: LA TROIS HD",
+"group": "BE:BELGİUM"
+},
+{
+"id": 25863,
+"name": "BE: CLUB RTL",
+"group": "BE:BELGİUM"
+},
+{
+"id": 25864,
+"name": "BE: PLUG RTL",
+"group": "BE:BELGİUM"
+},
+{
+"id": 25865,
+"name": "BE: KETNET (PLAY6)",
+"group": "BE:BELGİUM"
+},
+{
+"id": 25866,
+"name": "BE: VTM 2",
+"group": "BE:BELGİUM"
+},
+{
+"id": 25867,
+"name": "BE: TVL",
+"group": "BE:BELGİUM"
+},
+{
+"id": 25868,
+"name": "BE: ELEVEN SPORTS 1 HD",
+"group": "BE:BELGİUM"
+},
+{
+"id": 25869,
+"name": "BE: ELEVEN SPORTS 2 HD",
+"group": "BE:BELGİUM"
+},
+{
+"id": 25870,
+"name": "BE: ELEVEN SPORTS 3 HD",
+"group": "BE:BELGİUM"
+},
+{
+"id": 25871,
+"name": "BE: ATV ANTWERPEN",
+"group": "BE:BELGİUM"
+},
+{
+"id": 28025,
+"name": "PL: TVP HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28026,
+"name": "PL: TVP 2 HD FHD",
+"group": "PL:POLAND"
+},
+{
+"id": 28027,
+"name": "PL: TVP 3 WARSZAWA",
+"group": "PL:POLAND"
+},
+{
+"id": 28028,
+"name": "PL: TVP HISTORIA HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28029,
+"name": "PL: TVP INFO HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28030,
+"name": "PL: TVP ROZRYWKA",
+"group": "PL:POLAND"
+},
+{
+"id": 28031,
+"name": "PL: POLSAT HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28032,
+"name": "PL: POLSAT 2 HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28033,
+"name": "PL: POLSAT CAFE HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28034,
+"name": "PL: POLSAT NEWS HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28035,
+"name": "PL: POLSAT SERIALE",
+"group": "PL:POLAND"
+},
+{
+"id": 28036,
+"name": "PL: TVN HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28037,
+"name": "PL: TVN 24 HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28038,
+"name": "PL: TVS",
+"group": "PL:POLAND"
+},
+{
+"id": 28039,
+"name": "PL: CANAL+ HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28040,
+"name": "PL: POLSAT FILM HD FHD",
+"group": "PL:POLAND"
+},
+{
+"id": 28041,
+"name": "PL: CANAL+ FILM HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28042,
+"name": "PL: CANAL+ FAMILY HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28043,
+"name": "PL: CANAL+ SERIALE HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28044,
+"name": "PL: ALE KINO+ HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28045,
+"name": "PL: AXN",
+"group": "PL:POLAND"
+},
+{
+"id": 28046,
+"name": "PL: AXN BLACK",
+"group": "PL:POLAND"
+},
+{
+"id": 28047,
+"name": "PL: CINEMAX HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28048,
+"name": "PL: FILMBOX FAMILY HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28049,
+"name": "PL: FILMBOX PREMIUM HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28050,
+"name": "PL: HBO HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28051,
+"name": "PL: HBO 2 HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28052,
+"name": "PL: HBO 3 HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28053,
+"name": "PL: TVP SERIALE HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28054,
+"name": "PL: BBC FIRST HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28055,
+"name": "PL: COMEDY CENTRAL EXTRA",
+"group": "PL:POLAND"
+},
+{
+"id": 28056,
+"name": "PL: E! HD FHD",
+"group": "PL:POLAND"
+},
+{
+"id": 28057,
+"name": "PL: FOX POLSKA HD FHD",
+"group": "PL:POLAND"
+},
+{
+"id": 28058,
+"name": "PL: FOX COMEDY POLSKA",
+"group": "PL:POLAND"
+},
+{
+"id": 28059,
+"name": "PL: NUTA TV",
+"group": "PL:POLAND"
+},
+{
+"id": 28060,
+"name": "PL: STARS TV",
+"group": "PL:POLAND"
+},
+{
+"id": 28061,
+"name": "PL: TV REPUBLIKA",
+"group": "PL:POLAND"
+},
+{
+"id": 28062,
+"name": "PL: ANIMAL PLANET HD FHD",
+"group": "PL:POLAND"
+},
+{
+"id": 28063,
+"name": "PL: DISCOVERY HISTORIA",
+"group": "PL:POLAND"
+},
+{
+"id": 28064,
+"name": "PL: DTX HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28065,
+"name": "PL: LIFETIME HD FHD",
+"group": "PL:POLAND"
+},
+{
+"id": 28066,
+"name": "PL: NAT GEO WILD HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28067,
+"name": "PL: NAT GEOGRAPHIC HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28068,
+"name": "PL: TVN STYLE HD FHD",
+"group": "PL:POLAND"
+},
+{
+"id": 28069,
+"name": "PL: TVN TURBO",
+"group": "PL:POLAND"
+},
+{
+"id": 28070,
+"name": "PL: BABY TV",
+"group": "PL:POLAND"
+},
+{
+"id": 28071,
+"name": "PL: CARTOON NETWORK HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28072,
+"name": "PL: DISNEY CHANNEL HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28073,
+"name": "PL: DISNEY XD",
+"group": "PL:POLAND"
+},
+{
+"id": 28074,
+"name": "PL: MINIMINI+ HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28075,
+"name": "PL: NICK JR HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28076,
+"name": "PL: NICKELODEON",
+"group": "PL:POLAND"
+},
+{
+"id": 28077,
+"name": "PL: TELETOON+ HD FHD",
+"group": "PL:POLAND"
+},
+{
+"id": 28078,
+"name": "PL: 4 FUN KIDS",
+"group": "PL:POLAND"
+},
+{
+"id": 28079,
+"name": "PL: 4 FUN TV",
+"group": "PL:POLAND"
+},
+{
+"id": 28080,
+"name": "PL: ESKA TV",
+"group": "PL:POLAND"
+},
+{
+"id": 28081,
+"name": "PL: KINO POLSKA MUZYKA",
+"group": "PL:POLAND"
+},
+{
+"id": 28082,
+"name": "PL: TRACE URBAN",
+"group": "PL:POLAND"
+},
+{
+"id": 28083,
+"name": "PL: TVP SPORT HD FHD",
+"group": "PL:POLAND"
+},
+{
+"id": 28084,
+"name": "PL: EUROSPORT 1 HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28085,
+"name": "PL: CANAL+ SPORT HD FHD",
+"group": "PL:POLAND"
+},
+{
+"id": 28086,
+"name": "PL: CANAL+ SPORT 2 HD FHD",
+"group": "PL:POLAND"
+},
+{
+"id": 28087,
+"name": "PL: CANAL+ SPORT 3 HD FHD",
+"group": "PL:POLAND"
+},
+{
+"id": 28088,
+"name": "PL: POLSAT SPORT HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28089,
+"name": "PL: POLSAT SPORT EXTRA",
+"group": "PL:POLAND"
+},
+{
+"id": 28090,
+"name": "PL: POLSAT SPORT NEWS HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28091,
+"name": "PL: NSPORT+ HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28092,
+"name": "PL: MOTOWIZJA HD FHD",
+"group": "PL:POLAND"
+},
+{
+"id": 28093,
+"name": "PL: CANAL+ KUCHNIA HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28094,
+"name": "PL: AXN WHITE HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28095,
+"name": "PL: POLSAT NEWS 2 HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28096,
+"name": "PL: EUROSPORT 2 HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28097,
+"name": "PL: POWER TV",
+"group": "PL:POLAND"
+},
+{
+"id": 28098,
+"name": "PL: NAT GEO PEOPLE HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28099,
+"name": "PL: POLSAT VIASAT EXPLORE HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28100,
+"name": "PL: INVESTIGATION DISCOVERY HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28101,
+"name": "PL: SUPER POLSAT HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28102,
+"name": "PL: TELETOON HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28103,
+"name": "PL: FOOD NETWORK HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28104,
+"name": "PL: SCIFI UNIVERSAL HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28105,
+"name": "PL: POLSAT SPORT FIGHT HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28106,
+"name": "PL: DISCO POLO MUSIC TV",
+"group": "PL:POLAND"
+},
+{
+"id": 28107,
+"name": "PL: SUNDANCE HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28108,
+"name": "PL: FOKUS TV",
+"group": "PL:POLAND"
+},
+{
+"id": 28109,
+"name": "PL: POLSAT MUSIC HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28110,
+"name": "PL: POLSAT GAMES HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28111,
+"name": "PL: TVN 7 HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28112,
+"name": "PL: POLSAT PLAY HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28113,
+"name": "PL: H2 HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28114,
+"name": "PL: MTV POLSKA",
+"group": "PL:POLAND"
+},
+{
+"id": 28115,
+"name": "PL: KINO POLSKA HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28116,
+"name": "PL: POLSAT JIMJAM HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28117,
+"name": "PL: TV 6 HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28118,
+"name": "PL: NICKTOONS HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28119,
+"name": "PL: TVP KULTURA HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28120,
+"name": "PL: POLSAT RODZINA HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28121,
+"name": "PL: TVP ABC HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28122,
+"name": "PL: WB TV(TNT)",
+"group": "PL:POLAND"
+},
+{
+"id": 28123,
+"name": "PL: DISCOVERY LIFE HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28124,
+"name": "PL: ELEVEN SPORTS 1 HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28125,
+"name": "PL: ELEVEN SPORTS 2 HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28126,
+"name": "PL: ELEVEN SPORTS 3 HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28127,
+"name": "PL: ELEVEN SPORTS 4 HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28128,
+"name": "PL: GOLF CHANNEL",
+"group": "PL:POLAND"
+},
+{
+"id": 28129,
+"name": "PL: NOWA TV",
+"group": "PL:POLAND"
+},
+{
+"id": 28130,
+"name": "PL: POLSAT VIASAT HISTORY HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28131,
+"name": "PL: DISNEY JR",
+"group": "PL:POLAND"
+},
+{
+"id": 28132,
+"name": "PL: FIGHTBOX FHD",
+"group": "PL:POLAND"
+},
+{
+"id": 28133,
+"name": "PL: ROMANCE TV HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28134,
+"name": "PL: POLSAT VIASAT NATURE HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28135,
+"name": "PL: STOPKLATKA TV",
+"group": "PL:POLAND"
+},
+{
+"id": 28136,
+"name": "PL: EPIC DRAMA HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28137,
+"name": "PL: ZOOM TV",
+"group": "PL:POLAND"
+},
+{
+"id": 28138,
+"name": "PL: POLSAT DOKU FHD",
+"group": "PL:POLAND"
+},
+{
+"id": 28139,
+"name": "PL: AMC",
+"group": "PL:POLAND"
+},
+{
+"id": 28140,
+"name": "PL: ADVENTURE HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28141,
+"name": "PL: BBC EARTH HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28142,
+"name": "PL: FILMBOX EXTRA",
+"group": "PL:POLAND"
+},
+{
+"id": 28143,
+"name": "PL: POLSAT ROMANCE",
+"group": "PL:POLAND"
+},
+{
+"id": 28144,
+"name": "PL: DISCOVERY SCIENCE",
+"group": "PL:POLAND"
+},
+{
+"id": 28145,
+"name": "PL: DISCOVERY CHANNEL",
+"group": "PL:POLAND"
+},
+{
+"id": 28146,
+"name": "PL: FILMBOX ARTHOUSE",
+"group": "PL:POLAND"
+},
+{
+"id": 28147,
+"name": "PL: POLSAT SPORT PREMIUM PPV",
+"group": "PL:POLAND"
+},
+{
+"id": 28148,
+"name": "PL: SCIFI HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28149,
+"name": "PL: POLO TV",
+"group": "PL:POLAND"
+},
+{
+"id": 28150,
+"name": "PL: PARAMOUNT CHANNEL HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28151,
+"name": "PL: POLSAT SPORT PREMIUM 2",
+"group": "PL:POLAND"
+},
+{
+"id": 28152,
+"name": "PL: TV4 HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28153,
+"name": "PL: ACTIVE FAMILY",
+"group": "PL:POLAND"
+},
+{
+"id": 28154,
+"name": "PL: TTV HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28155,
+"name": "PL: VH1",
+"group": "PL:POLAND"
+},
+{
+"id": 28156,
+"name": "PL: SPORT KLUB POLSKA",
+"group": "PL:POLAND"
+},
+{
+"id": 28157,
+"name": "PL: 13 ULICA FHD",
+"group": "PL:POLAND"
+},
+{
+"id": 28158,
+"name": "PL: BOOMERANG",
+"group": "PL:POLAND"
+},
+{
+"id": 28159,
+"name": "PL: FILMBOX ACTION",
+"group": "PL:POLAND"
+},
+{
+"id": 28160,
+"name": "PL: CANAL+ 1 HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28161,
+"name": "PL: CINEMAX 2 HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28162,
+"name": "PL: BBC BRIT HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28163,
+"name": "PL: AXN SPIN HD",
+"group": "PL:POLAND"
+},
+{
+"id": 28164,
+"name": "PT: RTP 1",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28165,
+"name": "PT: RTP 2",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28166,
+"name": "PT: RTP 3",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28167,
+"name": "PT: RTP ACORES",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28168,
+"name": "PT: RTP AFRICA",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28169,
+"name": "PT: RTP MADEIRA",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28170,
+"name": "PT: RTP MEMORIA",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28171,
+"name": "PT: SIC CARAS",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28172,
+"name": "PT: SIC HD",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28173,
+"name": "PT: SIC K",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28174,
+"name": "PT: SIC MULHER",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28175,
+"name": "PT: SIC NOTICIAS",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28176,
+"name": "PT: SIC RADICAL",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28177,
+"name": "PT: TV GLOBO",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28178,
+"name": "PT: TV CINE ACTION",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28179,
+"name": "PT: TV CINE EDITION",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28180,
+"name": "PT: TV CINE EMOTION",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28181,
+"name": "PT: TV CINE TOP",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28182,
+"name": "PT: TV RECORD",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28183,
+"name": "PT: TVI 24",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28184,
+"name": "PT: TVI FICCAO",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28185,
+"name": "PT: TVI HD",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28186,
+"name": "PT: TVI REALITY",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28187,
+"name": "PT: 24 KITCHEN",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28188,
+"name": "PT: AMC",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28189,
+"name": "PT: AXN",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28190,
+"name": "PT: AXN MOVIES",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28191,
+"name": "PT: AXN WHITE",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28192,
+"name": "PT: BBC ENTERTAINMENT",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28193,
+"name": "PT: BIGGS",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28194,
+"name": "PT: BLOOMBERG TV EUROPE",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28195,
+"name": "PT: CANAL 11 HD",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28196,
+"name": "PT: CANAL HOLLYWOOD",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28197,
+"name": "PT: CANAL Q",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28198,
+"name": "PT: CASA E COZINHA HD",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28199,
+"name": "PT: CBS REALITY",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28200,
+"name": "PT: CINE MUNDO",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28201,
+"name": "PT: CM TV",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28202,
+"name": "PT: CRIME",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28203,
+"name": "PT: RECORD NEWS",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28204,
+"name": "PT: EURONEWS",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28205,
+"name": "PT: E! EUROPE",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28206,
+"name": "PT: STAR CHANNNEL (FOX)",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28207,
+"name": "PT: STAR COMEDY (FOX COMEDY)",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28208,
+"name": "PT: STAR CRIME (FOX CRIME)",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28209,
+"name": "PT: STAR LIFE (FOX LIFE)",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28210,
+"name": "PT: STAR MOVIES (FOX MOVIES)",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28211,
+"name": "PT: FUEL TV EUROPE",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28212,
+"name": "PT: PORTO CANAL",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28213,
+"name": "PT: GLOBO NOW",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28214,
+"name": "PT: HISTORIA",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28215,
+"name": "PT: NAT GEO WILD",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28216,
+"name": "PT: NATIONAL GEOGRAPHIC FHD",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28217,
+"name": "PT: NOS STUDIOS HD",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28218,
+"name": "PT: PFC INTERNACIONAL",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28219,
+"name": "PT: MEZZO",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28220,
+"name": "PT: BABY TV",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28221,
+"name": "PT: CANAL PANDA",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28222,
+"name": "PT: CARTOON NETWORK",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28223,
+"name": "PT: DISNEY CHANNEL",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28224,
+"name": "PT: DISNEY JUNIOR",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28225,
+"name": "PT: NICKELODEON",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28226,
+"name": "PT: NICK JR",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28227,
+"name": "PT: BREAK",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28228,
+"name": "PT: DISCOVERY HD",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28229,
+"name": "PT: ID DISCOVERY",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28230,
+"name": "PT: ODISSEIA",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28231,
+"name": "PT: SYFY",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28232,
+"name": "PT: TLC",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28233,
+"name": "PT: AFRO MUSIC",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28234,
+"name": "PT: MCM POP",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28235,
+"name": "PT: MTV",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28236,
+"name": "PT: TRACE TOCA",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28237,
+"name": "PT: TRACE URBAN",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28238,
+"name": "PT: VH1",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28239,
+"name": "PT: ZAP VIVA",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28240,
+"name": "PT: FASHION TV",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28241,
+"name": "PT: FOOD NETWORK",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28242,
+"name": "PT: TRAVEL CHANNEL",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28243,
+"name": "PT: CACAVISION",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28244,
+"name": "PT: TVI REALITY CAMERA 1",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28245,
+"name": "PT: TVI REALITY CAMERA 2",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28246,
+"name": "PT: TVI REALITY CAMERA 3",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28247,
+"name": "PT: TVI REALITY CAMERA  4",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28248,
+"name": "PT: FISH TV",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28249,
+"name": "PT: DAZN ELEVEN 1",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28250,
+"name": "PT: DAZN ELEVEN 2",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28251,
+"name": "PT: DAZN ELEVEN 3",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28252,
+"name": "PT: DAZN ELEVEN 4",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28253,
+"name": "PT: DAZN ELEVEN 5",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28254,
+"name": "PT: DAZN ELEVEN 6",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28255,
+"name": "PT: SPORT TV +",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28256,
+"name": "PT: SPORT TV 1",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28257,
+"name": "PT: SPORT TV 2",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28258,
+"name": "PT: SPORT TV 3",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28259,
+"name": "PT: SPORT TV 4",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28260,
+"name": "PT: SPORT TV 5",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28261,
+"name": "PT: SPORT TV 6",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28262,
+"name": "PT: SPORT TV NBA",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28263,
+"name": "PT: SPORTING TV",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28264,
+"name": "PT: A BOLA TV",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28265,
+"name": "PT: BENFICA TV",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28266,
+"name": "PT: EUROSPORT 1",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28267,
+"name": "PT: EUROSPORT 2",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28268,
+"name": "PT: M. LA LIGA TV",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28269,
+"name": "PT: MOTORVISION TV",
+"group": "PT:PORTUGAL"
+},
+{
+"id": 28270,
+"name": "RO: KANAL D",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28271,
+"name": "RO: KANAL D FHD",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28272,
+"name": "RO: PRO TV",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28273,
+"name": "RO: ACASA (PRO TV 2)",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28274,
+"name": "RO: ACASA FHD (PRO 2)",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28275,
+"name": "RO: ACASA GOLD (PRO GOLD)",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28276,
+"name": "RO: PRO TV INTERNATIONAL",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28277,
+"name": "RO: NATIONAL TV",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28278,
+"name": "RO: ANTENA 1 FHD",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28279,
+"name": "RO: ANTENA 3 FHD",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28280,
+"name": "RO: PRIMA TV",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28281,
+"name": "RO: PRO CINEMA",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28282,
+"name": "RO: B1",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28283,
+"name": "RO: ANTENA STARS FHD",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28284,
+"name": "RO: AMC",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28285,
+"name": "RO: AXN",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28286,
+"name": "RO: AXN WHITE",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28287,
+"name": "RO: TLC",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28288,
+"name": "RO: TV 1000",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28289,
+"name": "RO: PROFIT.RO",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28290,
+"name": "RO: EUROSPORT 1",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28291,
+"name": "RO: DIVA UNIVERSAL",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28292,
+"name": "RO: HAPPY CHANNEL FHD",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28293,
+"name": "RO: HBO 3 FHD/SD",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28294,
+"name": "RO: KISS TV",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28295,
+"name": "RO: LOOK PLUS FHD/SD",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28296,
+"name": "RO: MUSIC CHANNEL",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28297,
+"name": "RO: NICK JR.",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28298,
+"name": "RO: DISNEY JUNIOR",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28299,
+"name": "RO: MINIMAX ROMANIA HD",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28300,
+"name": "RO: E! ENTERTAINMENT",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28301,
+"name": "RO: HISTORY CHANNEL FHD",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28302,
+"name": "RO: NAT GEO WILD",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28303,
+"name": "RO: FISHING & HUNTING",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28304,
+"name": "RO: DIGI SPORT 1",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28305,
+"name": "RO: DIGI SPORT 2",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28306,
+"name": "RO: DIGI SPORT 3",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28307,
+"name": "RO: DIGI SPORT 4",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28308,
+"name": "RO: PRIMA SPORT 1",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28309,
+"name": "RO: ORANGE SPORT 1 (TELEKOM SPORT)",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28310,
+"name": "RO: ORANGE SPORT 2 (TELEKOM SPORT)",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28311,
+"name": "RO: ORANGE SPORT 4 (TELEKOM SPORT)",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28312,
+"name": "RO: ANTENA 1 (2K HEVC)",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28313,
+"name": "RO: INVESTIGATION DISCOVERY",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28314,
+"name": "RO: TVR 1",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28315,
+"name": "RO: TVR 2",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28316,
+"name": "RO: TVR 3",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28317,
+"name": "RO: MTV ROMANIA",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28318,
+"name": "RO: PRO ARENA",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28319,
+"name": "RO: DIGI 24 HD",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28320,
+"name": "RO: BUCOVINA TV",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28321,
+"name": "RO: PAPRICA TV",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28322,
+"name": "RO: ROMANIA TV",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28323,
+"name": "RO: HBO HD",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28324,
+"name": "RO: HBO 2 HD",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28325,
+"name": "RO: CINEMAX",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28326,
+"name": "RO: CINEMAX 2",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28327,
+"name": "RO: AXN SPIN",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28328,
+"name": "RO: FILMBOX PREMIUM",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28329,
+"name": "RO: FILMBOX",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28330,
+"name": "RO: COMEDY CENTRAL",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28331,
+"name": "RO: FILM NOW",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28332,
+"name": "RO: EPIC DRAMA FHD",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28333,
+"name": "RO: BOLLYWOOD TV HD/SD",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28334,
+"name": "RO: AXN BLACK",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28335,
+"name": "RO: CINEMARATON FHD",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28336,
+"name": "RO: CINETHRONIX",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28337,
+"name": "RO: WARNER TV (TNT)",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28338,
+"name": "RO: FIGHTBOX",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28339,
+"name": "RO: VIASAT HISTORY",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28340,
+"name": "RO: VIASAT EXPLORE",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28341,
+"name": "RO: DTX",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28342,
+"name": "RO: TRAVEL MIX",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28343,
+"name": "RO: NICKTOONS",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28344,
+"name": "RO: DISCOVERY SCIENCE",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28345,
+"name": "RO: DISCOVERY CHANNEL FHD",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28346,
+"name": "RO: DIGI WORLD HD",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28347,
+"name": "RO: ANIMAL PLANET FHD",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28348,
+"name": "RO: DIGI LIFE",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28349,
+"name": "RO: DIGI ANIMAL WORLD FHD/SD",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28350,
+"name": "RO: TARAF TV",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28351,
+"name": "RO: HIT MUSIC CHANNEL",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28352,
+"name": "RO: EXTREME SPORT",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28353,
+"name": "RO: ORANGE SPORT 3 (TELEKOM SPORT)",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28354,
+"name": "RO: UTV FHD",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28355,
+"name": "RO: PRIMA SPORT 2",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28356,
+"name": "RO: PRIMA SPORT 3",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28357,
+"name": "RO: PRIMA SPORT 4",
+"group": "RO:ROMANİA"
+},
+{
+"id": 28358,
+"name": "SE: SVT 24/SVT BARN",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28359,
+"name": "SE: SVT 1",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28360,
+"name": "SE: SVT 1 HD+",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28361,
+"name": "SE: SVT2",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28362,
+"name": "SE: TV 12",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28363,
+"name": "SE: TV 10",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28364,
+"name": "SE: TV3",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28365,
+"name": "SE: TV4",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28366,
+"name": "SE: TV4 FAKTA",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28367,
+"name": "SE: TV4 FILM",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28368,
+"name": "SE: TV4 GULD",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28369,
+"name": "SE: TV6 HD",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28370,
+"name": "SE: TV8 HD",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28371,
+"name": "SE: EUROSPORT 1 HD",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28372,
+"name": "SE: EUROSPORT 2 HD",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28373,
+"name": "SE: KANAL 5 HD",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28374,
+"name": "SE: KANAL 9 HD",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28375,
+"name": "SE: KUNSKAPSKANALEN",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28376,
+"name": "SE: C MORE STARS HD",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28377,
+"name": "SE: C MORE FIRST HD",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28378,
+"name": "SE: C MORE HITS HD",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28379,
+"name": "SE: C MORE SERIES HD",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28380,
+"name": "SE: C MORE SPORT HD",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28381,
+"name": "SE: C MORE LIVE",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28382,
+"name": "SE: C MORE LIVE 2",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28383,
+"name": "SE: C MORE LIVE 3",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28384,
+"name": "SE: C MORE LIVE 4",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28385,
+"name": "SE: SJUAN",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28386,
+"name": "SE: KANAL 11 HD",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28387,
+"name": "SE: SF KANALEN",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28388,
+"name": "SE: VIASAT EXPLORE",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28389,
+"name": "SE: VIASAT HOCKEY HD",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28390,
+"name": "SE: VIASAT FILM ACTION",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28391,
+"name": "SE: ANIMAL PLANET HD (Multi-Sub)",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28392,
+"name": "SE: CARTOON NETWORK",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28393,
+"name": "SE: BOOMERANG",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28394,
+"name": "SE: DISNEY CHANNEL",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28395,
+"name": "SE: DISNEY JUNIOR",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28396,
+"name": "SE: NICK JR",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28397,
+"name": "SE: DISCOVERY CHANNEL",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28398,
+"name": "SE: NICKELODEON",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28399,
+"name": "SE: VIASAT HISTORY",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28400,
+"name": "SE: FOX",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28401,
+"name": "SE: PARAMOUNT NETWORK",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28402,
+"name": "SE: MTV",
+"group": "SE:SWEDEN"
+},
+{
+"id": 28403,
+"name": "CH: TELE ZURI HD",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28404,
+"name": "CH: SRF 1 HD",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28405,
+"name": "CH: SRF ZWEI",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28406,
+"name": "CH: SRF INFO HD",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28407,
+"name": "CH: 3+ HD",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28408,
+"name": "CH: 4+ FHD",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28409,
+"name": "CH: 5+ HD",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28410,
+"name": "CH: TELECLUB CINEMA (BLUE STARS)",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28411,
+"name": "CH: BLUE SPORT 1 (TELECLUB SPORT)",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28412,
+"name": "CH: BLUE SPORT 2",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28413,
+"name": "CH: BLUE ZOOM",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28414,
+"name": "CH: MYSPORTS 1 HD",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28415,
+"name": "CH: MYSPORTS 2 FHD",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28416,
+"name": "CH: TELE1 FHD",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28417,
+"name": "CH: TELEBASEL FHD",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28418,
+"name": "CH: TVO HD",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28419,
+"name": "CH: RTS UN",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28420,
+"name": "CH: KANAL 9",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28421,
+"name": "CH: TVM 3",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28422,
+"name": "CH: NRJ HITS TV",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28423,
+"name": "CH: RSI LA 1 FHD",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28424,
+"name": "CH: RSI LA 2 HD FHD",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28425,
+"name": "CH: TELETICINO HD",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28426,
+"name": "CH: KUNSKAPSKALEN",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28427,
+"name": "CH: V SPORT GOLF",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28428,
+"name": "CH: V SPORT HOCKEY",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28429,
+"name": "CH: V SPORT PREMIUM",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28430,
+"name": "CH: C MORE LIVE",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28431,
+"name": "CH: C MORE SERIES",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28432,
+"name": "CH: C MORE FOTBOLL",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28433,
+"name": "CH: C MORE HITS",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28434,
+"name": "CH: DIE NEUE ZEIT",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28435,
+"name": "CH: 3SAT HD FHD",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28436,
+"name": "CH: SAT.1",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28437,
+"name": "CH: BLUE STARS (TELECLUB EMOTION)",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28438,
+"name": "CH: MYSPORTS 3",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28439,
+"name": "CH: MYSPORTS 4",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28440,
+"name": "CH: MYSPORTS 5",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28441,
+"name": "CH: MYSPORTS 6",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28442,
+"name": "CH: MYSPORTS 7",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 28443,
+"name": "CH: MYSPORTS 8",
+"group": "CH:SWİTZERLAND"
+},
+{
+"id": 29447,
+"name": "DK: 6 EREN HD",
+"group": "DK:DENMARK"
+},
+{
+"id": 29448,
+"name": "DK: DR1",
+"group": "DK:DENMARK"
+},
+{
+"id": 29449,
+"name": "DK: DR2",
+"group": "DK:DENMARK"
+},
+{
+"id": 29450,
+"name": "DK: DK4 HD",
+"group": "DK:DENMARK"
+},
+{
+"id": 29451,
+"name": "DK: DR RAMASJANG",
+"group": "DK:DENMARK"
+},
+{
+"id": 29452,
+"name": "DK: KANAL 4",
+"group": "DK:DENMARK"
+},
+{
+"id": 29453,
+"name": "DK: KANAL 5",
+"group": "DK:DENMARK"
+},
+{
+"id": 29454,
+"name": "DK: CANAL9 HD",
+"group": "DK:DENMARK"
+},
+{
+"id": 29455,
+"name": "DK: DISCOVERY HD",
+"group": "DK:DENMARK"
+},
+{
+"id": 29456,
+"name": "DK: TLC",
+"group": "DK:DENMARK"
+},
+{
+"id": 29457,
+"name": "DK: TV2 HD",
+"group": "DK:DENMARK"
+},
+{
+"id": 29458,
+"name": "DK: TV 2 BORNHOLM",
+"group": "DK:DENMARK"
+},
+{
+"id": 29459,
+"name": "DK: TV 2 LORRY",
+"group": "DK:DENMARK"
+},
+{
+"id": 29460,
+"name": "DK: TV2 CHARLIE HD",
+"group": "DK:DENMARK"
+},
+{
+"id": 29461,
+"name": "DK: TV 2 FRI",
+"group": "DK:DENMARK"
+},
+{
+"id": 29462,
+"name": "DK: TV 2 NEWS HD",
+"group": "DK:DENMARK"
+},
+{
+"id": 29463,
+"name": "DK: TV 2 ZULU HD",
+"group": "DK:DENMARK"
+},
+{
+"id": 29464,
+"name": "DK: TV2 NORD SALTO",
+"group": "DK:DENMARK"
+},
+{
+"id": 29465,
+"name": "DK: TV3 HD",
+"group": "DK:DENMARK"
+},
+{
+"id": 29466,
+"name": "DK: TV2 MIDT-VEST",
+"group": "DK:DENMARK"
+},
+{
+"id": 29467,
+"name": "DK: TV2 LORRY",
+"group": "DK:DENMARK"
+},
+{
+"id": 29468,
+"name": "DK: TV3 MAX",
+"group": "DK:DENMARK"
+},
+{
+"id": 29469,
+"name": "DK: XEE",
+"group": "DK:DENMARK"
+},
+{
+"id": 29470,
+"name": "DK: NICK JUNIOR",
+"group": "DK:DENMARK"
+},
+{
+"id": 29471,
+"name": "DK: TV3 PULS",
+"group": "DK:DENMARK"
+},
+{
+"id": 29472,
+"name": "DK: CARTOON NETWORK",
+"group": "DK:DENMARK"
+},
+{
+"id": 29473,
+"name": "DK: DISNEY CHANNEL",
+"group": "DK:DENMARK"
+},
+{
+"id": 29474,
+"name": "DK: NICKELODEON",
+"group": "DK:DENMARK"
+},
+{
+"id": 29475,
+"name": "DK: EUROSPORT DENMARK",
+"group": "DK:DENMARK"
+},
+{
+"id": 29476,
+"name": "DK: TV2 SPORT",
+"group": "DK:DENMARK"
+},
+{
+"id": 29477,
+"name": "DK: TV2 SPORT PREMIUM 2",
+"group": "DK:DENMARK"
+},
+{
+"id": 29478,
+"name": "AT: DORF (Oostenrijk)",
+"group": "AT:AVUSTURYA"
+},
+{
+"id": 29479,
+"name": "AT: FS1 SALZBURG (Oostenrijk)",
+"group": "AT:AVUSTURYA"
+},
+{
+"id": 29480,
+"name": "AT: TYROL AUSTRIA (Oostenrijk)",
+"group": "AT:AVUSTURYA"
+},
+{
+"id": 29481,
+"name": "AT: SWAMIJI (Oostenrijk)",
+"group": "AT:AVUSTURYA"
+},
+{
+"id": 29482,
+"name": "AT: REDBULL TV (Oostenrijk)",
+"group": "AT:AVUSTURYA"
+},
+{
+"id": 29483,
+"name": "AT: KRONEHIT (Oostenrijk)",
+"group": "AT:AVUSTURYA"
+},
+{
+"id": 29484,
+"name": "NO: NRK 1 HD",
+"group": "NO:NORWAY"
+},
+{
+"id": 29485,
+"name": "NO: NRK 2 HD",
+"group": "NO:NORWAY"
+},
+{
+"id": 29486,
+"name": "NO: NRK 3/SUPER HD",
+"group": "NO:NORWAY"
+},
+{
+"id": 29487,
+"name": "NO: TV2 NORGE",
+"group": "NO:NORWAY"
+},
+{
+"id": 29488,
+"name": "NO: TV2 ZEBRA HD FHD",
+"group": "NO:NORWAY"
+},
+{
+"id": 29489,
+"name": "NO: TV2 LIVSSTIL HD",
+"group": "NO:NORWAY"
+},
+{
+"id": 29490,
+"name": "NO: TV2 NORGE HD",
+"group": "NO:NORWAY"
+},
+{
+"id": 29491,
+"name": "NO: TV2 NYHETSKANALEN HD",
+"group": "NO:NORWAY"
+},
+{
+"id": 29492,
+"name": "NO: TV3 HD FHD",
+"group": "NO:NORWAY"
+},
+{
+"id": 29493,
+"name": "NO: TV6",
+"group": "NO:NORWAY"
+},
+{
+"id": 29494,
+"name": "NO: TV NORGE HD FHD",
+"group": "NO:NORWAY"
+},
+{
+"id": 29495,
+"name": "NO: MAX HD FHD",
+"group": "NO:NORWAY"
+},
+{
+"id": 29496,
+"name": "NO: VOX HD",
+"group": "NO:NORWAY"
+},
+{
+"id": 29497,
+"name": "NO: FEM HD",
+"group": "NO:NORWAY"
+},
+{
+"id": 29498,
+"name": "NO: MATKANALEN",
+"group": "NO:NORWAY"
+},
+{
+"id": 29499,
+"name": "NO: STORTINGET HD",
+"group": "NO:NORWAY"
+},
+{
+"id": 29500,
+"name": "NO: TLC",
+"group": "NO:NORWAY"
+},
+{
+"id": 29501,
+"name": "NO: VIASAT 4 HD FHD",
+"group": "NO:NORWAY"
+},
+{
+"id": 29502,
+"name": "NO: DISNEY CHANNEL",
+"group": "NO:NORWAY"
+},
+{
+"id": 29503,
+"name": "NO: NICK JR",
+"group": "NO:NORWAY"
+},
+{
+"id": 29504,
+"name": "NO: CARTOON NETWORK",
+"group": "NO:NORWAY"
+},
+{
+"id": 29505,
+"name": "NO: ANIMAL PLANET FHD (Multi Sub)",
+"group": "NO:NORWAY"
+},
+{
+"id": 29506,
+"name": "NO: BBC EARTH HD",
+"group": "NO:NORWAY"
+},
+{
+"id": 29507,
+"name": "NO: DISCOVERY CHANNEL",
+"group": "NO:NORWAY"
+},
+{
+"id": 29508,
+"name": "NO: NATIONAL GEOGRAPHIC HD FHD",
+"group": "NO:NORWAY"
+},
+{
+"id": 29509,
+"name": "NO: TV2 NEWS",
+"group": "NO:NORWAY"
+},
+{
+"id": 29510,
+"name": "NO: VIASAT NATURE HD+",
+"group": "NO:NORWAY"
+},
+{
+"id": 29511,
+"name": "NO: VIASAT FILM ACTION",
+"group": "NO:NORWAY"
+},
+{
+"id": 29512,
+"name": "NO: VIASAT SPORT MOTOR",
+"group": "NO:NORWAY"
+},
+{
+"id": 29513,
+"name": "NO: TV2 SPORT HD",
+"group": "NO:NORWAY"
+},
+{
+"id": 29514,
+"name": "NO: EUROSPORT 1 HD",
+"group": "NO:NORWAY"
+},
+{
+"id": 29515,
+"name": "NO: EUROSPORT 2 HD FHD",
+"group": "NO:NORWAY"
+},
+{
+"id": 29516,
+"name": "NO: EUROSPORT N HD FHD",
+"group": "NO:NORWAY"
+},
+{
+"id": 29517,
+"name": "NO: VIASAT GOLF HD+",
+"group": "NO:NORWAY"
+},
+{
+"id": 29518,
+"name": "NO: VIASAT FOTBOLL",
+"group": "NO:NORWAY"
+},
+{
+"id": 29519,
+"name": "FIN: C MORE MAX HD",
+"group": "FIN:FİNLANDİYA"
+},
+{
+"id": 29520,
+"name": "FIN: C MORE SPORT HD",
+"group": "FIN:FİNLANDİYA"
+},
+{
+"id": 29521,
+"name": "FIN: JIM",
+"group": "FIN:FİNLANDİYA"
+},
+{
+"id": 29522,
+"name": "FIN: C MORE JUNIORI",
+"group": "FIN:FİNLANDİYA"
+},
+{
+"id": 29523,
+"name": "FIN: TV 2 FRI HD",
+"group": "FIN:FİNLANDİYA"
+},
+{
+"id": 29524,
+"name": "FIN: DISCOVERY",
+"group": "FIN:FİNLANDİYA"
+},
+{
+"id": 29525,
+"name": "FIN: YLE TV1 HD",
+"group": "FIN:FİNLANDİYA"
+},
+{
+"id": 29526,
+"name": "FIN: YLE TV2 HD",
+"group": "FIN:FİNLANDİYA"
+},
+{
+"id": 29527,
+"name": "FIN: LIV",
+"group": "FIN:FİNLANDİYA"
+},
+{
+"id": 29528,
+"name": "FIN: TV7 PLUS",
+"group": "FIN:FİNLANDİYA"
+},
+{
+"id": 29529,
+"name": "FIN: FRII",
+"group": "FIN:FİNLANDİYA"
+},
+{
+"id": 29530,
+"name": "FIN: N4",
+"group": "FIN:FİNLANDİYA"
+},
+{
+"id": 29531,
+"name": "FIN: ALFA TV",
+"group": "FIN:FİNLANDİYA"
+},
+{
+"id": 29532,
+"name": "FIN: TV7 HIMLEN",
+"group": "FIN:FİNLANDİYA"
+},
+{
+"id": 29533,
+"name": "FIN: YLE TEEMA FEM",
+"group": "FIN:FİNLANDİYA"
+},
+{
+"id": 29534,
+"name": "FIN: TV7",
+"group": "FIN:FİNLANDİYA"
+},
+{
+"id": 29535,
+"name": "FIN: ANIMAL PLANET MULTI SUB",
+"group": "FIN:FİNLANDİYA"
+},
+{
+"id": 34452,
+"name": "KU: ARYEN TV",
+"group": "KURDİSH"
+},
+{
+"id": 34453,
+"name": "KU: AVA",
+"group": "KURDİSH"
+},
+{
+"id": 34454,
+"name": "KU: CIRA TV",
+"group": "KURDİSH"
+},
+{
+"id": 34455,
+"name": "KU: GALI KURDISTAN",
+"group": "KURDİSH"
+},
+{
+"id": 34456,
+"name": "KU: JIN TV HD",
+"group": "KURDİSH"
+},
+{
+"id": 34457,
+"name": "KU: NEWMAX KIDS",
+"group": "KURDİSH"
+},
+{
+"id": 34458,
+"name": "KU: KURDISTAN 24",
+"group": "KURDİSH"
+},
+{
+"id": 34459,
+"name": "KU: KURDISTAN TV",
+"group": "KURDİSH"
+},
+{
+"id": 34460,
+"name": "KU: KURDMAX KURMANJI HD",
+"group": "KURDİSH"
+},
+{
+"id": 34461,
+"name": "KU: KURDMAX SORANI HD",
+"group": "KURDİSH"
+},
+{
+"id": 34462,
+"name": "KU: KURDSAT HD",
+"group": "KURDİSH"
+},
+{
+"id": 34463,
+"name": "KU: KURDSAT NEWS",
+"group": "KURDİSH"
+},
+{
+"id": 34464,
+"name": "KU: MED MUSIC",
+"group": "KURDİSH"
+},
+{
+"id": 34465,
+"name": "KU: NRT 1 HD",
+"group": "KURDİSH"
+},
+{
+"id": 34466,
+"name": "KU: NRT 3 KIDS HD",
+"group": "KURDİSH"
+},
+{
+"id": 34467,
+"name": "KU: NRT 4",
+"group": "KURDİSH"
+},
+{
+"id": 34468,
+"name": "KU: PAYAM TV FHD",
+"group": "KURDİSH"
+},
+{
+"id": 34469,
+"name": "KU: ROJAVA TV HD",
+"group": "KURDİSH"
+},
+{
+"id": 34470,
+"name": "KU: RONAHI TV",
+"group": "KURDİSH"
+},
+{
+"id": 34471,
+"name": "KU: RUDAW TV",
+"group": "KURDİSH"
+},
+{
+"id": 34472,
+"name": "KU: SAHAR KURDISH",
+"group": "KURDİSH"
+},
+{
+"id": 34473,
+"name": "KU: SPEDA",
+"group": "KURDİSH"
+},
+{
+"id": 34474,
+"name": "KU: STERK TV",
+"group": "KURDİSH"
+},
+{
+"id": 34475,
+"name": "KU: SUROYO TV",
+"group": "KURDİSH"
+},
+{
+"id": 34476,
+"name": "KU: TRT KURDI HD",
+"group": "KURDİSH"
+},
+{
+"id": 34477,
+"name": "KU: WAAR TV",
+"group": "KURDİSH"
+},
+{
+"id": 34478,
+"name": "KU: ZAGROS TV",
+"group": "KURDİSH"
+},
+{
+"id": 34479,
+"name": "KU: ZAROK TV",
+"group": "KURDİSH"
+},
+{
+"id": 34480,
+"name": "KU: DUHOK",
+"group": "KURDİSH"
+},
+{
+"id": 34481,
+"name": "KU: AMED TV",
+"group": "KURDİSH"
+},
+{
+"id": 34482,
+"name": "KU: AMED",
+"group": "KURDİSH"
+},
+{
+"id": 34483,
+"name": "KU: DENGE ZELAL",
+"group": "KURDİSH"
+},
+{
+"id": 34484,
+"name": "KU: PESHMARGA",
+"group": "KURDİSH"
+},
+{
+"id": 34485,
+"name": "KU: MMN CLIP",
+"group": "KURDİSH"
+},
+{
+"id": 34486,
+"name": "KU: CLIP TV",
+"group": "KURDİSH"
+}
+]
