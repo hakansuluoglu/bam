@@ -27,7 +27,7 @@ const catalog: FakeCatalog = {
 async function setup(fake: Parameters<typeof startFakeProvider>[0] = {}): Promise<{ bam: Bam; provider: FakeProvider; dir: string; done: () => Promise<void> }> {
   const provider = await startFakeProvider({ catalog, ...fake })
   const dir = mkdtempSync(join(tmpdir(), 'bam-takeover-'))
-  const bam = await startBam({ port: 0, host: '127.0.0.1', dataDir: dir, webDir: join(dir, 'web'), hlsDir: join(dir, 'hls') })
+  const bam = await startBam({ port: 0, host: '127.0.0.1', dataDir: dir, webDir: join(dir, 'web'), hlsDir: join(dir, 'hls'), tokens: 'open' })
   const res = await fetch(`${bam.base}/api/source`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ url: `${provider.base}/get.php?username=demo&password=demo&type=m3u_plus` }),

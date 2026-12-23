@@ -8,10 +8,25 @@
 //      connection: stop, show "{name} başka ekranda açıldı" and offer "Burada devam et", which is a
 //      deliberate start again (new token).
 import { api } from './api'
+import { readStored, writeStored } from './device'
 import { serverUrl } from './http'
 import type { Channel, Episode, Movie, PlayItem, StreamRef } from './types'
 
-/** A new random token for one deliberate start. 12 characters of a-z and 0-9. */
+// The server counts a token as a person's decision only when it starts with the key it gives its own
+// screens (at registration and in every `hello`). Without it a start still plays when the connection
+// is free, but cannot take it from another screen. Remembered, so the first tap after opening the
+// app does not have to wait for registration.
+const KEY_STORE = 'bam.key'
+let tokenKey = readStored(KEY_STORE) || ''
+
+/** Called by the session with the key from the server's registration answer and `hello`. */
+export function setTokenKey(key: string | null | undefined): void {
+  if (!key || key === tokenKey || !/^[a-z0-9]{8,32}$/.test(key)) return
+  tokenKey = key
+  writeStored(KEY_STORE, key)
+}
+
+/** A new token for one deliberate start: the server's key, a dot, and 12 random characters of a-z and 0-9. */
 export function newPlayToken(): string {
   const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789'
   const bytes = new Uint8Array(12)
@@ -23,7 +38,7 @@ export function newPlayToken(): string {
     const n = source ? bytes[i] : Math.floor(Math.random() * 256)
     token += alphabet.charAt(n % alphabet.length)
   }
-  return token
+  return tokenKey ? `${tokenKey}.${token}` : token
 }
 
 function addQuery(path: string, pairs: Array<[string, string]>): string {

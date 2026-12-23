@@ -1,5 +1,6 @@
 // Puts the parts together into one running server. `main.ts` starts it from the
 // environment; the demo and the end-to-end tests start it with their own settings.
+import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -36,6 +37,11 @@ export interface BamOptions {
   addresses?: string[]
   /** Extra host names this server may be asked for, besides addresses on the home network. */
   allowedHosts?: string[]
+  /**
+   * "open": every play token counts as a person's decision (tests that play the screens by hand). By
+   * default only tokens that carry this server's key do; see State.tokenKey.
+   */
+  tokens?: 'open'
   /** The television app's files (default: tv/webos/shell of this repository). */
   shellDir?: string
   /** Folder with LG's `ares-*` tools when they are not on the PATH. */
@@ -72,6 +78,13 @@ export async function startBam(options: BamOptions): Promise<Bam> {
   const state = new State(join(options.dataDir, 'state.json'), options.log ?? (() => {}))
   const catalog = new Catalog()
   const hub = new Hub(state)
+  if (options.tokens !== 'open') {
+    if (!state.data.tokenKey) {
+      state.data.tokenKey = randomBytes(8).toString('hex')
+      state.save()
+    }
+    hub.key = state.data.tokenKey
+  }
   const provider = new ProviderHolder(state, catalog, join(options.dataDir, 'catalog.json'), () => {
     log(`catalog: ${JSON.stringify(catalog.counts())}`)
     relay.gate.maxConnections = Math.max(1, provider.account?.maxConnections ?? 1)
@@ -132,6 +145,7 @@ export async function startBam(options: BamOptions): Promise<Bam> {
     state, catalog, hub, relay, provider, webDir: options.webDir, dataDir: options.dataDir, imgDir: options.imgDir,
     tv, addresses: (options.addresses ?? []).map((a) => a.trim().replace(/\/+$/, '')).filter(Boolean),
     allowedHosts: (options.allowedHosts ?? []).map((h) => h.trim().toLowerCase()).filter(Boolean),
+    tokenKey: hub.key,
     appName: options.appName ?? 'Bam', version, log,
   })
   // A stream is one endless response: the default timeouts for ordinary requests must not cut it.

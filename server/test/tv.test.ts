@@ -156,7 +156,7 @@ const channels: FakeCatalog = {
 async function home(): Promise<{ bam: Bam; launches: () => number; done: () => Promise<void> }> {
   const provider = await startFakeProvider({ catalog: channels })
   const dir = mkdtempSync(join(tmpdir(), 'bam-tv-cmd-'))
-  const bam = await startBam({ port: 0, host: '127.0.0.1', dataDir: dir, webDir: join(dir, 'web'), hlsDir: join(dir, 'hls') })
+  const bam = await startBam({ port: 0, host: '127.0.0.1', dataDir: dir, webDir: join(dir, 'web'), hlsDir: join(dir, 'hls'), tokens: 'open' })
   let launches = 0
   bam.tv.launch = async () => { launches++; return false }
   const res = await fetch(`${bam.base}/api/source`, {
@@ -400,15 +400,23 @@ test('a play handed over again in the hello of a reconnect is confirmed by the s
     hub.register({ id: 'tv-real2', kind: 'tv' })
     const first = stream()
     hub.connect('tv-real1', first.res)
-    const sent = hub.send(hub.target('tv')!, { type: 'play', from: 'voice' })
+    const trt = { kind: 'live' as const, id: 'trt-1', name: 'TRT 1', src: '/live/c/trt-1.ts' }
+    const sent = hub.send(hub.target('tv')!, { type: 'play', from: 'voice', item: trt })
     assert.equal(sent.delivered, true)
-    const answer = hub.confirmed(sent.command.id, 60_000)
+    let answered: boolean | null = null
+    const answer = hub.confirmed(sent.command.id, 60_000).then((ok) => (answered = ok))
     // The app returns to the foreground and opens a new stream before it read the old one.
     first.close()
     const second = stream()
     hub.connect('tv-real1', second.res)
     assert.equal(second.hello().pending?.id, sent.command.id)
-    hub.report('tv-real1', { status: 'loading', item: null })
+    // A report that was on its way before the command arrived (what played until then, or nothing) proves nothing.
+    hub.report('tv-real1', { status: 'idle', item: null })
+    hub.report('tv-real1', { status: 'playing', item: { ...trt, id: 'atv', name: 'ATV' } })
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(answered, null)
+    // The screen reporting the very channel that was asked for does.
+    hub.report('tv-real1', { status: 'loading', item: trt })
     assert.equal(await answer, true)
 
     // A command for "the TV" taken by another television: that one's answer counts.

@@ -133,6 +133,7 @@ Everything here runs on Chromium 53 after the legacy build. No UI.
 
 ```ts
 const token = newPlayToken()                      // a person pressed, tapped, or a play command arrived
+                                                  // (carries the server's key; session.ts sets it from registration and hello)
 video.src = streamUrl(item, token, 'ts-native')   // TV native: adds splice=close; mpegts.js: 'ts'; Safari/hls.js: 'hls'
 // automatic reload, reconnect, version change after failure: SAME token, and ask first
 if (!(await mayRetry(token)).retry) { /* state 'taken': stop, show "{by.name} başka ekranda açıldı" */ }

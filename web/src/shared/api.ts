@@ -50,6 +50,9 @@ export const api = {
   devices: (): Promise<Device[]> => get<{ devices: Device[] }>('/api/devices').then((r) => r.devices),
   reportState: (deviceId: string, state: PlaybackState): Promise<{ ok: true }> =>
     post(`/api/devices/${encodeURIComponent(deviceId)}/state`, state),
+  /** "The play command arrived": the server stops trying to start the television app for it. */
+  ackCommand: (deviceId: string, commandId: string): Promise<{ ok: true }> =>
+    post(`/api/devices/${encodeURIComponent(deviceId)}/ack`, { command: commandId }),
 
   // --- the television app ---
   tv: (): Promise<TvInfo> => get('/api/tv'),

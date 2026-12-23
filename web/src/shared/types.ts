@@ -369,6 +369,8 @@ export interface Device {
 export interface RegisterResult {
   device: Device
   devices: Device[]
+  /** What this screen's play tokens must start with (see stream.ts). Absent on a server that takes any token. */
+  key?: string
 }
 
 export interface Command {
@@ -387,6 +389,8 @@ export interface HelloEvent {
   devices: Device[]
   /** A play command that arrived while the app was closed: start it now. */
   pending: Command | null
+  /** What this screen's play tokens must start with (see stream.ts). */
+  key?: string
 }
 
 export interface FavoriteEvent {

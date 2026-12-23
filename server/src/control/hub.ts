@@ -87,6 +87,8 @@ export class Hub {
   /** Play commands written to a screen (event stream or hello) that no screen has confirmed yet. */
   private unconfirmed = new Map<string, { command: Command; devices: Set<string>; waiters: Array<(ok: boolean) => void> }>()
   private heartbeat: NodeJS.Timeout
+  /** Handed to every screen in `hello`: what its play tokens must start with (see State.tokenKey). */
+  key = ''
 
   constructor(state: State) {
     this.state = state
@@ -177,7 +179,7 @@ export class Hub {
         this.publishDevices()
       }
     })
-    this.write(res, 'hello', { device: this.device(id), devices: this.devices(), pending: this.takePending(id) })
+    this.write(res, 'hello', { device: this.device(id), devices: this.devices(), pending: this.takePending(id), key: this.key || undefined })
     this.publishDevices()
   }
 
@@ -246,8 +248,16 @@ export class Hub {
 
   report(id: string, playback: Omit<PlaybackState, 'at'>): void {
     this.playback.set(id, { ...playback, at: Date.now() })
-    // A screen that reports anything after a command reached it is alive and has the command.
-    for (const [commandId, u] of this.unconfirmed) if (u.devices.has(id)) this.confirm(id, commandId)
+    // A screen that reports the very thing a command asked for has the command. Any other report proves
+    // nothing: it may have left the screen before the command reached it (the regular report every few
+    // seconds), and counting it would drop a command the screen never saw.
+    const item = playback.item
+    if (item && playback.status !== 'idle') {
+      for (const [commandId, u] of this.unconfirmed) {
+        const asked = u.command.item
+        if (u.devices.has(id) && asked && asked.kind === item.kind && String(asked.id) === String(item.id)) this.confirm(id, commandId)
+      }
+    }
     this.publishDevices()
   }
 

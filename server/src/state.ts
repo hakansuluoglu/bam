@@ -32,6 +32,11 @@ export interface StateData {
   /** What each version of a channel turned out to be when it was last played: entry id -> numbers. */
   measured: Record<string, Measured>
   devices: Record<string, { name: string; kind: string; seenAt: number }>
+  /**
+   * Given to this server's own screens and put in front of their play tokens. A stream request whose
+   * token lacks it is a program or a page from elsewhere: it may watch, but never push a screen out.
+   */
+  tokenKey: string
   settings: {
     /** How far behind the newest data a viewer starts, in seconds. */
     cushionSeconds: number
@@ -49,6 +54,7 @@ const EMPTY: StateData = {
   showHidden: false,
   measured: {},
   devices: {},
+  tokenKey: '',
   settings: { cushionSeconds: 10, variantOrder: null },
 }
 
@@ -97,6 +103,7 @@ export class State {
       preferred: object(loaded.preferred, {}),
       measured: object(loaded.measured, {}),
       devices,
+      tokenKey: typeof loaded.tokenKey === 'string' && /^[a-z0-9]{8,32}$/.test(loaded.tokenKey) ? loaded.tokenKey : '',
       settings: { ...EMPTY.settings, ...object(loaded.settings, {}) },
     }
   }

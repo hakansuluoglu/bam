@@ -4,6 +4,7 @@ import { api } from './api'
 import { saveDeviceId, savedDeviceId } from './device'
 import { serverUrl } from './http'
 import { createStore, type ReadStore } from './store'
+import { setTokenKey } from './stream'
 import type {
   Command, ControlAction, ControlResponse, Device, DeviceKind, PlaybackState, PlayItem, PlayRequest, PlayResponse, ServerEvents,
 } from './types'
@@ -75,6 +76,10 @@ export function createSession(kind: DeviceKind, name?: string): Session {
     if (seenCommands.indexOf(command.id) >= 0) return
     seenCommands.push(command.id)
     if (seenCommands.length > 50) seenCommands.shift()
+    // Tell the server it arrived: until then it keeps the command for the next screen and may try to
+    // start the television app. Only a `play` waits for this.
+    const id = state.get().device?.id
+    if (id && command.type === 'play') api.ackCommand(id, command.id).catch(() => {})
     emit('command', command)
   }
 
@@ -132,6 +137,7 @@ export function createSession(kind: DeviceKind, name?: string): Session {
         }
         if (name === 'hello') {
           const hello = data as ServerEvents['hello']
+          setTokenKey(hello.key)
           state.patch({ online: true, device: hello.device, devices: hello.devices })
           emit('hello', hello)
           emitCommand(hello.pending)
@@ -154,6 +160,7 @@ export function createSession(kind: DeviceKind, name?: string): Session {
         connecting = false
         if (!started) return
         saveDeviceId(kind, result.device.id)
+        setTokenKey(result.key)
         state.patch({ device: result.device, devices: result.devices })
         open(result.device.id)
       })

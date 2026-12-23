@@ -10,6 +10,9 @@ from the web pages people at home merely visit:
   browser says they come from a page of another site (`Origin`, `Referer`, `Sec-Fetch-Site`).
   Our own pages, pages on `localhost` (development) and programs that name no page (the voice
   assistant, curl, a media player) are not affected. No cross-origin reading is allowed.
+* A page elsewhere can still make a browser send a plain `GET` with nothing that gives it away. Such
+  a request can watch along, but it cannot take the connection from a screen: that needs a play
+  token carrying the key only this server's screens are given (see "Who gets the connection").
 * The server answers only to names a home device would use: an IP address, `localhost`, a bare
   machine name, names ending in `.local`, `.lan`, `.home.arpa`, `.ts.net`, the hosts in `ADDRESSES`,
   and those listed in the `ALLOWED_HOSTS` setting. Anything else gets 403.
@@ -166,9 +169,15 @@ screen therefore ends what another screen was playing. The rule is: **the newest
 person wins, and an automatic retry never does.** The server enforces it; a screen must cooperate:
 
 1. Every time a person starts something on this screen (a press, a tap, or a `play` command that
-   arrived for this screen), make a new random token (8+ characters) and append it to the stream
-   address as `s=<token>`: `/live/c/trt-1.ts?prefer=15&s=k3j9x2ab`, `/vod/movie/501.mkv?s=k3j9x2ab`,
-   `/hls/c/trt-1/index.m3u8?prefer=15&s=k3j9x2ab`.
+   arrived for this screen), make a new token and append it to the stream address as `s=<token>`:
+   `/live/c/trt-1.ts?prefer=15&s=<token>`, `/vod/movie/501.mkv?s=<token>`,
+   `/hls/c/trt-1/index.m3u8?prefer=15&s=<token>`.
+   A token is `<key>.<random>`: the `key` this server gave the screen when it registered (and again
+   in every `hello`), a dot, and 8+ random letters and digits (64 characters at most in all). Only a
+   token that starts with the key counts as a person's decision. Any other token, like no token at
+   all, may join what is playing or use a free connection, but never pushes a screen out: that is
+   what a program such as VLC gets, and what a page of another website gets when it invents one
+   (such a page can send a request here but cannot read the key).
 2. Use the **same** token for everything automatic that follows from that start: watchdog reloads,
    reconnects, playlist polls, byte-range requests, a change of version after a failure.
 3. When another screen takes the connection:
@@ -266,7 +275,9 @@ television switched on later does not start what the household already stopped.
 ## Screens (devices)
 
 1. `POST /api/devices/register` `{ "id"?: "<saved id>", "kind": "tv"|"phone"|"desktop", "name"?: "Salon TV" }`
-   → `{ device: Device, devices: Device[] }`. Save `device.id` (localStorage) and send it next time.
+   → `{ device: Device, devices: Device[], key: string }`. Save `device.id` (localStorage) and send it
+   next time. `key` is what this screen's play tokens must start with (see "Who gets the connection");
+   it stays the same across restarts of the server.
    `id` and `name` must be text (an id: 4-64 letters, digits, `-`, `_`); anything else is ignored, and
    the server then gives a new id or the usual name ("Televizyon", "Telefon", "Bilgisayar"). Names are
    cut to 40 characters.
@@ -276,8 +287,10 @@ television switched on later does not start what the household already stopped.
    switched off at the wall looks connected for minutes), so `POST /api/play` waits up to 1.5 s for
    this before it answers "delivered"; without it the command is kept for the screen's next
    connection (for a kind such as `"tv"`: the next connection of any screen of that kind) and the
-   server tries to start the television app. Any state report also counts. A confirmation sent after
-   the command came again in a `hello` still counts.
+   server tries to start the television app. A state report that names the very item the command
+   asked for (status other than `idle`) counts as well; any other report does not, since it may have
+   left the screen before the command reached it. A confirmation sent after the command came again
+   in a `hello` still counts.
    **Ignore a command whose `id` you have already acted on**: an unconfirmed one is handed over again in the next `hello`.
 4. `POST /api/devices/<id>/state`: report what the screen is doing, on every change and every 10 s while playing:
    `{ "status": "idle"|"loading"|"playing"|"buffering"|"paused"|"error", "item": PlayItem|null, "position"?: s, "duration"?: s, "info"?: { "width": 1920, "height": 1080 }, "error"?: "..." }`
@@ -292,7 +305,7 @@ Events on the stream (`event:` name, JSON `data:`):
 
 | Event | Data | Meaning |
 |---|---|---|
-| `hello` | `{ device, devices, pending: Command \| null }` | First message. `pending` is a play command that arrived while the app was closed (or one this screen has not confirmed yet): start it now. A command for a kind is handed over in one `hello` only; the screen it was first written to as a `command` may have it as well when that one has not confirmed it yet (see `POST /api/play`). |
+| `hello` | `{ device, devices, pending: Command \| null, key }` | First message. `key`: what play tokens start with. `pending` is a play command that arrived while the app was closed (or one this screen has not confirmed yet): start it now. A command for a kind is handed over in one `hello` only; the screen it was first written to as a `command` may have it as well when that one has not confirmed it yet (see `POST /api/play`). |
 | `command` | `Command` | Do this now. |
 | `devices` | `Device[]` | Some screen connected, left, or changed what it plays. |
 | `favorites` | `{ kind, id, on }` | A favourite changed on another screen. |

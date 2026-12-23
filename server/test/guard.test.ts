@@ -31,7 +31,7 @@ const catalog: FakeCatalog = {
 async function setup(): Promise<{ bam: Bam; provider: FakeProvider; dir: string; done: () => Promise<void> }> {
   const provider = await startFakeProvider({ catalog })
   const dir = mkdtempSync(join(tmpdir(), 'bam-guard-'))
-  const bam = await startBam({ port: 0, host: '127.0.0.1', dataDir: dir, webDir: join(dir, 'web'), hlsDir: join(dir, 'hls') })
+  const bam = await startBam({ port: 0, host: '127.0.0.1', dataDir: dir, webDir: join(dir, 'web'), hlsDir: join(dir, 'hls'), tokens: 'open' })
   const res = await fetch(`${bam.base}/api/source`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ url: `${provider.base}/get.php?username=demo&password=demo&type=m3u_plus` }),
@@ -123,6 +123,47 @@ test('a request without a token joins or uses a free connection, and never pushe
   }
 })
 
+test('a made-up token is worth no more than none: only this server\'s screens can push a stream out', async () => {
+  // The server as it runs at home: tokens count only with the key its own screens are given.
+  const provider = await startFakeProvider({ catalog })
+  const dir = mkdtempSync(join(tmpdir(), 'bam-key-'))
+  let bam = await startBam({ port: 0, host: '127.0.0.1', dataDir: dir, webDir: join(dir, 'web'), hlsDir: join(dir, 'hls') })
+  try {
+    const json = (path: string, body: object) => fetch(`${bam.base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json() as Promise<any>)
+    await json('/api/source', { url: `${provider.base}/get.php?username=demo&password=demo&type=m3u_plus` })
+    const tv = await json('/api/devices/register', { kind: 'tv' })
+    assert.match(tv.key, /^[a-z0-9]{16}$/)
+    // The television plays TRT 1 with a token of its own.
+    assert.equal((await raw(bam, 'GET', `/live/c/trt-1.ts?s=${tv.key}.tv1`)).status, 200)
+    // A page elsewhere (or a program) invents a token for another channel: refused, the television plays on.
+    const stranger = await raw(bam, 'GET', '/live/c/atv.ts?s=made-up-1')
+    assert.equal(stranger.status, 409)
+    assert.equal(JSON.parse(stranger.body).code, 'taken')
+    assert.deepEqual(bam.relay.gate.holding(), ['live:11'])
+    assert.equal((await raw(bam, 'GET', '/live/c/trt-1.ts?s=made-up-2')).status, 200, 'watching along is fine')
+    // The phone, which has the key, does take it.
+    assert.equal((await raw(bam, 'GET', `/live/c/atv.ts?s=${tv.key}.ph1`)).status, 200)
+    assert.deepEqual(bam.relay.gate.holding(), ['live:21'])
+    // The key is in every screen's hello, and survives a restart (open screens keep working).
+    const hello = await new Promise<string>((resolve, reject) => {
+      const req = request({ host: '127.0.0.1', port: bam.port, path: `/api/events?device=${tv.device.id}` }, (res) => {
+        let text = ''
+        res.on('data', (d) => { text += d; if (text.includes('event: hello') && text.includes('\n\n', text.indexOf('event: hello'))) { resolve(text); res.destroy() } })
+      })
+      req.on('error', reject)
+      req.end()
+    })
+    assert.ok(hello.includes(`"key":"${tv.key}"`))
+    await bam.stop()
+    bam = await startBam({ port: 0, host: '127.0.0.1', dataDir: dir, webDir: join(dir, 'web'), hlsDir: join(dir, 'hls') })
+    assert.equal((await json('/api/devices/register', { kind: 'phone' })).key, tv.key)
+  } finally {
+    await bam.stop()
+    await provider.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('a link that fails leaves the working one in place', async () => {
   const t = await setup()
   try {
@@ -164,7 +205,7 @@ test('a screen that registers with something other than text for its name or id 
   const dir = mkdtempSync(join(tmpdir(), 'bam-guard-'))
   // Left behind by an earlier version that stored whatever a screen sent.
   writeFileSync(join(dir, 'state.json'), JSON.stringify({ devices: { 'phone-bad1': { name: ['Mutfak'], kind: 'phone', seenAt: 1 }, 'phone-bad2': 'x' } }))
-  let bam = await startBam({ port: 0, host: '127.0.0.1', dataDir: dir, webDir: join(dir, 'web'), hlsDir: join(dir, 'hls') })
+  let bam = await startBam({ port: 0, host: '127.0.0.1', dataDir: dir, webDir: join(dir, 'web'), hlsDir: join(dir, 'hls'), tokens: 'open' })
   try {
     bam.tv.launch = async () => false
     const post = async (path: string, body: unknown) => {
@@ -184,7 +225,7 @@ test('a screen that registers with something other than text for its name or id 
     for (const id of ['constructor', '__proto__', 'toString']) assert.equal((await raw(bam, 'GET', `/api/events?device=${id}`)).status, 404, id)
     // A restart reads the names back as text.
     await bam.stop()
-    bam = await startBam({ port: 0, host: '127.0.0.1', dataDir: dir, webDir: join(dir, 'web'), hlsDir: join(dir, 'hls') })
+    bam = await startBam({ port: 0, host: '127.0.0.1', dataDir: dir, webDir: join(dir, 'web'), hlsDir: join(dir, 'hls'), tokens: 'open' })
     bam.tv.launch = async () => false
     assert.ok(bam.hub.devices().every((d) => typeof d.name === 'string'))
     assert.equal((await post('/api/play', { channelId: 'trt-1', device: 'Mutfak', warm: false, launch: false })).status, 200)

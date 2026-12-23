@@ -37,6 +37,8 @@ export interface AppDeps {
   addresses: string[]
   /** Extra host names this server may be asked for (a private domain in front of it). */
   allowedHosts?: string[]
+  /** What a play token must start with to count as a person's decision (see State.tokenKey). Empty: every token counts. */
+  tokenKey?: string
   /** Name of the TV app, as the voice assistant must say it to the TV. */
   appName: string
   version: string
@@ -666,7 +668,7 @@ export function createApp(deps: AppDeps): Server {
 
   on('POST', /^\/api\/devices\/register$/, async (req, res) => {
     const body = await readJson(req)
-    send(res, 200, { device: hub.register({ id: body.id, name: body.name, kind: body.kind }), devices: hub.devices() })
+    send(res, 200, { device: hub.register({ id: body.id, name: body.name, kind: body.kind }), devices: hub.devices(), key: deps.tokenKey || undefined })
   })
 
   on('GET', /^\/api\/devices$/, (_req, res) => send(res, 200, { devices: hub.devices() }))
@@ -897,6 +899,10 @@ export function createApp(deps: AppDeps): Server {
   /** The `s` of a stream address: one deliberate "play" on one screen (see docs/api.md, "Who gets the connection"). */
   const who = (url: URL): Who => {
     const token = (url.searchParams.get('s') ?? '').slice(0, 64)
+    // Only this server's own screens know the key (they get it in answers no other website can read). A
+    // token without it, from a program or from a page elsewhere that made one up, counts as no token:
+    // it may join what plays or use a free connection, never push a screen out.
+    if (deps.tokenKey && !token.startsWith(`${deps.tokenKey}.`)) return {}
     return token ? { token } : {}
   }
   /** What a stream key (`live:<entry>`, `vod:movie:<id>`) is, for a screen to show. */

@@ -84,7 +84,7 @@ const fakeChannels = (ids: number[], tag: string): FakeCatalog => ({
 })
 
 async function server(dir: string): Promise<Bam> {
-  return startBam({ port: 0, host: '127.0.0.1', dataDir: dir, webDir: join(dir, 'web'), hlsDir: join(dir, 'hls') })
+  return startBam({ port: 0, host: '127.0.0.1', dataDir: dir, webDir: join(dir, 'web'), hlsDir: join(dir, 'hls'), tokens: 'open' })
 }
 
 const paste = async (bam: Bam, url: string) => {
