@@ -145,18 +145,24 @@ export function markParts(name: string): MarkParts {
   return { stem, figure: figure.slice(0, 9), step }
 }
 
-const DOTS = '••••••••'
+/** What stands for a hidden user name or password. */
+export const DOTS = '••••••••'
 /** Scheme and host of a link, or a host without its scheme ("host.tld:8080", "host:8080"). */
 const ORIGIN = '(?:[a-z][a-z0-9+.-]*:\\/\\/[^/?#\\s]+|[a-z0-9-]+(?:\\.[a-z0-9-]+)+(?::\\d+)?|[a-z0-9-]+:\\d+)'
 const LINK_START = new RegExp(`^${ORIGIN}(?:[/?#]|$)`, 'i')
 /** A link cut into its origin, its path and the rest (query, fragment). */
 const LINK_PARTS = new RegExp(`^(${ORIGIN})(\\/[^?#]*)?(.*)$`, 'i')
+/** A link's scheme anywhere in a word, as in a link glued to its label ("M3U:http://…"). */
+const SCHEME = /[a-z][a-z0-9+.-]*:\/\//i
 /** First path parts that carry the account after them: /live/<user>/<password>/..., /playlist/... */
 const NAMED = /^(?:playlist|live|movie|series|timeshift|get)$/i
-/** A playlist file named in the second path part (/tr/kanallar.m3u): no password there. */
-const PLAYLIST_FILE = /\.(?:m3u8?|php|txt|xml|json|pls|xspf)$/i
-/** Account values in a query: ?username=..&password=.. (also after "&amp;" copied out of a web page). */
-const QUERY_PAIR = /((?:^|[?&;])(?:username|password|user|pass)=)[^&#\s]*/gi
+/** A plain list file, with no digit in its name (/tr/kanallar.m3u): a stream number has one. */
+const PLAIN_LIST = /^[^\d.][^\d]*\.(?:m3u8?|php|txt|xml|json|pls|xspf)$/i
+/**
+ * Account values in a query: ?username=..&password=.. (also after "&amp;" copied out of a web page),
+ * up to the next "&" ("#" included: in a password pasted unencoded it is part of it).
+ */
+const QUERY_PAIR = /((?:^|[?&;])(?:username|password|user|pass)=)[^&\s]*/gi
 /**
  * Words that announce a user name or a password in a provider's message ("Kullanıcı adı:",
  * "Şifreniz:", "Username="): group 1 is the colon, group 2 what follows it in the same word. Longer
@@ -169,10 +175,11 @@ const TRAIL = /[.,;:!?)\]}>'"»”’*]+$/
 
 /**
  * Which path parts of a link hold an account, by position: the two after /playlist, /live, /movie,
- * /series, /timeshift or /get, otherwise the first two of a path of three or more parts (the server
- * reads /<user>/<password>/123.ts as an account, and a path that is one keystroke away from that
- * must not show it either), or of a two-part path unless the second names a playlist file. Empty
- * parts ("//") do not count, as on the server. Returns the path cut at "/" and the indexes to hide.
+ * /series, /timeshift or /get; otherwise the first two of any path of two or more parts, unless its
+ * last part is a plain list file (PLAIN_LIST: /tr/kanallar.m3u, /iptv/ulkeler/tr.m3u stay readable).
+ * The server reads /<user>/<password>/123.ts, and /<user>/<password>/1.m3u too, as an account, and a
+ * bare /<user>/<password> is one step from that. Empty parts ("//") do not count, as on the server.
+ * Returns the path cut at "/" and the indexes to hide.
  */
 function accountParts(path: string): { pieces: string[]; hide: number[] } {
   const pieces = path.split('/')
@@ -180,14 +187,14 @@ function accountParts(path: string): { pieces: string[]; hide: number[] } {
   for (let i = 0; i < pieces.length; i += 1) if (pieces[i]) parts.push(i)
   let hide: number[] = []
   if (parts.length && NAMED.test(pieces[parts[0]])) hide = parts.slice(1, 3)
-  else if (parts.length >= 3 || (parts.length === 2 && !PLAYLIST_FILE.test(pieces[parts[1]]))) hide = parts.slice(0, 2)
+  else if (parts.length >= 2 && !PLAIN_LIST.test(pieces[parts[parts.length - 1]])) hide = parts.slice(0, 2)
   return { pieces, hide }
 }
 
 function maskLink(link: string): string {
   let out = link.replace(QUERY_PAIR, `$1${DOTS}`)
-  // http://user:password@host/...
-  out = out.replace(/^([a-z][a-z0-9+.-]*:\/\/)([^/?#@\s]*)@/i, (_all, scheme: string, info: string) => `${scheme}${info.indexOf(':') >= 0 ? `${DOTS}:${DOTS}` : DOTS}@`)
+  // http://user:password@host/... (up to the last "@" before the path, as a browser reads it)
+  out = out.replace(/^([a-z][a-z0-9+.-]*:\/\/)([^/?#\s]*)@/i, (_all, scheme: string, info: string) => `${scheme}${info.indexOf(':') >= 0 ? `${DOTS}:${DOTS}` : DOTS}@`)
   const cut = LINK_PARTS.exec(out)
   if (!cut || !cut[2]) return out
   const { pieces, hide } = accountParts(cut[2])
@@ -210,20 +217,25 @@ function unwrap(word: string): [string, string, string] {
  * and 11.15): every user name and password becomes eight bullets. In a link: ?username=..&password=..
  * (get.php, player_api.php), the path parts accountParts names (/live/<user>/<password>/...,
  * /<user>/<password>/123.ts, a bare /<user>/<password>), and user:password@host. In a longer text (a
- * provider's message), every link in it, and the word after "Kullanıcı adı:", "Şifre:" and the like.
+ * provider's message), every link in it, also one glued to its label ("M3U:http://…"), the word
+ * after "Kullanıcı adı:", "Şifre:" and the like, and the word after any other "Label:" that is not a
+ * link ("Hesap: …", "PIN: …").
  */
 export function maskPlaylistLink(text: string): string {
   const parts = text.split(/(\s+)/)
   let hideNext = false
+  let valueNext = false
   let label = false
   for (let i = 0; i < parts.length; i += 1) {
     const part = parts[i]
     if (!part || /^\s/.test(part)) continue
     const afterLabel = hideNext
+    const afterColon = valueNext
     const wasLabel = label
     hideNext = false
+    valueNext = false
     label = false
-    if (afterLabel) {
+    if (afterLabel || (afterColon && part.indexOf('://') < 0)) {
       // The value after "Şifre:", whatever it looks like ("abc.def" would pass for a host name).
       parts[i] = DOTS
       continue
@@ -237,10 +249,16 @@ export function maskPlaylistLink(text: string): string {
       parts[i] = head + maskLink(word) + tail
       continue
     }
+    const glued = word.search(SCHEME)
+    if (glued > 0) {
+      parts[i] = head + word.slice(0, glued) + maskLink(word.slice(glued)) + tail // "M3U:http://…"
+      continue
+    }
     const named = LABEL.exec(part)
     if (named && named[1] && named[2]) parts[i] = part.slice(0, part.length - named[2].length) + DOTS // "Şifre:abc"
     else if (named && named[1]) hideNext = true // "Şifre:", the value follows
     else if (named && !named[2]) label = true // "Kullanıcı" of "Kullanıcı adı: ...", or "Şifre" before " : "
+    else if (/[:=]$/.test(part)) valueNext = true // "Hesap:", "PIN:", the "kodu:" of "Kullanıcı kodu:", a lone ":"
     else if (wasLabel) parts[i] = DOTS // "Şifre abc": the value right after the label words
     else parts[i] = part.replace(QUERY_PAIR, `$1${DOTS}`)
   }
@@ -260,14 +278,17 @@ function linkWeight(link: string): number {
 /**
  * The playlist link in a longer pasted text, such as a provider's whole message ("Kullanıcı adı: …
  * Şifre: … M3U: http://…"): the http(s) link that most looks like an account or a playlist (the
- * first of equals), without the marks around it. null when the text holds no http(s) link.
+ * first of equals), without the label glued before it ("M3U:http://…") or the marks after it. null
+ * when the text holds no http(s) link.
  */
 export function playlistLinkIn(text: string): string | null {
   let best: string | null = null
   let weight = 0
   const words = text.split(/\s+/)
   for (let i = 0; i < words.length; i += 1) {
-    const link = unwrap(words[i])[1]
+    const at = words[i].search(/https?:\/\//i)
+    if (at < 0) continue
+    const link = unwrap(words[i].slice(at))[1]
     if (!/^https?:\/\/[^/?#\s]/i.test(link)) continue
     const w = linkWeight(link)
     if (w > weight) {

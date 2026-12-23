@@ -87,12 +87,12 @@ export function SetupScreen({ params }: AppScreenProps<'setup'>) {
   if (view.name === 'tv') {
     return tv ? <TvView tv={tv} setTv={setTv} onChannels={toChannels} leave={back} /> : null
   }
-  if (!tvAsked) return null
   return (
     <DoneView
       status={status}
       counts={counts}
       tv={tv}
+      tvAsked={tvAsked}
       onTv={() => setView({ name: 'tv' })}
       onChannels={toChannels}
       onSettings={() => nav.go('settings')}

@@ -13,6 +13,7 @@ export function DoneView({
   status,
   counts,
   tv,
+  tvAsked,
   onTv,
   onChannels,
   onSettings,
@@ -21,6 +22,8 @@ export function DoneView({
   /** The answer of the setup just done; otherwise the server's current counts. */
   counts: Counts | null
   tv: TvInfo | null
+  /** GET /api/tv has answered (or failed). Until then the next step is not known and not drawn. */
+  tvAsked: boolean
   onTv: () => void
   onChannels: () => void
   onSettings: () => void
@@ -36,7 +39,7 @@ export function DoneView({
       plate={
         <>
           <PlateFact label={text.sourceLabel} value={sourceText(status.source)} />
-          {ready ? (
+          {!tvAsked ? null : ready ? (
             <PlateButton onClick={onChannels}>{text.toChannels}</PlateButton>
           ) : (
             <PlateButton onClick={onTv}>{text.toTv}</PlateButton>
@@ -45,13 +48,13 @@ export function DoneView({
       }
     >
       <Say>
-        {text.progress(shown)} {ready ? text.readyEverywhere : appGone(tv) ? text.tvGoneNext : text.tvNext}
+        {text.progress(shown)} {!tvAsked ? '' : ready ? text.readyEverywhere : appGone(tv) ? text.tvGoneNext : text.tvNext}
       </Say>
       <Note>
         {text.address(address)} {env.handheld || env.ipad ? text.homeScreen : ''}
       </Note>
       <Acts>
-        {ready ? null : <Act onClick={onChannels}>{text.skipToChannels}</Act>}
+        {!tvAsked || ready ? null : <Act onClick={onChannels}>{text.skipToChannels}</Act>}
         <Act onClick={onSettings}>{text.settings}</Act>
       </Acts>
     </Frame>
