@@ -21,6 +21,8 @@ services:
       ADDRESSES: ${BAM_ADDRESSES:-}
       # Only when the server is also reached under a name of its own (a private domain in front of it).
       ALLOWED_HOSTS: ${BAM_ALLOWED_HOSTS:-}
+      # How many GB of a playing film are kept on disk at most (default 16).
+      VOD_CACHE_MAX_GB: ${BAM_VOD_CACHE_MAX_GB:-}
     # A ceiling, so a fault here can never starve the other services of this machine
     # (ignored by kernels without the memory controller, like the Pi's default; see the Dockerfile).
     mem_limit: 1536m

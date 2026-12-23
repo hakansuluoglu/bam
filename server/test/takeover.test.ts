@@ -490,10 +490,11 @@ test('a film whose copy cannot be made leaves the film that plays alone', async 
     const before = tv.s.bytes
     await until('the television to play on', () => tv.s.bytes > before)
     assert.equal(tv.s.end, '')
-    // An id far longer than any real one still gets a copy (its file name is cut short) rather than an error.
+    // An id far longer than any real one is no film at all: refused before it can touch the one that plays.
     const long = await fetch(`${bam.base}/vod/episode/${'9'.repeat(300)}.mp4?s=ph-c2`, { headers: { range: 'bytes=0-1023' } })
-    assert.equal(long.status, 206)
+    assert.equal(long.status, 404)
     await long.arrayBuffer()
+    assert.equal(bam.relay.status().vod?.key, 'vod:movie:501')
     tv.abort()
   } finally {
     await done()

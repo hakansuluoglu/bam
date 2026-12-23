@@ -763,7 +763,7 @@ export function createApp(deps: AppDeps): Server {
         return send(res, 404, {
           ok: false,
           error: 'Bu ada uyan bir kanal bulamadım',
-          say: `"${body.query.trim()}" diye bir kanal bulamadım.`,
+          say: `"${body.query.trim().slice(0, 80)}" diye bir kanal bulamadım.`,
           alternatives: found.best ? [found.best.channel.name, ...alternatives] : alternatives,
         })
       }
@@ -912,6 +912,8 @@ export function createApp(deps: AppDeps): Server {
   }
   // Tell every screen at once, so the one that lost its stream says so instead of retrying.
   relay.onTaken = (lost, by) => hub.broadcast('taken', { lost: describeKey(lost), by: describeKey(by) })
+  // Films are refused inside the relay: give it the same words for what holds the connection.
+  relay.describeKey = describeKey
   const taken = (res: ServerResponse, e: TakenError) =>
     send(res, 409, { error: 'Bağlantı şu an başka bir ekranda', code: 'taken', by: describeKey(e.by) })
 

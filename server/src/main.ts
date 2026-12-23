@@ -9,6 +9,7 @@
 //   ALLOWED_HOSTS  extra host names this server answers to, comma separated (a private domain in front of it);
 //              addresses on the home network and names ending in .local or .ts.net need no entry
 //   WEBOS_TOOLS  folder with LG's ares-* commands, when not on the PATH
+//   VOD_CACHE_MAX_GB  how much of a playing film is kept on disk at most (default 16)
 //   HLS_DIR, VOD_DIR, FFMPEG, APP_NAME   see server.ts
 import { networkInterfaces } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -30,6 +31,7 @@ const bam = await startBam({
   addresses: (process.env.ADDRESSES ?? '').split(',').filter(Boolean),
   allowedHosts: (process.env.ALLOWED_HOSTS ?? '').split(',').filter(Boolean),
   webosToolsDir: process.env.WEBOS_TOOLS,
+  vod: Number(process.env.VOD_CACHE_MAX_GB) > 0 ? { cacheMaxBytes: Math.round(Number(process.env.VOD_CACHE_MAX_GB) * 1024 ** 3) } : undefined,
   log,
 })
 
