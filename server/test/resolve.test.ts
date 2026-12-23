@@ -117,3 +117,9 @@ test('entries marked as not playing are passed over', () => {
 test('nonsense finds nothing', () => {
   assert.equal(resolve(index, 'qqqq zzzz').best, null)
 })
+
+test('a quality label as speech recognition writes it', () => {
+  for (const heard of ['beinsport 1 rov', 'bein spor bir rav', 'beın sport 1 row']) {
+    assert.equal(pick(heard), 'BeIN Spor 1 RAW KUTU', heard)
+  }
+})

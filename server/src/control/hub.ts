@@ -58,7 +58,9 @@ export interface Device {
   state: PlaybackState | null
 }
 
-const PENDING_TTL_MS = 10 * 60_000
+// Long enough for a television to be switched on and the app to start; short enough that an old
+// request does not change the channel on someone who opens the app much later.
+const PENDING_TTL_MS = 3 * 60_000
 
 export class Hub {
   private readonly state: State

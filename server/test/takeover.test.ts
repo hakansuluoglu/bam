@@ -226,3 +226,17 @@ test('a film gives way to a channel, plays on from what it has, and comes back o
     await done()
   }
 })
+
+test('a page of another website cannot change anything here', async () => {
+  const { bam, done } = await setup()
+  try {
+    const post = (headers: Record<string, string>) =>
+      fetch(`${bam.base}/api/settings`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: '{"cushionSeconds":12}' }).then((r) => r.status)
+    assert.equal(await post({ origin: 'http://evil.example' }), 403)
+    assert.equal(await post({ origin: bam.base }), 200) // our own page
+    assert.equal(await post({}), 200) // a program, such as the voice assistant
+    assert.equal(await post({ origin: 'http://localhost:5173' }), 200) // a development server on the owner's computer
+  } finally {
+    await done()
+  }
+})

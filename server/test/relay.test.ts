@@ -237,3 +237,43 @@ test('the gate lets the newest request in and closes the older one first', async
     await provider.close()
   }
 })
+
+test('when the stream cannot be continued exactly, a viewer that asked for it is ended at the jump', async () => {
+  // A one-second replay and a few seconds of outage: what the provider sends afterwards does not overlap
+  // with what was relayed, so the stream's clock jumps.
+  const provider = await startFakeProvider({ burstSeconds: 1 })
+  const session = new LiveSession('1', () => `${provider.base}/live/u/p/1.ts`, { joinBehindMs: 500, stallMs: 5000 })
+  try {
+    session.start()
+    await session.ready()
+    const across = collect()
+    const ending = collect()
+    let ended = false
+    ending.out.on('finish', () => { ended = true })
+    session.attach(across.out)
+    session.attach(ending.out, 500, { endOnJump: true })
+    await sleep(700)
+    provider.refuse(2500)
+    provider.drop()
+    await sleep(5500)
+    const stats = session.stats()
+    assert.equal(stats.state, 'live')
+    assert.ok(stats.reconnects >= 1)
+    assert.equal(stats.jumps, 1)
+    // One viewer was sent across the jump and keeps receiving; the other got a clean end to reload on.
+    assert.equal(ended, true)
+    assert.ok(across.data().length > ending.data().length)
+    assert.equal(ending.data().length % PACKET, 0)
+    // A viewer that joins now starts after the jump, not in front of it.
+    const late = collect()
+    let lateEnded = false
+    late.out.on('finish', () => { lateEnded = true })
+    session.attach(late.out, 10_000, { endOnJump: true })
+    await sleep(600)
+    assert.equal(lateEnded, false)
+    assert.ok(late.data().length > 0)
+  } finally {
+    await session.close()
+    await provider.close()
+  }
+})

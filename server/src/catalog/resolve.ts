@@ -68,6 +68,9 @@ const QUERY_NOISE = new Set([
   'play', 'open', 'watch', 'please', 'channel',
 ])
 
+/** What speech recognition tends to write for a quality label that is not a Turkish word. */
+const HEARD_AS: Record<string, string> = { ham: 'raw', rov: 'raw', rav: 'raw', row: 'raw', ro: 'raw', rof: 'raw' }
+
 const TAG_SYNONYMS: Record<string, string[]> = {
   '4k': ['uhd'],
   uhd: ['4k'],
@@ -260,7 +263,7 @@ function queryForms(query: string): string[][] {
   let tokens = tokenize(query)
   const trimmed = tokens.filter((t) => !QUERY_NOISE.has(t))
   if (trimmed.length > 0) tokens = trimmed
-  tokens = tokens.map((t) => (t === 'ham' ? 'raw' : t))
+  tokens = tokens.map((t) => HEARD_AS[t] ?? t)
   const forms = [tokens]
   const digits = numberWordsToDigits(tokens)
   if (digits.join(' ') !== tokens.join(' ')) forms.push(digits)

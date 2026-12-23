@@ -16,6 +16,11 @@ export interface RingEntry {
   key: boolean
   at: number
   pcr: number | null
+  /**
+   * True when the stream's clock jumps here: the provider connection was replaced and what it sent
+   * could not be matched to what was already relayed. Players differ in how they take such a jump.
+   */
+  jump?: boolean
 }
 
 export interface LiveOptions {
@@ -49,6 +54,8 @@ export interface LiveStats {
   /** Seconds of stream held in the buffer. */
   bufferedSeconds: number
   reconnects: number
+  /** Reconnects after which the stream could not be continued exactly (its clock jumped). */
+  jumps: number
   /** Longest wait for data since the start, in seconds. */
   longestGapSeconds: number
   bytes: number
@@ -71,6 +78,9 @@ interface Viewer {
   waiting: boolean
   skips: number
   onDrain: () => void
+  /** End this viewer's response at a clock jump instead of sending across it, so its player starts afresh. */
+  endOnJump: boolean
+  started: boolean
 }
 
 const DEFAULTS = {
@@ -117,6 +127,9 @@ export class LiveSession extends EventEmitter {
   private lastDataAt = 0
   private startedAt = 0
   private reconnects = 0
+  private jumps = 0
+  private jumpNext = false
+  private lastJumpSeq = -1
   private longestGap = 0
   private totalBytes = 0
   private recent: Array<{ at: number; bytes: number }> = []
@@ -190,12 +203,14 @@ export class LiveSession extends EventEmitter {
    * seconds back, so it receives a burst first and plays with data in hand.
    * Returns a function that detaches it.
    */
-  attach(out: Writable, joinBehindMs = this.opt.joinBehindMs): () => void {
+  attach(out: Writable, joinBehindMs = this.opt.joinBehindMs, options: { endOnJump?: boolean } = {}): () => void {
     if (this.lingerTimer) {
       clearTimeout(this.lingerTimer)
       this.lingerTimer = null
     }
-    const viewer: Viewer = { out, cursor: this.joinPoint(joinBehindMs), waiting: false, skips: 0, onDrain: () => {} }
+    const viewer: Viewer = {
+      out, cursor: this.joinPoint(joinBehindMs), waiting: false, skips: 0, onDrain: () => {}, endOnJump: options.endOnJump === true, started: false,
+    }
     viewer.onDrain = () => {
       viewer.waiting = false
       this.pump(viewer)
@@ -232,6 +247,7 @@ export class LiveSession extends EventEmitter {
       mbps: Math.round((bytes * 8) / 5 / 1e4) / 100,
       bufferedSeconds: Math.round(buffered * 10) / 10,
       reconnects: this.reconnects,
+      jumps: this.jumps,
       longestGapSeconds: Math.round(this.longestGap / 100) / 10,
       bytes: this.totalBytes,
       sinceMs: this.startedAt,
@@ -336,6 +352,7 @@ export class LiveSession extends EventEmitter {
       if (start === null) return
       from = start.from
       if (start.exact) exactRejoin = true
+      else this.jumpNext = true
       this.splice = null
       this.waitingForKeyframe = false
     } else if (this.waitingForKeyframe) {
@@ -430,7 +447,17 @@ export class LiveSession extends EventEmitter {
 
   private append(data: Buffer, key: boolean, pcr: number | null, at: number): void {
     if (data.length === 0 || data.length % PACKET !== 0) return
-    this.ring.push({ seq: this.nextSeq++, data, key, at, pcr })
+    const entry: RingEntry = { seq: this.nextSeq++, data, key, at, pcr }
+    if (this.jumpNext && key) {
+      // Only when something was relayed before: the first data of a session is no jump.
+      if (this.ringCount() > 0) {
+        entry.jump = true
+        this.lastJumpSeq = entry.seq
+        this.jumps++
+      }
+      this.jumpNext = false
+    }
+    this.ring.push(entry)
     this.ringSize += data.length
   }
 
@@ -468,7 +495,8 @@ export class LiveSession extends EventEmitter {
       const e = this.ring[i]
       if (!e.key) continue
       chosen = e.seq
-      if (e.at <= target) break
+      // Never start a viewer before a clock jump: it would only run into it.
+      if (e.at <= target || e.seq <= this.lastJumpSeq) break
     }
     return chosen === -1 ? this.nextSeq : chosen
   }
@@ -488,6 +516,11 @@ export class LiveSession extends EventEmitter {
     while (viewer.cursor < this.nextSeq) {
       const e = this.entry(viewer.cursor)
       if (!e) break
+      if (e.jump && viewer.endOnJump && viewer.started) {
+        this.dropViewer(viewer, true)
+        return
+      }
+      viewer.started = true
       viewer.cursor++
       if (!viewer.out.write(e.data)) {
         viewer.waiting = true

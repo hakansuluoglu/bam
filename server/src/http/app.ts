@@ -154,6 +154,24 @@ export function createApp(deps: AppDeps): Server {
 
   // --- routes ------------------------------------------------------------------------
 
+  /**
+   * A page of some other website, open in a browser at home, must not be able to change things here
+   * (replace the playlist, start an install). Browsers name the page a request comes from; our own pages
+   * come from this server, and programs such as the voice assistant name no page at all.
+   */
+  const foreignPage = (req: IncomingMessage): boolean => {
+    const origin = req.headers.origin
+    if (!origin || origin === 'null' || origin.startsWith('file:')) return false
+    try {
+      const from = new URL(String(origin))
+      // A page served from this very computer (a development server) is the owner's own.
+      if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(from.hostname)) return false
+      return from.host !== String(req.headers.host ?? '')
+    } catch {
+      return true
+    }
+  }
+
   type Handler = (req: IncomingMessage, res: ServerResponse, url: URL, params: string[]) => Promise<void> | void
   const routes: Array<{ method: string; pattern: RegExp; handler: Handler }> = []
   const on = (method: string, pattern: RegExp, handler: Handler) => routes.push({ method, pattern, handler })
@@ -545,7 +563,7 @@ export function createApp(deps: AppDeps): Server {
   const taken = (res: ServerResponse, e: TakenError) =>
     send(res, 409, { error: 'Bağlantı şu an başka bir ekranda', code: 'taken', by: describeKey(e.by) })
 
-  const streamLive = async (req: IncomingMessage, res: ServerResponse, entryIds: number[], by: Who) => {
+  const streamLive = async (req: IncomingMessage, res: ServerResponse, entryIds: number[], by: Who, endOnJump = false) => {
     const headers = { 'content-type': 'video/mp2t', 'cache-control': 'no-store', 'access-control-allow-origin': '*', 'access-control-expose-headers': 'x-bam-entry' }
     if (req.method === 'HEAD') return void res.writeHead(200, headers).end()
     let closed = false
@@ -561,12 +579,12 @@ export function createApp(deps: AppDeps): Server {
     if (closed) return
     res.writeHead(200, { ...headers, 'x-bam-entry': String(opened.entryId) })
     req.socket.setNoDelay(true)
-    const detach = opened.session.attach(res, cushionMs())
+    const detach = opened.session.attach(res, cushionMs(), { endOnJump })
     res.on('close', detach)
   }
 
-  on('GET', /^\/live\/e\/(\d+)\.ts$/, (req, res, url, [id]) => streamLive(req, res, [Number(id)], who(url)))
-  on('HEAD', /^\/live\/e\/(\d+)\.ts$/, (req, res, url, [id]) => streamLive(req, res, [Number(id)], who(url)))
+  on('GET', /^\/live\/e\/(\d+)\.ts$/, (req, res, url, [id]) => streamLive(req, res, [Number(id)], who(url), url.searchParams.get('splice') === 'close'))
+  on('HEAD', /^\/live\/e\/(\d+)\.ts$/, (req, res, url, [id]) => streamLive(req, res, [Number(id)], who(url), url.searchParams.get('splice') === 'close'))
 
   const channelEntries = (channelId: string, prefer: string | null): number[] => {
     const channel = catalog.channel(channelId)
@@ -576,8 +594,8 @@ export function createApp(deps: AppDeps): Server {
     return channel.variants.some((v) => v.id === first) ? [first, ...rest.filter((id) => id !== first)] : [preferredOf(channel), ...rest.filter((id) => id !== preferredOf(channel))]
   }
 
-  on('GET', /^\/live\/c\/([^/]+)\.ts$/, (req, res, url, [id]) => streamLive(req, res, channelEntries(id, url.searchParams.get('prefer')), who(url)))
-  on('HEAD', /^\/live\/c\/([^/]+)\.ts$/, (req, res, url, [id]) => streamLive(req, res, channelEntries(id, url.searchParams.get('prefer')), who(url)))
+  on('GET', /^\/live\/c\/([^/]+)\.ts$/, (req, res, url, [id]) => streamLive(req, res, channelEntries(id, url.searchParams.get('prefer')), who(url), url.searchParams.get('splice') === 'close'))
+  on('HEAD', /^\/live\/c\/([^/]+)\.ts$/, (req, res, url, [id]) => streamLive(req, res, channelEntries(id, url.searchParams.get('prefer')), who(url), url.searchParams.get('splice') === 'close'))
 
   on('GET', /^\/hls\/c\/([^/]+)\/index\.m3u8$/, async (_req, res, url, [id]) => {
     let opened
@@ -721,6 +739,7 @@ export function createApp(deps: AppDeps): Server {
           'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400',
         }).end()
       }
+      if (method === 'POST' && foreignPage(req)) throw new HttpError(403, 'Bu istek başka bir sitenin sayfasından geliyor')
       for (const route of routes) {
         if (route.method !== method) continue
         const m = route.pattern.exec(url.pathname)

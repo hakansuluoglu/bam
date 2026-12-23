@@ -3,7 +3,8 @@
 Everything a screen (TV, phone, desktop) or the voice assistant needs. The server
 listens on port 8780 by default. All bodies are JSON. Errors are
 `{ "error": "<Turkish sentence for the screen>" }` with a 4xx/5xx status.
-There is no sign-in: the server is meant for the home network and the tailnet.
+There is no sign-in: the server is meant for the home network and the tailnet. A `POST` that
+comes from a page of another website is refused (403); our own pages and programs are not affected.
 
 Paths that return pictures or streams are **relative** (`/img?...`, `/live/...`);
 prefix them with the server's address.
@@ -112,6 +113,12 @@ type PlayItem = {
   back to the channel's other versions if it is dead. The answer carries `x-bam-entry: <version id>`.
   A dead channel answers 502/404 with a JSON error **before** any stream data.
 * `GET /live/e/<version>.ts` plays exactly one version, no fallback.
+* Add `splice=close` to a live address when the player is a plain `<video>` element (the television):
+  if the provider connection had to be replaced and the stream's clock jumps, the response then
+  **ends** at that point instead of continuing across the jump, and the player's watchdog reloads
+  the same address (same token) and gets a clean start. Without it the stream continues across the
+  jump, which packagers and software players cope with. In almost every reconnect there is no jump
+  at all: the server continues at the exact packet where it stopped.
 * A live stream begins with a burst (about `cushionSeconds` of video at once) and then continues in
   real time. Do not skip to the newest data: that burst is the protection against stalls.
 * The same channel on two screens is fine: they share the one connection.
@@ -165,7 +172,7 @@ Give exactly one of: `query` (free text, live channels), `channelId` (+ optional
   "say": "BeIN Spor 1 RAW KUTU, Televizyon ekranında açılıyor." }
 ```
 * `delivered: false` / `needsLaunch: true`: the screen's app is not running. The command waits
-  (10 minutes); the app picks it up the moment it starts. The voice assistant then launches the
+  (3 minutes); the app picks it up the moment it starts. The voice assistant then launches the
   TV app named in `app`.
 * `say` is a ready Turkish sentence for the assistant to speak.
 * 404 `{ ok: false, error, say, alternatives }` when no channel matches the text.
@@ -249,7 +256,7 @@ Renews the Developer Mode session now; answers like `GET /api/tv`.
 ```json
 { "holding": ["live:34623"],
   "live": [ { "key": "34623", "name": "BeIN Spor 1 RAW KUTU", "state": "live", "viewers": 1, "codec": "h264",
-              "mbps": 8.8, "bufferedSeconds": 31.2, "reconnects": 0, "longestGapSeconds": 1.1,
+              "mbps": 8.8, "bufferedSeconds": 31.2, "reconnects": 0, "jumps": 0, "longestGapSeconds": 1.1,
               "bytes": 123456789, "sinceMs": 1798017571633, "error": null } ],
   "vod": null, "hls": [], "resting": [ { "entryId": 32458, "reason": "…", "seconds": 140 } ],
   "account": { … } }

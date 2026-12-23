@@ -13,6 +13,8 @@ export interface FakeProvider {
   stall(ms: number): void
   /** Cut every open connection. */
   drop(): void
+  /** Refuse new live connections for `ms` (the panel is down). */
+  refuse(ms: number): void
   close(): Promise<void>
   film: Buffer
 }
@@ -118,6 +120,7 @@ export async function startFakeProvider(options: FakeOptions = {}): Promise<Fake
   const max = options.maxConnections ?? 1
   const t0 = Date.now()
   let stalledUntil = 0
+  let refuseUntil = 0
   const open = new Set<ServerResponse>()
   const film = options.filmFile ? readFileSync(options.filmFile) : Buffer.alloc(options.filmSize ?? 3 * 1024 * 1024)
   let lastClose = 0
@@ -155,6 +158,7 @@ export async function startFakeProvider(options: FakeOptions = {}): Promise<Fake
       return void res.writeHead(302, { location: `/edge/${name}?token=${Date.now()}` }).end()
     }
     if (url.pathname.startsWith('/edge/')) {
+      if (Date.now() < refuseUntil) return void res.writeHead(503).end('down')
       if (stats.active >= max) {
         stats.rejected++
         return void res.writeHead(403).end('max connections')
@@ -261,6 +265,7 @@ export async function startFakeProvider(options: FakeOptions = {}): Promise<Fake
     film,
     stall: (ms) => { stalledUntil = Date.now() + ms },
     drop: () => { for (const res of open) res.destroy() },
+    refuse: (ms) => { refuseUntil = Date.now() + ms },
     close: () => new Promise((r) => { for (const res of open) res.destroy(); server.close(() => r()); server.closeAllConnections() }),
   }
 }
