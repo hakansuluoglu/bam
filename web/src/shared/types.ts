@@ -75,6 +75,8 @@ export interface Measured {
   codec: string
   /** "aac", "ac3", "" */
   audio: string
+  /** The provider sends half-pictures (1080i); absent on records made before this was looked at. */
+  interlaced?: boolean
   /** null: not measured yet. */
   mbps: number | null
   at: number

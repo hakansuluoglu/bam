@@ -6,7 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { PACKET, TsAligner, TsInspector } from '../src/relay/ts.ts'
 import { LiveError, LiveSession } from '../src/relay/live.ts'
 import { UpstreamGate } from '../src/relay/gate.ts'
-import { Relay } from '../src/relay/manager.ts'
+import { Relay, hlsArgs } from '../src/relay/manager.ts'
 import { startFakeProvider } from './helpers/fake-provider.ts'
 import { scriptedLine, startJunkSource } from './helpers/live-extra.ts'
 
@@ -584,4 +584,18 @@ test('after a long outage, an ordinary channel still continues at a keyframe', a
   } finally {
     await session.close()
   }
+})
+
+test('the packager passes a progressive picture through and redraws an interlaced one', () => {
+  const plain = hlsArgs({ input: 'http://127.0.0.1:1/live/e/1.ts', dir: '/tmp/x', hevc: false, interlaced: false })
+  assert.equal(plain[plain.indexOf('-c:v') + 1], 'copy')
+  assert.ok(!plain.includes('-vf'))
+  const hevc = hlsArgs({ input: 'http://127.0.0.1:1/live/e/1.ts', dir: '/tmp/x', hevc: true, interlaced: false })
+  assert.equal(hevc[hevc.indexOf('-tag:v') + 1], 'hvc1')
+  const fields = hlsArgs({ input: 'http://127.0.0.1:1/live/e/1.ts', dir: '/tmp/x', hevc: false, interlaced: true })
+  assert.equal(fields[fields.indexOf('-c:v') + 1], 'libx264')
+  assert.match(fields[fields.indexOf('-vf') + 1], /yadif=mode=send_frame/)
+  // Every segment must start with a key frame, or a browser cannot join in the middle.
+  assert.ok(fields.includes('-force_key_frames'))
+  assert.ok(!fields.includes('copy'))
 })

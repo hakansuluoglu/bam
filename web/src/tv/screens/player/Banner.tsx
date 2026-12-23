@@ -40,7 +40,7 @@ function LiveFacts({ snapshot, channel }: { snapshot: PlayerSnapshot; channel: C
   const stats = channel ? channel.playing : null
   const height = snapshot.video ? snapshot.video.height : measured ? measured.height : 0
   const facts: string[] = []
-  if (height) facts.push(resolution({ height, fps: measured ? measured.fps : 0 }))
+  if (height) facts.push(resolution({ height, fps: measured ? measured.fps : 0, interlaced: measured ? measured.interlaced : false }))
   const codec = (stats && stats.codec) || (measured && measured.codec) || ''
   if (codec) facts.push(codecName(codec))
   const mbps = stats && stats.mbps > 0 ? stats.mbps : measuredRate(measured)

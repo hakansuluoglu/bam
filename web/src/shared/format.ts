@@ -18,8 +18,10 @@ export function bitrate(mbps: number): string {
 }
 
 /** Picture height with frame rate: "1080p50", "2160p25". Without a known frame rate: "1080p". */
-export function resolution(measured: Pick<Measured, 'height' | 'fps'>): string {
+export function resolution(measured: Pick<Measured, 'height' | 'fps'> & { interlaced?: boolean }): string {
   const fps = Math.round(measured.fps)
+  // An interlaced picture is named by its fields, as broadcasters do: 1080i50, not 1080p25.
+  if (measured.interlaced) return `${measured.height}i${fps > 0 ? fps * 2 : ''}`
   return `${measured.height}p${fps > 0 ? fps : ''}`
 }
 

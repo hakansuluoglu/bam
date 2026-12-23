@@ -11,6 +11,8 @@ export interface Measured {
   codec: string
   /** 'aac', 'ac3', 'mp2', ... or '' when there is no sound. */
   audio: string
+  /** The picture comes as two half-pictures per frame (1080i): a browser shows it combed unless it is redrawn. */
+  interlaced?: boolean
   /** Megabits per second, measured while relaying. */
   mbps: number
   at: number
@@ -44,7 +46,8 @@ export function probeStream(url: string, ffprobe = 'ffprobe', timeoutMs = 15_000
         const audio = streams.find((s) => s.codec_type === 'audio')
         // An interlaced picture reports fields as frames in r_frame_rate; the average is the honest number.
         const fps = rate(video.avg_frame_rate) || rate(video.r_frame_rate)
-        resolve({ width: Number(video.width), height: Number(video.height), fps, codec: String(video.codec_name ?? ''), audio: String(audio?.codec_name ?? '') })
+        const interlaced = ['tt', 'bb', 'tb', 'bt'].includes(String(video.field_order ?? ''))
+        resolve({ width: Number(video.width), height: Number(video.height), fps, codec: String(video.codec_name ?? ''), audio: String(audio?.codec_name ?? ''), interlaced })
       } catch {
         resolve(null)
       }

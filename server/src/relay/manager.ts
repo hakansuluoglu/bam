@@ -8,7 +8,42 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { writeFileSafely } from '../state.ts'
 import { Superseded, UpstreamGate } from './gate.ts'
 import { LiveError, type LiveOptions, LiveSession, type LiveStats } from './live.ts'
+import { probeStream } from './probe.ts'
 import { VodError, VodFile, type VodOptions, parseRange } from './vod.ts'
+
+/**
+ * The packager's command line. A progressive picture is passed through untouched. An interlaced one
+ * (1080i from broadcast feeds) would show combed in every browser, because browsers do not
+ * deinterlace: it is redrawn as full pictures and encoded again (see HLS_INTERLACED for the sizes chosen).
+ */
+export function hlsArgs(o: { input: string; dir: string; hevc: boolean; interlaced: boolean }): string[] {
+  const video = o.interlaced
+    ? HLS_INTERLACED
+    : ['-c:v', 'copy', ...(o.hevc ? ['-tag:v', 'hvc1'] : [])]
+  return [
+    '-hide_banner', '-loglevel', 'warning', '-fflags', '+genpts+discardcorrupt',
+    '-f', 'mpegts', '-i', o.input,
+    '-map', '0:v:0', '-map', '0:a:0?', ...video,
+    '-c:a', 'aac', '-b:a', '160k', '-ac', '2',
+    '-f', 'hls', '-hls_time', '2', '-hls_list_size', '10', '-hls_segment_type', 'fmp4',
+    '-hls_flags', 'delete_segments+independent_segments+omit_endlist+temp_file',
+    '-hls_fmp4_init_filename', 'init.mp4', '-hls_segment_filename', join(o.dir, 'seg%05d.m4s'),
+    join(o.dir, 'index.m3u8'),
+  ]
+}
+
+/**
+ * Video options for an interlaced source: full pictures at the frame rate, a key frame every segment.
+ * The home server has four cores and no hardware coder. Timed there on a 1080i50 feed at 15 Mbit/s:
+ * this chain runs at about 1.5 times real time; one picture per field (50 a second) at 720p only
+ * reaches 1.0, and full size does not keep up at all. Hence 720p at the frame rate.
+ */
+const HLS_INTERLACED = [
+  '-filter_threads', '4',
+  '-vf', 'yadif=mode=send_frame:deint=interlaced,scale=1280:720:flags=bilinear',
+  '-c:v', 'libx264', '-preset', 'superfast', '-crf', '21', '-maxrate', '6M', '-bufsize', '12M',
+  '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-force_key_frames', 'expr:gte(t,n_forced*2)', '-sc_threshold', '0',
+]
 
 export interface RelayDeps {
   /** Provider link of a live entry. */
@@ -22,6 +57,10 @@ export interface RelayDeps {
   selfBase: () => string
   ffmpeg?: string
   hlsDir?: string
+  /** What is already known about an entry's picture: true interlaced, false progressive, undefined never looked at. */
+  interlaced?: (entryId: number) => boolean | undefined
+  /** Looks at a stream of this server and says whether its picture is interlaced (null: could not tell). Default: ffprobe. */
+  fieldProbe?: (url: string) => Promise<boolean | null>
   /** Where the copy of the film being watched is kept. */
   vodDir?: string
   vod?: Partial<VodOptions>
@@ -88,6 +127,8 @@ interface Ended {
 export class Relay {
   readonly gate: UpstreamGate
   private readonly deps: RelayDeps
+  /** Entries whose picture this run has looked at: interlaced or not. */
+  private readonly fields = new Map<number, boolean>()
   private sessions = new Map<number, LiveSession>()
   private opening = new Map<number, Promise<LiveSession>>()
   /** Entries that just failed, with the time they may be tried again. */
@@ -530,16 +571,12 @@ export class Relay {
     rmSync(dir, { recursive: true, force: true })
     mkdirSync(dir, { recursive: true })
     // The packager is one more viewer of the relayed stream, so it costs no provider connection.
-    const args = [
-      '-hide_banner', '-loglevel', 'warning', '-fflags', '+genpts+discardcorrupt',
-      '-f', 'mpegts', '-i', `${this.deps.selfBase()}/live/e/${entryId}.ts`,
-      '-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'copy', ...(hevc ? ['-tag:v', 'hvc1'] : []),
-      '-c:a', 'aac', '-b:a', '160k', '-ac', '2',
-      '-f', 'hls', '-hls_time', '2', '-hls_list_size', '10', '-hls_segment_type', 'fmp4',
-      '-hls_flags', 'delete_segments+independent_segments+omit_endlist+temp_file',
-      '-hls_fmp4_init_filename', 'init.mp4', '-hls_segment_filename', join(dir, 'seg%05d.m4s'),
-      join(dir, 'index.m3u8'),
-    ]
+    const input = `${this.deps.selfBase()}/live/e/${entryId}.ts`
+    const interlaced = await this.isInterlaced(entryId, input)
+    const late = this.hls.get(entryId)
+    if (late) return late.dir
+    if (interlaced) this.log(`hls ${entryId}: interlaced picture, redrawn for the browser`)
+    const args = hlsArgs({ input, dir, hevc, interlaced })
     const child = spawn(this.deps.ffmpeg ?? 'ffmpeg', args, { stdio: ['ignore', 'ignore', 'pipe'] })
     child.stderr?.on('data', (d: Buffer) => this.log(`hls ${entryId}: ${String(d).trim().slice(0, 300)}`))
     const entry: Hls = {
@@ -559,6 +596,20 @@ export class Relay {
     })
     this.hls.set(entryId, entry)
     return dir
+  }
+
+  /** Whether an entry's picture is interlaced: what is known, else one look at the running stream (kept for this run). */
+  private async isInterlaced(entryId: number, url: string): Promise<boolean> {
+    const known = this.deps.interlaced?.(entryId) ?? this.fields.get(entryId)
+    if (known !== undefined) return known
+    const probe = this.deps.fieldProbe ?? ((u: string) => {
+      const ffprobe = (this.deps.ffmpeg ?? 'ffmpeg').replace(/ffmpeg(?!.*ffmpeg)/, 'ffprobe')
+      return probeStream(u, ffprobe, 5000).then((seen) => (seen ? seen.interlaced === true : null))
+    })
+    const seen = await probe(url).catch(() => null)
+    // Not being able to tell is not remembered: the next start looks again.
+    if (seen !== null) this.fields.set(entryId, seen)
+    return seen === true
   }
 
   /** Marks the packager of an entry as still in use. */

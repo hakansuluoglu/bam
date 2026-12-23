@@ -102,6 +102,7 @@ export async function startBam(options: BamOptions): Promise<Bam> {
     vodDir: options.vodDir ?? join(options.dataDir, 'vod'),
     tokensFile: join(options.dataDir, 'tokens.json'),
     ffmpeg: options.ffmpeg,
+    interlaced: (entryId) => state.data.measured[String(entryId)]?.interlaced,
     live: options.live,
     vod: options.vod,
     log,
@@ -113,7 +114,8 @@ export async function startBam(options: BamOptions): Promise<Bam> {
   relay.onLive = (entryId, session) => {
     const known = state.data.measured[String(entryId)]
     // Known and recent is enough, unless the rate never got measured (the stream ended too soon).
-    if (measuring.has(entryId) || (known && known.mbps > 0 && Date.now() - known.at < 7 * 86400_000)) return
+    // Records from before the field order was kept are looked at again.
+    if (measuring.has(entryId) || (known && known.mbps > 0 && known.interlaced !== undefined && Date.now() - known.at < 7 * 86400_000)) return
     measuring.add(entryId)
     const ffprobe = (options.ffmpeg ?? 'ffmpeg').replace(/ffmpeg(?!.*ffmpeg)/, 'ffprobe')
     setTimeout(async () => {
