@@ -31,17 +31,24 @@ function Clock() {
 const DEFAULT_NAMES: Record<string, string> = { tv: 'Televizyon', phone: 'Telefon', desktop: 'Bilgisayar' }
 
 /**
+ * The chip is right-aligned and grows towards the nav: a screen's own name is used only while the whole
+ * chip stays this many letters long (measured at 1920: about 50 px short of the nav).
+ */
+const NAMED_CHIP_LETTERS = 44
+
+/**
  * "{kanal} {sürüm} açık" on this screen, "{kanal} telefonda açık" when another screen has the connection;
- * a screen with a name of its own (an iPad, "Salon TV") is named: "{kanal} iPad ekranında açık".
+ * a screen with a name of its own (an iPad, "Salon TV") is named when it fits: "{kanal} iPad ekranında açık".
  */
 function OnAirChip() {
   const onAir = useOnAir()
   if (!onAir) return null
   const label = onAir.item.kind === 'live' && onAir.item.label && onAir.item.label !== 'Standart' ? ` ${onAir.item.label}` : ''
   const name = (onAir.device.name || '').trim()
-  const named = name && name !== DEFAULT_NAMES[onAir.device.kind]
+  const namedPlace = ` ${name} ekranında`
+  const named = name && name !== DEFAULT_NAMES[onAir.device.kind] && (onAir.item.name + label + namedPlace + ' açık').length <= NAMED_CHIP_LETTERS
   const kindPlace = onAir.device.kind === 'phone' ? ' telefonda' : onAir.device.kind === 'desktop' ? ' bilgisayarda' : ' televizyonda'
-  const where = named ? ` ${name} ekranında` : kindPlace
+  const where = named ? namedPlace : kindPlace
   return (
     <div className="hdr-onair" data-onair={onAir.item.id}>
       <Lamp size={16} />
