@@ -221,8 +221,10 @@ export function App() {
     <>
       {opaque ? <div className="tv-backdrop" /> : null}
       <Screen key={router.entry()} params={route.params} />
-      {browse ? <Header current={name} focused={shell.focus === 'nav' ? shell.navItem : null} /> : null}
+      {browse && !boot.unreachable ? <Header current={name} focused={shell.focus === 'nav' ? shell.navItem : null} /> : null}
       <ToastHost place={name === 'player' ? 'player' : 'browse'} />
+      {/* The server lost once the app is up (status.ts): the row covers the screen, which stays as it was underneath. */}
+      {boot.unreachable ? <Unreachable /> : null}
     </>
   )
 }

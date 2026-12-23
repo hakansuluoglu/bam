@@ -18,7 +18,8 @@ export interface ScreenParams {
   /** `switcher`: open with the quick switcher showing. */
   player: { switcher?: boolean }
   films: { groupId?: string; movieId?: number }
-  series: { groupId?: string; seriesId?: number; season?: number; episodeId?: string }
+  /** `query`: the series was opened from Ara with this query; Geri on its page returns to those results. */
+  series: { groupId?: string; seriesId?: number; season?: number; episodeId?: string; query?: string }
   search: { query?: string }
   settings: { section?: string }
   setup: Record<string, never>

@@ -1,11 +1,12 @@
 // The series screen: the same poster wall as the films, and Tamam on a series opens its page
-// (seasons and episodes) in place. Geri on the page returns to the wall on that series.
+// (seasons and episodes) in place. Geri on the page returns to the wall on that series, or to the
+// search results when Ara opened the page.
 //
 // The wall, the poster and the lists live in ../films and are imported from there: films and
 // series browse with one component, so a change to the wall reaches both screens.
 import { useRef, useState } from 'react'
 import type { Series } from '../../../shared/types'
-import type { ScreenProps } from '../../app'
+import { nav, type ScreenProps } from '../../app'
 import { libraryCopy } from '../films/copy'
 import { ADDED, genres, series } from '../films/library'
 import { Wall, type Description } from '../films/wall'
@@ -38,13 +39,20 @@ export function SeriesScreen({ params }: ScreenProps<'series'>) {
   const opening = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   if (open) {
+    // Opened from Ara: Geri goes back to the results, on the row of this series.
+    const query = params.query && params.seriesId === open.id ? params.query : undefined
     return (
       <SeriesPage
         key={open.id}
         seriesId={open.id}
         groupKey={open.key}
+        query={query}
         startEpisode={params.seriesId === open.id ? params.episodeId : undefined}
         onClose={() => {
+          if (query) {
+            nav.go('search', { query })
+            return
+          }
           back.current = open
           setOpen(null)
         }}

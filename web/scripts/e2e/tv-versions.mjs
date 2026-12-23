@@ -71,7 +71,7 @@ run('television player: a version that does not open, a channel that does not op
     const e = document.querySelector('[data-details]')
     return e ? e.textContent : null
   }), (t) => !!t, { what: 'the diagnostics line', timeout: 3000 })
-  expect(details.value === 'mpegts.js (MSE), adresle seçildi', `the diagnostics line says "${details.value}"`)
+  expect(details.value === 'Bam’ın oynatıcısı, adresle seçildi', `the diagnostics line says "${details.value}"`)
   await press(mse.page, 'ArrowDown')
   await until(() => playerState(mse.page), (s) => !!s && s.switcher === 'channels', { what: 'the switcher' })
   await mse.page.waitForTimeout(600)

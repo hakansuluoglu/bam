@@ -172,7 +172,8 @@ export function SearchScreen({ params }: ScreenProps<'search'>) {
     nav.remember('search', { query: trimmed })
     lastPlace = { query: trimmed, index: at }
     if (target.kind === 'series') {
-      nav.go('series', { seriesId: target.series.id })
+      // The query goes along, so Geri on the series page comes back to this row (SeriesScreen).
+      nav.go('series', { seriesId: target.series.id, query: trimmed })
       return
     }
     if (target.kind === 'channel') player.playChannel(target.channel, { variantId: target.channel.match })

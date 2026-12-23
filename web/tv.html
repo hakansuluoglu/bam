@@ -4,14 +4,116 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bam</title>
-<!-- The page colour before any file has loaded, so the television never flashes white. -->
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#102A30}</style>
+<!-- The page colour before any file has loaded, so the television never flashes white. The rest
+     draws the load failure below (DESIGN.md 4 positions, in vw of a 1920 wide stage). -->
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#102A30}
+#tv-loadfail{display:none;position:absolute;left:0;top:0;width:100%;height:100%;background:#102A30;color:#F3EEDF;font-family:"Archivo","LG Smart UI",sans-serif}
+#tv-loadfail-mark{position:absolute;left:5vw;top:2.8125vw;font-family:"Archivo Expanded","LG Smart UI",sans-serif;font-size:2.0833vw;line-height:2.2917vw;font-weight:900}
+#tv-loadfail-line{position:absolute;left:0;top:26.0417vw;width:100%;height:6.25vw;padding-left:6.875vw;box-sizing:border-box;background:#1B424A;font-size:1.9792vw;line-height:6.25vw;font-weight:800;white-space:nowrap}</style>
 </head>
 <body>
 <!-- The one media element of the television app, for its whole life. It sits under the stage and
      is never created, removed, transformed, clipped or faded by code. Only the player sets its source. -->
 <video id="video"></video>
+<!-- Shown only when the program files did not arrive (script below). Under the stage, so a late app covers it. -->
+<div id="tv-loadfail"><div id="tv-loadfail-mark">Bam</div><div id="tv-loadfail-line">Bam yüklenemedi. Yeniden deneniyor.</div></div>
 <div id="stage"></div>
+<script>
+// A page whose program files did not arrive (the Wi-Fi still waking up, the home server restarting,
+// the first start after an update with nothing cached) would otherwise stay the bare page colour for
+// ever: nothing draws, listens to keys or tries again. This plain script needs none of those files.
+// When a program file fails, or nothing is drawn 10 s after this point, it says so and tries again
+// after 5, 15, then 30 s each time (a reloaded page keeps saying so until the app draws); until the
+// app draws, Geri leaves the app as the television expects. Chromium 53 syntax only: it runs before
+// any polyfill.
+(function () {
+  var KEY = 'bam.loadRetry';
+  var WAITS = [5, 15, 30];
+  var box = document.getElementById('tv-loadfail');
+  var tried = tries();
+  var timer = null;
+  var due = 0;
+  var asking = false;
+  function drawn() {
+    var stage = document.getElementById('stage');
+    return !!stage && !!stage.firstChild;
+  }
+  function tries() {
+    try { return Number(sessionStorage.getItem(KEY)) || 0; } catch (e) { return 0; }
+  }
+  function remember(n) {
+    try {
+      if (n) sessionStorage.setItem(KEY, String(n));
+      else sessionStorage.removeItem(KEY);
+    } catch (e) {}
+  }
+  function watch() {
+    box.style.display = 'block';
+    if (timer) return;
+    timer = setInterval(function () {
+      if (drawn()) {
+        // The app came through after all: it covers the page from here on.
+        clearInterval(timer);
+        timer = null;
+        box.style.display = 'none';
+        remember(0);
+        return;
+      }
+      if (!due || asking || Date.now() < due) return;
+      retry();
+    }, 500);
+  }
+  // A reload while the server is away would leave the browser's own error page, which never tries
+  // again. The picture the shell probes with says first whether the server answers.
+  function retry() {
+    asking = true;
+    var img = new Image();
+    var guard = setTimeout(function () { settle(false); }, 4000);
+    function settle(answered) {
+      if (!asking) return;
+      asking = false;
+      clearTimeout(guard);
+      img.onload = img.onerror = null;
+      if (drawn()) return;
+      tried += 1;
+      remember(tried);
+      if (answered) {
+        clearInterval(timer);
+        location.reload();
+        return;
+      }
+      due = Date.now() + WAITS[Math.min(tried, WAITS.length - 1)] * 1000;
+    }
+    img.onload = function () { settle(true); };
+    img.onerror = function () { settle(false); };
+    img.src = '/ping.png?t=' + Date.now();
+  }
+  function failed() {
+    if (due || drawn()) return;
+    due = Date.now() + WAITS[Math.min(tried, WAITS.length - 1)] * 1000;
+    watch();
+  }
+  if (tried) watch();
+  // A file that could not be fetched: load errors do not bubble, so they are caught on the way down.
+  window.addEventListener('error', function (event) {
+    var target = event.target;
+    if (target && target.tagName === 'SCRIPT') failed();
+  }, true);
+  setTimeout(function () {
+    if (drawn()) remember(0);
+    else failed();
+  }, 10000);
+  document.addEventListener('keydown', function (event) {
+    if (event.keyCode !== 461 || drawn()) return;
+    // As platformBack() in src/tv/app/platform.ts: a desktop browser does nothing.
+    var system = window.webOSSystem || window.PalmSystem;
+    try {
+      if (system && system.platformBack) system.platformBack();
+      else if (/Web0S|webOS/i.test(navigator.userAgent)) window.close();
+    } catch (e) {}
+  });
+})();
+</script>
 <script type="module" src="/src/tv/main.tsx"></script>
 </body>
 </html>

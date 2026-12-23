@@ -45,6 +45,7 @@ export const settingsCopy = {
     list: 'Kanal listesi',
     account: 'Hesap',
     support: 'Destek',
+    details: 'Ayrıntılar',
   },
 
   cushion: 'Tampon',
@@ -58,19 +59,22 @@ export const settingsCopy = {
   adultExplain: ['Görünür olunca Canlı ekranda grupların sonunda,', '“Yetişkin” adıyla durur.'],
   adultSub: 'Evdeki bütün ekranlarda geçerli',
 
+  // Named by whose player opens the channels, never by the library behind it.
   engine: 'Oynatıcı',
-  engines: { auto: 'Otomatik', native: 'Yerleşik', mse: 'mpegts.js' },
+  engines: { auto: 'Otomatik', native: 'Televizyonun', mse: 'Bam’ın' },
   engineExplain: {
-    auto: ['Önce televizyonun kendi oynatıcısı denenir,', 'açamazsa mpegts.js devreye girer.'],
+    auto: ['Önce televizyonun kendi oynatıcısı denenir,', 'açamazsa Bam’ın oynatıcısı devreye girer.'],
     native: ['Yayınları hep televizyonun kendi oynatıcısı açar.', 'Bir sonraki açılışta geçerli olur.'],
-    mse: ['Yayınları hep mpegts.js açar.', 'Bir sonraki açılışta geçerli olur.'],
+    mse: ['Yayınları hep Bam’ın oynatıcısı açar.', 'Bir sonraki açılışta geçerli olur.'],
   },
-  engineForced: (name: string) => `Bu açılışta adres ${name} istiyor`,
+  /** The address of this start chose the player (`?engine=`). */
+  engineForced: { native: 'Bu açılışta televizyonun oynatıcısı seçili', mse: 'Bu açılışta Bam’ın oynatıcısı seçili' },
   tvSub: 'Yalnızca bu televizyonda geçerli',
 
-  transport: 'Aktarım',
-  transports: { uri: 'Standart', plex: 'PLEX' },
-  transportExplain: ['Kendi oynatıcı kanalları bir dakika içinde kesiyorsa', 'PLEX’i dene. Bir sonraki açılışta geçerli olur.'],
+  // The webOS 26 transport of the television's own player, named by what it fixes.
+  transport: 'Kesinti önleme',
+  transports: { uri: 'Kapalı', plex: 'Açık' },
+  transportExplain: ['Televizyonun oynatıcısı kanalları bir dakika içinde', 'kesiyorsa aç. Bir sonraki açılışta geçerli olur.'],
 
   picture: 'Canlı ekranda görüntü',
   pictures: { card: 'Kart', window: 'Pencere' },
@@ -113,14 +117,17 @@ export const settingsCopy = {
   server: 'Sunucu',
   serverHome: (address: string) => `Evdeki adresi ${address}`,
   app: 'Uygulama',
-  shell: 'Kabuk',
+  // The facts only support asks for sit one level down, behind Tamam on "Ayrıntılar".
+  details: 'Ayrıntılar',
+  detailsExplain: ['Yardım istediğin kişi sorarsa', 'televizyonun ve oynatıcının bilgileri burada.'],
+  shell: 'LG uygulaması',
   shellNone: 'Yok',
   shellBrowser: 'Tarayıcıdan açıldı',
-  shellApp: 'LG uygulaması',
+  shellApp: 'Kurulu',
   shellNewer: (version: string) => `Yeniden kurulunca ${version} gelir`,
-  playing: 'Oynatıcı motoru',
+  playing: 'Açan oynatıcı',
   playingNone: 'Yayın yok',
-  playingEngines: { native: 'Yerleşik', mse: 'mpegts.js', hlsjs: 'hls.js' },
+  playingEngines: { native: 'Televizyonun', mse: 'Bam’ın', hlsjs: 'Bam’ın' },
   playingNow: (name: string) => `${name} açık`,
   playedLast: (name: string) => `Son yayın: ${name}`,
   browser: 'Tarayıcı',
@@ -143,6 +150,8 @@ export const settingsCopy = {
     change: 'değiştir',
     refresh: 'şimdi yenile',
     retry: 'yeniden dene',
+    show: 'göster',
+    back: 'ayarlar',
   },
   unreachableBody: 'Ayarlar sunucu yeniden bulununca gelir. Bam bağlanmayı kendisi dener.',
 }
