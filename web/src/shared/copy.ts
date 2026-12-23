@@ -18,7 +18,6 @@ export const copy = {
   /** The state after another screen took the connection, and its one action. */
   takenElsewhere: (name: string) => `${name} başka ekranda açıldı`,
   continueHere: 'Burada devam et',
-  tvAsleep: 'Televizyon kapalı görünüyor; açılınca başlayacak',
   opening: 'Açılıyor',
   bufferRefilling: 'Tampon doluyor',
   onAir: 'Açık',

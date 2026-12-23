@@ -67,6 +67,10 @@ export const words = {
    * it (3 minutes) and plays when Bam starts on the set; switching the set on alone starts nothing.
    */
   tvAsleep: "Televizyon kapalı görünüyor. Televizyonu açıp Bam'ı başlatınca kanal kendiliğinden açılır.",
+  /** The same news in the one line a toast has (DESIGN 6.13); the band says the whole sentence. */
+  tvAsleepShort: "TV kapalı. Bam'ı açınca kendiliğinden başlar.",
+  /** The server found the set on but the app gone (Developer Mode went off): nothing will start. */
+  tvGone: 'Bam televizyondan silinmiş; yeniden kur.',
   tvWaiting: (what: string) => `${what} hazır. Televizyon kapalı görünüyor. Televizyonu açıp Bam'ı başlatınca kendiliğinden açılır.`,
   /** A control key whose command found nobody listening. */
   controlLost: (device: Pick<Device, 'name' | 'kind'> | null) =>

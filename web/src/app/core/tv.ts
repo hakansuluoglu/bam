@@ -189,8 +189,13 @@ export function openOnTv(target: TvTarget, options: { device?: string; quiet?: b
           say(message)
           return { outcome: response.delivered ? 'delivered' : 'launched', message, response, error: null }
         }
+        if (!response.needsLaunch) {
+          // Neither delivered nor startable: the app is no longer on the set, so nothing waits for it.
+          say(words.tvGone)
+          return { outcome: 'needsLaunch', message: words.tvGone, response, error: null }
+        }
         store.set({ key, variantId, what: said, phase: 'waiting', at: now, until: started + WAITS_MS })
-        say(words.tvAsleep)
+        say(words.tvAsleepShort)
         return { outcome: 'needsLaunch', message: words.tvAsleep, response, error: null }
       },
       (error: unknown): TvSendResult => {
