@@ -21,7 +21,7 @@ test('channel names lose prefixes and shouting, and keep initials', () => {
   assert.equal(displayName('TV8.5').name, 'TV8.5')
   assert.equal(displayName('beIN Movies Turk').name, 'beIN Movies Turk') // mixed case is left as written
   assert.equal(displayName('Arabesk FANTAZi MUZiK').name, 'Arabesk Fantazi Müzik')
-  assert.deepEqual(displayName('BEIN CONNECT 1 (Maç Saati Açık)'), { name: 'BeIN Connect 1', remark: 'Maç saati açık', country: '' })
+  assert.deepEqual(displayName('BEIN CONNECT 1 (Maç Saati Açık)'), { name: 'BeIN Connect 1', remark: 'Maç Saati Açık', country: '' })
   assert.deepEqual(displayName('DE: ZDF INFO'), { name: 'ZDF Info', remark: '', country: 'Almanya' })
 })
 

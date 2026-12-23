@@ -48,7 +48,7 @@ channel several times in different qualities; those are its **versions**.
 type Channel = {
   id: string            // "bein-spor-1"
   name: string          // "BeIN Spor 1": ready to show (prefixes dropped, capitals calmed)
-  remark: string        // what the provider wrote in brackets, e.g. "Maç saati açık"; usually ""
+  remark: string        // what the provider wrote in brackets, e.g. "Maç Saati Açık"; usually ""
   country: string       // "Almanya" for a channel of another country, else ""
   logo: string          // "/img?u=..." or ""  (often missing: design for no logo)
   groups: string[]      // group ids this channel appears in

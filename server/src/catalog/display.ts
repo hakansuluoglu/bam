@@ -7,7 +7,7 @@ const CORRECT: Record<string, string> = {
   canli: 'Canlı', mac: 'Maç', turk: 'Türk', turkce: 'Türkçe', ulke: 'Ülke', sozcu: 'Sözcü', yildiz: 'Yıldız', cocuk: 'Çocuk',
   muzik: 'Müzik', dunya: 'Dünya', yasam: 'Yaşam', saglik: 'Sağlık', cizgi: 'Çizgi', kardes: 'Kardeş', gunes: 'Güneş',
   turkuler: 'Türküler', sali: 'Salı', tekrarlari: 'Tekrarları', genc: 'Genç', tatlises: 'Tatlıses', tarim: 'Tarım',
-  bein: 'BeIN', tabii: 'Tabii', imdb: 'IMDb',
+  bein: 'BeIN', tabii: 'Tabii', imdb: 'IMDb', max: 'Max',
 }
 /** Written in capitals because they are initials or brands, not shouting. */
 const KEEP = new Set(['DMAX', 'DAZN', 'ESPN', 'MUBI', 'NASA', 'UEFA', 'FIFA'])
@@ -47,7 +47,7 @@ const ABROAD = /^([A-Z]{2,3})\s*:\s*(?=\S)/
 
 export interface ShownName {
   name: string
-  /** What the provider put in brackets after the name ("Maç saati açık"), shown small under it. */
+  /** What the provider put in brackets after the name ("Maç Saati Açık"), shown small under it. */
   remark: string
   /** For a channel the provider marks as another country's ("DE: ZDF"): the country in Turkish, else empty. */
   country: string
@@ -69,13 +69,8 @@ export function displayName(base: string): ShownName {
     return ' '
   })
   const name = text.split(/\s+/).filter(Boolean).map(tidyWord).join(' ')
-  // A remark reads as a sentence: "Maç Saati Açık" becomes "Maç saati açık", "ENGLISH" becomes "English".
-  const remark = remarks
-    .map((r) => {
-      const words = r.split(/\s+/).map(tidyWord)
-      return words.map((w, i) => (i > 0 && w.length > 3 && w !== w.toUpperCase() ? lower(w) : w)).join(' ')
-    })
-    .join(', ')
+  // The remark stays as written, minus the shouting ("ENGLISH" becomes "English").
+  const remark = remarks.map((r) => r.split(/\s+/).map(tidyWord).join(' ')).join(', ')
   return { name: name || base.trim(), remark, country }
 }
 
