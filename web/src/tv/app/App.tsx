@@ -74,14 +74,17 @@ function start(): void {
   // One press of the remote's OK may come as a click and an Enter: whichever comes second within
   // SAME_PRESS_MS is dropped, so it acts once.
   let clickedAt = 0
-  let pickedAt = 0
+  let enteredAt = 0
   const drop = (event: Event) => {
     event.preventDefault()
     event.stopImmediatePropagation()
   }
   window.addEventListener('keydown', (event) => {
     const code = event.keyCode
-    if (code === 13 && Date.now() - clickedAt < SAME_PRESS_MS) return drop(event)
+    if (code === 13) {
+      if (Date.now() - clickedAt < SAME_PRESS_MS) return drop(event)
+      enteredAt = Date.now()
+    }
     if (!shellStore.get().pointer) return
     const plateUp = rowPlateStore.get().owner !== null
     if (code >= 37 && code <= 40) {
@@ -90,15 +93,12 @@ function start(): void {
     } else if (code === 13 && plateUp) {
       drop(event)
       const row = document.querySelector('[data-plate="row"]') as HTMLElement | null
-      if (row && !event.repeat) {
-        pickedAt = Date.now()
-        row.click()
-      }
+      if (row && !event.repeat) row.click()
     }
   }, true)
   window.addEventListener('click', (event) => {
     if (!event.isTrusted) return
-    if (Date.now() - pickedAt < SAME_PRESS_MS) return drop(event)
+    if (Date.now() - enteredAt < SAME_PRESS_MS) return drop(event)
     clickedAt = Date.now()
   }, true)
   installKeys(shellKeys)
