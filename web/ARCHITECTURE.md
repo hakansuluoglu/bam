@@ -96,8 +96,9 @@ lists or picture addresses from the demo catalogue into files.
 - `/tv` registers as kind `tv` only on webOS or when the television app's shell opened it
   (`shell=` in the address, kept in sessionStorage for the tab's life; behaviour scripts open it
   with `shell=test` through `openTv`); in any other browser it registers as `desktop`. `/` registers
-  as `phone` on a phone or an iPad, else `desktop`. The id is kept per kind in localStorage
-  (`bam.device.tv`, `bam.device.desktop`, ...).
+  as `phone` on a phone, else `desktop`; an iPad is a `desktop` that names itself "iPad" (while its
+  record still has the default name) and says "iPad" where the other screens say "telefon" or
+  "bilgisayar". The id is kept per kind in localStorage (`bam.device.tv`, `bam.device.desktop`, ...).
 - DESIGN.md 8: a desktop window 1100 px or wider shows the television stage. `/` therefore sends
   such a window to `/tv?as=desktop` (registers as `desktop`, scaled to fit, letterboxed) and the TV
   page sends it back to `/` when it gets narrower. Phones, iPads, `/kurulum` and `/ayarlar` stay
@@ -120,7 +121,7 @@ Everything here runs on Chromium 53 after the legacy build. No UI.
 | `types.ts` | Every type of api.md: `Channel`, `Variant`, `Measured`, `Group` (`abroad`), `Movie`, `Series`, `Episode`, `PlayItem`, `Device`, `Command`, `ServerEvents`, `TakenEvent` (sides may be null), `PlayNotFound`, `TvJob`, ... |
 | `api.ts` | `api.<endpoint>()` for every endpoint, typed promises. Pictures and streams are relative: wrap with `serverUrl(path)`. |
 | `http.ts` | `ApiError` (`.message` is the server's Turkish sentence), `TakenError` (409 `taken`, `.by`), `OfflineError` ("Sunucuya ulaşılamıyor"), `errorFromAnswer(status, body)`, `serverUrl`. |
-| `session.ts` | `createSession(kind)`: registers, keeps `/api/events` open (re-registers after any drop, backoff 1 to 15 s), `on(event, fn)` (commands deduplicated, `hello.pending` delivered as a command), `play()`/`control()` with `from` filled in, `report()` (in order; one that failed is sent again), `refresh()` (re-reads the devices and this one's record, e.g. after a rename), `renew()` (a fresh `hello`). `onAirOf(devices, selfId)` (the television first when several screens play). |
+| `session.ts` | `createSession(kind)`: registers, keeps `/api/events` open (re-registers after any drop, backoff 1 to 15 s), `on(event, fn)` (commands deduplicated, `hello.pending` delivered as a command), `play()`/`control()` with `from` filled in, `report()` (in order, each given 4 s before the next goes; one that failed is sent again), `refresh()` (re-reads the devices and this one's record, e.g. after a rename), `renew()` (a fresh `hello`). `onAirOf(devices, selfId)` (the television first when several screens play). |
 | `stream.ts` | The "Who gets the connection" rules: `newPlayToken()`, `streamUrl(item, token, 'ts-native'\|'ts'\|'hls'\|'file')`, `versionStreamUrl(variantId, token, form)` (`/live/e/`, no fallback), `mayRetry(token)`, `isSameStream(ref, item)`, `liveItem`, `movieItem`, `episodeItem`. |
 | `player.ts` | `PlayerApi` and its snapshot types (below), `originOfCommand`, `reportPlayback` (the shells call it; players do not report). |
 | `played-files.ts` | `rememberFile(item)` (the TV player keeps the file address of every film it starts, last 60, in localStorage) and `startedFileType(id)`: continue-watching entries carry no file type, and search returns one entry per title, so the TV's "Kaldığın yerden" builds a film started here from it when search cannot find it. |

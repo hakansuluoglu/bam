@@ -27,12 +27,21 @@ function Clock() {
   return <div className="hdr-clock">{text}</div>
 }
 
-/** "{kanal} {sürüm} açık" on this screen, "{kanal} telefonda açık" when another screen has the connection. */
+/** The names the server gives a screen nobody named. */
+const DEFAULT_NAMES: Record<string, string> = { tv: 'Televizyon', phone: 'Telefon', desktop: 'Bilgisayar' }
+
+/**
+ * "{kanal} {sürüm} açık" on this screen, "{kanal} telefonda açık" when another screen has the connection;
+ * a screen with a name of its own (an iPad, "Salon TV") is named: "{kanal} iPad ekranında açık".
+ */
 function OnAirChip() {
   const onAir = useOnAir()
   if (!onAir) return null
   const label = onAir.item.kind === 'live' && onAir.item.label && onAir.item.label !== 'Standart' ? ` ${onAir.item.label}` : ''
-  const where = onAir.device.kind === 'phone' ? ' telefonda' : onAir.device.kind === 'desktop' ? ' bilgisayarda' : ' televizyonda'
+  const name = (onAir.device.name || '').trim()
+  const named = name && name !== DEFAULT_NAMES[onAir.device.kind]
+  const kindPlace = onAir.device.kind === 'phone' ? ' telefonda' : onAir.device.kind === 'desktop' ? ' bilgisayarda' : ' televizyonda'
+  const where = named ? ` ${name} ekranında` : kindPlace
   return (
     <div className="hdr-onair" data-onair={onAir.item.id}>
       <Lamp size={16} />

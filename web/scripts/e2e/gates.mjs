@@ -1,4 +1,4 @@
-// Runs the behaviour gates G1 to G10 against a server that is already running, one script after
+// Runs the behaviour gates G1 to G11 against a server that is already running, one script after
 // another, and exits non-zero when any gate fails or could not run. It starts nothing itself.
 //
 //   (cd server && FRESH=1 STRICT=1 PORT=8880 node dev/demo.ts)
@@ -26,7 +26,7 @@ const GATES = [
   { id: 'g08', file: 'g08-film.mjs', what: 'film plays, seeks, resumes; starts after live' },
   { id: 'g09', file: 'g09-hidden.mjs', what: 'hiding frees the connection, showing resumes' },
   { id: 'g11', file: 'g11-tv-identity.mjs', what: 'only the television page counts as the television' },
-  { id: 'g10', file: 'g10-budgets.mjs', what: 'budgets on every screen; no console errors in G1 to G9' },
+  { id: 'g10', file: 'g10-budgets.mjs', what: 'budgets on every screen; no console errors in the other gates' },
 ]
 
 function option(name) {

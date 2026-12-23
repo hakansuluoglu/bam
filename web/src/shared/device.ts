@@ -37,21 +37,22 @@ export function saveDeviceId(kind: DeviceKind, id: string): void {
   writeStored(idKey(kind), id)
 }
 
-/**
- * The phone and desktop page: a handheld is a phone, and so is an iPad (held in the hand, touch, the
- * phone layout); everything else a desktop.
- */
+/** The phone and desktop page: a handheld is a phone, everything else a desktop (an iPad too, see ownDeviceName). */
 export function touchPageKind(): DeviceKind {
-  return env.handheld || env.ipad ? 'phone' : 'desktop'
+  return env.handheld ? 'phone' : 'desktop'
 }
 
 /**
- * The name a screen gives itself at its very first registration, or undefined for the server's usual
- * one. Sent once only, so a name the household gives it later stays.
+ * The name a screen gives itself instead of the server's default, or undefined. An iPad is a desktop
+ * to the server but calls itself "iPad", so no screen names it "Bilgisayar". It is sent only while the
+ * record has no name of its own (see createSession), so a name the household gives it stays.
  */
-export function firstDeviceName(kind: DeviceKind): string | undefined {
-  return kind === 'phone' && env.ipad ? 'iPad' : undefined
+export function ownDeviceName(kind: DeviceKind): string | undefined {
+  return kind === 'desktop' && env.ipad ? 'iPad' : undefined
 }
+
+/** The server's name for a desktop nobody named. */
+export const DEFAULT_DESKTOP_NAME = 'Bilgisayar'
 
 const SHELL_KEY = 'bam.shell'
 

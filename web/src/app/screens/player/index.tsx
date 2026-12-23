@@ -9,6 +9,7 @@
 // its actions, never a toast and never a broken picture.
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { copy } from '../../../shared/copy'
+import { env } from '../../../shared/env'
 import { bitrate, measuredRate, bufferText, clockAt, codecName, playhead, resolution } from '../../../shared/format'
 import { containerName, playableHere } from '../../../shared/playable'
 import type { PlayerSnapshot } from '../../../shared/player'
@@ -30,8 +31,8 @@ const HIDE_AFTER_MS = 3000
 
 /** This screen as a device in a sentence ("Bu telefonda açık"). */
 const self = () => ({ name: '', kind: session.kind })
-const selfWord = () => (session.kind === 'phone' ? 'Telefon' : 'Bilgisayar')
-const openHere = () => (session.kind === 'phone' ? 'Telefonda aç' : 'Bilgisayarda aç')
+const selfWord = () => (session.kind === 'phone' ? 'Telefon' : env.ipad ? 'iPad' : 'Bilgisayar')
+const openHere = () => (session.kind === 'phone' ? 'Telefonda aç' : env.ipad ? "iPad'de aç" : 'Bilgisayarda aç')
 
 /** The version that really plays: the relay names the entry it holds, which may be a fallback of the asked one. */
 function playingVariant(detail: ChannelDetail | null, asked: number | undefined): Variant | null {

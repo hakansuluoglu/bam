@@ -1,7 +1,7 @@
 // This screen's standing connection to the server: it registers the device, keeps the event stream
 // open for as long as the page lives, and tells listeners what arrives.
 import { api } from './api'
-import { firstDeviceName, saveDeviceId, savedDeviceId } from './device'
+import { DEFAULT_DESKTOP_NAME, ownDeviceName, saveDeviceId, savedDeviceId } from './device'
 import { serverUrl } from './http'
 import { createStore, type ReadStore } from './store'
 import { setTokenKey } from './stream'
@@ -67,6 +67,9 @@ export interface Session {
 }
 
 const EVENT_NAMES: Array<keyof ServerEvents> = ['hello', 'command', 'devices', 'favorites', 'catalog', 'taken']
+
+/** How long one report may take before the next one goes out; on the home network it takes milliseconds. */
+const REPORT_TIMEOUT_MS = 4000
 
 export function createSession(kind: DeviceKind, name?: string): Session {
   const state = createStore<SessionState>({ online: false, device: null, devices: [] })
@@ -164,7 +167,9 @@ export function createSession(kind: DeviceKind, name?: string): Session {
       else if (!reports.length) keepUnsent(next)
       sendReports()
     }
-    api.reportState(id, next).then(() => done(true), () => done(false))
+    // A report that hangs must not hold a stop behind it for the usual 15 s. Giving up is not a cancel
+    // (see http.ts): a late arrival is outdated by the next report, or by the server's age limit.
+    api.reportState(id, next, { timeout: REPORT_TIMEOUT_MS }).then(() => done(true), () => done(false))
   }
 
   const closeSource = () => {
@@ -240,8 +245,15 @@ export function createSession(kind: DeviceKind, name?: string): Session {
     if (!started || connecting) return
     connecting = true
     const saved = savedDeviceId(kind)
+    const own = name ?? ownDeviceName(kind)
     api
-      .registerDevice({ id: saved ?? undefined, kind, name: name ?? (saved ? undefined : firstDeviceName(kind)) })
+      .registerDevice({ id: saved ?? undefined, kind, name: saved ? name : own })
+      // An iPad known from before it named itself is still the server's "Bilgisayar": named once.
+      .then((result) =>
+        saved && !name && own && result.device.name === DEFAULT_DESKTOP_NAME
+          ? api.registerDevice({ id: result.device.id, kind, name: own })
+          : result,
+      )
       .then((result) => {
         connecting = false
         if (!started) return
@@ -284,10 +296,12 @@ export function createSession(kind: DeviceKind, name?: string): Session {
       hiddenAt = Date.now()
       return
     }
-    // A stream that sat behind a sleeping television may be dead without having said so. One opened
-    // while the page was hidden is new (webOS relaunched the app for a voice command): its `hello`
-    // may still be on the way.
-    if (hiddenAt && Date.now() - hiddenAt > 5000 && openedAt < hiddenAt) closeSource()
+    // A stream that sat behind a sleeping television may be dead without having said so, even one
+    // opened while the page was hidden. Left alone: a stream still waiting for its `hello` (webOS
+    // relaunched the app for a voice command, and that `hello` brings the command), and one opened in
+    // the last 5 s, which has just proved alive.
+    const now = Date.now()
+    if (hiddenAt && now - hiddenAt > 5000 && now - openedAt > 5000 && !opening()) closeSource()
     reconnect()
   }
 
@@ -354,7 +368,7 @@ export function createSession(kind: DeviceKind, name?: string): Session {
       unsent = null
       clearResend()
       reports.push(playback)
-      // A request that hangs holds the rest back; past a few, the oldest are left out.
+      // A request that hangs holds the rest back (up to REPORT_TIMEOUT_MS); past a few, the oldest are left out.
       if (reports.length > 8) reports.shift()
       sendReports()
     },

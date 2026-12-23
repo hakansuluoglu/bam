@@ -5,10 +5,10 @@
 // no request for it). The session opens the stream at load and reconnects when it has dropped, but a
 // stream can look open while the television slept behind it. So at webOSLaunch and webOSRelaunch the
 // stream is opened anew, which brings a fresh `hello` with the command (coming back to the front is
-// covered by the session itself: after 5 s hidden it reopens a stream opened before the page was
-// hidden). webOS sends the relaunch and the visibility change close together, in either order: a
-// stream one of them is already opening is left alone, since closing it would throw away the `hello`
-// that carries the command. The session drops a command id it has already passed on, so a second
+// covered by the session itself: after 5 s hidden it reopens the stream unless that stream is under
+// 5 s old or still waiting for its `hello`). webOS sends the relaunch and the visibility change close
+// together, in either order: a stream one of them is already opening is left alone, since closing it
+// would throw away the `hello` that carries the command. The session drops a command id it has already passed on, so a second
 // hello with the same command does nothing.
 //
 // Launch parameters (`launch=` in the address from the webOS shell, `detail` of the two events) are a
