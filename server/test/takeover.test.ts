@@ -535,14 +535,15 @@ test('a film whose copy cannot be made leaves the film that plays alone', async 
 // connection, so a television recovers on its own after an outage, but it never pushes out a stream
 // somebody started meanwhile.
 
-/** One request of a player, without retries: its status, and the bytes for as long as it lasts. */
+/** One request of a player, without retries: its status, the version that answered, and the bytes for as long as it lasts. */
 function request(url: string) {
-  const s = { status: 0, bytes: 0, ended: false }
+  const s = { status: 0, entry: '', bytes: 0, ended: false }
   const abort = new AbortController()
   const finished = (async () => {
     try {
       const res = await fetch(url, { signal: abort.signal })
       s.status = res.status
+      s.entry = res.headers.get('x-bam-entry') ?? ''
       for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) s.bytes += chunk.length
     } catch {
       // cut off
@@ -648,6 +649,103 @@ test('a screen that left, and whose channel was closed after it, cannot take the
     await until('the television to have the channel back', () => again.s.bytes > 0 && bam.relay.taken('phone-b1').taken)
     await phone.stop()
     await again.stop()
+  } finally {
+    await done()
+  }
+})
+
+test('a screen whose channel the provider stopped is not told "taken" when another screen opened that channel on another version', async () => {
+  const panel = silencer()
+  const { bam, provider, done } = await setup({}, { live: { giveUpMs: 1500, lingerMs: 300, fetch: panel.fetch } })
+  try {
+    const tv = request(`${bam.base}/live/c/trt-1.ts?prefer=11&s=tv-v1`)
+    await until('the television to be watching', () => tv.s.bytes > 0)
+    // The provider stops sending this version only: the channel is given up, and the version rests.
+    panel.silent.add(11)
+    provider.drop()
+    await until('the channel to be given up', () => tv.s.ended && bam.relay.gate.holding().length === 0)
+    // Someone opens the same channel on the phone, deliberately; the server picks the version that works.
+    const phone = screen(`${bam.base}/live/c/trt-1.ts?prefer=11&s=phone-v1`)
+    await until('the phone to be watching', () => phone.bytes > 0)
+    assert.deepEqual(bam.relay.gate.holding(), ['live:12'])
+    // That is the television's own channel: it is not told "on another screen", and its retry joins.
+    assert.equal((await check(bam, 'tv-v1')).taken, false)
+    const back = request(`${bam.base}/live/c/trt-1.ts?prefer=11&s=tv-v1`)
+    await until('the television to be watching again', () => back.s.bytes > 0)
+    assert.deepEqual([back.s.status, back.s.entry], [200, '12'])
+    await back.stop()
+    assert.deepEqual(bam.relay.gate.holding(), ['live:12'])
+    assert.equal((await check(bam, 'phone-v1')).taken, false)
+    assert.deepEqual(phone.seen, [200])
+    await phone.stop()
+  } finally {
+    await done()
+  }
+})
+
+test('a screen whose channel was closed after it joins that channel on the version another screen chose, and stays on it', async () => {
+  const { bam, done } = await setup({}, { live: { lingerMs: 300 } })
+  try {
+    const tv = request(`${bam.base}/live/c/trt-1.ts?prefer=11&s=tv-v4`)
+    await until('the television to be watching', () => tv.s.bytes > 0)
+    await tv.stop()
+    await until('the channel to be closed', () => bam.relay.gate.holding().length === 0)
+    // The phone deliberately opens the same channel on its other version.
+    const phone = screen(`${bam.base}/live/c/trt-1.ts?prefer=12&s=phone-v4`)
+    await until('the phone to be watching', () => phone.bytes > 0)
+    assert.deepEqual(bam.relay.gate.holding(), ['live:12'])
+    assert.equal((await check(bam, 'tv-v4')).taken, false)
+    // The television's reloads still ask for its own version. They join the one that runs, every time:
+    // moving the channel to version 11 would push the phone out.
+    for (const round of [1, 2, 3]) {
+      const back = request(`${bam.base}/live/c/trt-1.ts?prefer=11&s=tv-v4`)
+      await until(`reload ${round} to be watching`, () => back.s.bytes > 0 || back.s.ended)
+      assert.deepEqual([back.s.status, back.s.entry], [200, '12'], `reload ${round}`)
+      await back.stop()
+      assert.deepEqual(bam.relay.gate.holding(), ['live:12'], `reload ${round}`)
+    }
+    const before = phone.bytes
+    await until('the phone to play on', () => phone.bytes > before)
+    assert.deepEqual(phone.seen, [200])
+    assert.equal(phone.ended, 0)
+    assert.equal((await check(bam, 'phone-v4')).taken, false)
+    await phone.stop()
+  } finally {
+    await done()
+  }
+})
+
+test('a channel kept open for a moment after its viewer left still belongs to that viewer, not to a screen whose stream ended', async () => {
+  const panel = silencer()
+  const { bam, provider, done } = await setup({}, { live: { giveUpMs: 1500, lingerMs: 6000, fetch: panel.fetch } })
+  try {
+    const tv = request(`${bam.base}/live/c/trt-1.ts?prefer=11&s=tv-l1`)
+    await until('the television to be watching', () => tv.s.bytes > 0)
+    panel.silent.add(11).add(12)
+    provider.drop()
+    await until('the channel to be given up', () => tv.s.ended && bam.relay.gate.holding().length === 0)
+    panel.silent.clear()
+    const phone = request(`${bam.base}/live/c/atv.ts?prefer=21&s=phone-l1`)
+    await until('the phone to be watching', () => phone.s.bytes > 0)
+    // The phone's player lets go (a reload, a moment without network). Nobody watches ATV now, but it
+    // is kept open for the phone to come back to, and the television's retry may not take it.
+    await phone.stop()
+    await until('ATV to have no viewer', () => bam.relay.current().some((s) => s.key === '21' && s.viewers === 0))
+    const r = await refusal(`${bam.base}/live/c/trt-1.ts?prefer=11&s=tv-l1`)
+    assert.deepEqual([r.status, r.code, r.by?.id], [409, 'taken', 'atv'])
+    assert.equal((await check(bam, 'tv-l1')).taken, true)
+    const again = request(`${bam.base}/live/c/atv.ts?prefer=21&s=phone-l1`)
+    await until('the phone to be watching again', () => again.s.bytes > 0)
+    assert.equal(again.s.status, 200)
+    assert.equal((await check(bam, 'phone-l1')).taken, false)
+    // This time nobody comes back: once ATV is closed, the television picks its channel up by itself.
+    await again.stop()
+    await until('ATV to be closed', () => bam.relay.gate.holding().length === 0)
+    assert.equal((await check(bam, 'tv-l1')).taken, false)
+    const back = request(`${bam.base}/live/c/trt-1.ts?prefer=11&s=tv-l1`)
+    await until('the television to be watching again', () => back.s.bytes > 0)
+    assert.equal(back.s.status, 200)
+    await back.stop()
   } finally {
     await done()
   }

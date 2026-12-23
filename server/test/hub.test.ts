@@ -202,7 +202,7 @@ test('screens unseen for two weeks are forgotten, but never a connected one or o
     const now = Date.now()
     state.data.devices['phone-gone1'] = { name: 'Telefon', kind: 'phone', seenAt: now - 15 * day }
     state.data.devices['tv-second1'] = { name: 'Televizyon', kind: 'tv', seenAt: now - 20 * day }
-    state.data.devices['tv-holiday1'] = { name: 'Salon', kind: 'tv', seenAt: now - 30 * day }
+    state.data.devices['tv-holiday1'] = { name: 'Televizyon', kind: 'tv', seenAt: now - 30 * day }
     state.data.devices['phone-recent1'] = { name: 'Telefon', kind: 'phone', seenAt: now - 13 * day }
     state.data.devices['desk-open1'] = { name: 'Bilgisayar', kind: 'desktop', seenAt: now - 15 * day }
     // Connected for weeks on end: it was seen when it connected, and it is still there.
@@ -221,27 +221,56 @@ test('screens unseen for two weeks are forgotten, but never a connected one or o
   }
 })
 
+test('a screen the household named is not forgotten however long it is away; one with a usual name is', () => {
+  const { hub, state, done } = home()
+  try {
+    const day = 86400_000
+    hub.register({ id: 'phone-kitchen1', kind: 'phone' })
+    hub.register({ id: 'phone-kitchen1', kind: 'phone', name: 'Mutfak' })
+    state.data.devices['phone-kitchen1'].seenAt = Date.now() - 15 * day
+    state.data.devices['phone-plain1'] = { name: 'Telefon', kind: 'phone', seenAt: Date.now() - 15 * day }
+    // A /tv page on a laptop that was a "tv" once and registers as a computer now keeps the name it had.
+    state.data.devices['desk-wastv1'] = { name: 'Televizyon', kind: 'desktop', seenAt: Date.now() - 15 * day }
+    hub.register({ id: 'phone-other1', kind: 'phone' })
+    assert.deepEqual(Object.keys(state.data.devices).sort(), ['phone-kitchen1', 'phone-other1'])
+    // Back home, it is still "Mutfak", and a command by that name still finds it.
+    assert.equal(hub.register({ id: 'phone-kitchen1', kind: 'phone' }).name, 'Mutfak')
+    assert.equal(hub.target('Mutfak')?.device?.id, 'phone-kitchen1')
+  } finally {
+    done()
+  }
+})
+
 test('the television the app is installed on is never forgotten, however long it stays off', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'bam-keep-'))
   const bam = await startBam({ port: 0, host: '127.0.0.1', dataDir: dir, webDir: join(dir, 'web'), tokens: 'open' })
+  const other = new AbortController()
   try {
     const day = 86400_000
-    bam.state.data.devices['tv-holiday1'] = { name: 'Salon', kind: 'tv', seenAt: Date.now() - 30 * day }
+    bam.state.data.devices['tv-holiday1'] = { name: 'Televizyon', kind: 'tv', seenAt: Date.now() - 30 * day }
     bam.state.data.devices['tv-older1'] = { name: 'Televizyon', kind: 'tv', seenAt: Date.now() - 40 * day }
-    const register = async () => {
-      const res = await fetch(`${bam.base}/api/devices/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'phone' }) })
+    const register = async (body: object = { kind: 'phone' }) => {
+      const res = await fetch(`${bam.base}/api/devices/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
       return ((await res.json()) as { devices: Device[] }).devices.map((d) => d.id)
     }
-    // With the app installed on a television, the one seen last stays; an older second record does not.
+    // The app is installed on a television.
     const view = bam.tv.view.bind(bam.tv)
     bam.tv.view = () => ({ ...view(), installed: { host: '192.168.1.26', installedAt: 1, addresses: [], shellVersion: '0', renewal: null } })
+    // Another "tv" record is connected right now (a second set, or the same set under another address).
+    await register({ id: 'tv-other1', kind: 'tv' })
+    const events = await fetch(`${bam.base}/api/events?device=tv-other1`, { signal: other.signal })
+    assert.equal(events.status, 200)
+    await until('the other record to be connected', () => bam.hub.device('tv-other1')?.online === true)
+    // The one seen last of the televisions that are off stays; an older second record does not.
     const kept = await register()
-    assert.ok(kept.includes('tv-holiday1'))
+    assert.ok(kept.includes('tv-holiday1'), `${kept}`)
+    assert.ok(kept.includes('tv-other1'))
     assert.ok(!kept.includes('tv-older1'))
     // Without an installed app nothing is kept back.
     bam.tv.view = view
     assert.ok(!(await register()).includes('tv-holiday1'))
   } finally {
+    other.abort()
     await bam.stop()
     rmSync(dir, { recursive: true, force: true })
   }

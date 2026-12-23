@@ -265,13 +265,24 @@ export class Relay {
   /**
    * Whether the screen that plays with `token` has lost its stream to another one, and to which. A
    * token whose stream ended by itself counts as taken only while another stream holds the connection:
-   * with the connection free its retry is welcome.
+   * with the connection free its retry is welcome, and so it is when the same channel runs on another
+   * version (its retry through the channel's address joins that one, see openFirst).
    */
   taken(token: string): { taken: boolean; holding: string[] } {
     const holding = this.occupants()
     const e = this.endedOf(token, true)
-    const taken = !!e && (e.taken || this.heldBesides(e.key).length >= this.gate.maxConnections)
+    const taken = !!e && (e.taken || this.heldBesides(e.key).filter((k) => !this.sameItem(k, e.key)).length >= this.gate.maxConnections)
     return { taken, holding }
+  }
+
+  /** Whether two stream keys are one thing to watch: the same key, or two versions of one channel. */
+  private sameItem(a: string, b: string): boolean {
+    if (a === b) return true
+    const channel = (key: string) => {
+      const d = key.startsWith('live:') ? (this.describeKey?.(key) as { id?: unknown } | null | undefined) : null
+      return d && d.id !== undefined ? `channel:${String(d.id)}` : key
+    }
+    return channel(a) === channel(b)
   }
 
   // The tokens file: one line of JSON, `{ "tokens": [[token, key, at, taken (1 or 0)], ...] }`, oldest
@@ -422,7 +433,21 @@ export class Relay {
    */
   async openFirst(entryIds: number[], who: Who = {}): Promise<{ session: LiveSession; entryId: number; tried: Array<{ entryId: number; error: string }> }> {
     const avoid = this.avoid()
-    const order = [...entryIds.filter((id) => !avoid.has(id)), ...entryIds.filter((id) => avoid.has(id))]
+    let order = [...entryIds.filter((id) => !avoid.has(id)), ...entryIds.filter((id) => avoid.has(id))]
+    // An automatic request never moves a channel to another version while somebody else watches it:
+    // that would push them out. The retry of a stream that ended by itself joins a version of the
+    // channel that runs now, and so does the retry of a token watching a version another screen watches too.
+    const token = who.force ? undefined : who.token
+    if (token) {
+      const e = this.endedOf(token)
+      const running = (id: number) => this.opening.has(id) || !!this.sessions.get(id)?.active
+      const shared = (id: number) => {
+        const s = this.sessions.get(id)
+        return !!s?.active && s.stats().viewers > 0 && !!this.watching.get(`live:${id}`)?.has(token)
+      }
+      const first = e && !e.taken ? running : entryIds.some(shared) ? shared : null
+      if (first) order = [...order.filter(first), ...order.filter((id) => !first(id))]
+    }
     const tried: Array<{ entryId: number; error: string }> = []
     for (const entryId of order) {
       try {

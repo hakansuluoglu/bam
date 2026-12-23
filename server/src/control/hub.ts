@@ -70,6 +70,9 @@ export interface Target {
 }
 
 const KINDS: readonly DeviceKind[] = ['tv', 'phone', 'desktop']
+/** The name a screen gets when nobody named it. */
+const USUAL_NAME: Record<DeviceKind, string> = { tv: 'Televizyon', phone: 'Telefon', desktop: 'Bilgisayar' }
+const USUAL_NAMES: ReadonlySet<string> = new Set(Object.values(USUAL_NAME))
 
 // Long enough for a television to be switched on and the app to start; short enough that an old
 // request does not change the channel on someone who opens the app much later.
@@ -142,23 +145,26 @@ export class Hub {
     const kind: DeviceKind = asked === 'tv' || asked === 'phone' ? asked : 'desktop'
     const id = typeof input.id === 'string' && /^[A-Za-z0-9_-]{4,64}$/.test(input.id) ? input.id : `${kind}-${randomUUID().slice(0, 8)}`
     const known = this.state.data.devices[id]
-    const fallback = kind === 'tv' ? 'Televizyon' : kind === 'phone' ? 'Telefon' : 'Bilgisayar'
-    const name = (typeof input.name === 'string' && input.name.trim() ? input.name.trim() : known?.name || fallback).slice(0, 40)
+    const name = (typeof input.name === 'string' && input.name.trim() ? input.name.trim() : known?.name || USUAL_NAME[kind]).slice(0, 40)
     this.state.data.devices[id] = { name, kind, seenAt: Date.now() }
-    const forgot = this.forgetUnseen()
+    const forgot = this.forgetUnseen(id)
     this.state.save()
     // Every connect registers again: only a new name (or records forgotten) is news for the other screens.
     if (forgot || (known && known.name !== name)) this.publishDevices()
     return this.device(id)!
   }
 
-  /** Drops the records of screens unseen for two weeks, except connected ones and those `keep` names. */
-  private forgetUnseen(): boolean {
+  /**
+   * Drops the records of screens unseen for two weeks that still have a usual name, except connected ones
+   * and those `keep` names. A name the household typed is kept: screens send none when they register.
+   * `keep` chooses among the records other than the one registering now, which was just seen.
+   */
+  private forgetUnseen(registering: string): boolean {
     const now = Date.now()
-    const kept = new Set(this.keep(this.devices()))
+    const kept = new Set(this.keep(this.devices().filter((d) => d.id !== registering)))
     let forgot = false
     for (const [id, d] of Object.entries(this.state.data.devices)) {
-      if (now - d.seenAt <= FORGET_AFTER_MS || this.streams.has(id) || kept.has(id)) continue
+      if (now - d.seenAt <= FORGET_AFTER_MS || !USUAL_NAMES.has(d.name) || this.streams.has(id) || kept.has(id)) continue
       delete this.state.data.devices[id]
       this.playback.delete(id)
       forgot = true

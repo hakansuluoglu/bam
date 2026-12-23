@@ -146,9 +146,10 @@ export async function startBam(options: BamOptions): Promise<Bam> {
     log,
   })
   tv.start()
-  // The television the app is installed on may stay off for weeks (a holiday): its record and the name
-  // the household gave it stay. The install record names no screen, so that is the television seen last.
-  hub.keep = (devices) => (tv.view().installed ? devices.filter((d) => d.kind === 'tv').slice(0, 1).map((d) => d.id) : [])
+  // The television the app is installed on may stay off for weeks (a holiday): its record stays. The
+  // install record names no screen, so that is the television seen last of those that are off (one
+  // that is connected is never forgotten anyway).
+  hub.keep = (devices) => (tv.view().installed ? devices.filter((d) => d.kind === 'tv' && !d.online).slice(0, 1).map((d) => d.id) : [])
 
   const server = createApp({
     state, catalog, hub, relay, provider, webDir: options.webDir, dataDir: options.dataDir, imgDir: options.imgDir, picturesFromCacheOnly: options.picturesFromCacheOnly,

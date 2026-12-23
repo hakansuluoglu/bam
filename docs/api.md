@@ -180,7 +180,9 @@ person wins, and an automatic retry never does.** The server enforces it; a scre
    what a program such as VLC gets, and what a page of another website gets when it invents one
    (such a page can send a request here but cannot read the key).
 2. Use the **same** token for everything automatic that follows from that start: watchdog reloads,
-   reconnects, playlist polls, byte-range requests, a change of version after a failure.
+   reconnects, playlist polls, byte-range requests, a change of version after a failure. (While
+   another screen watches the same channel too, such a request through the channel's address joins
+   the version that runs instead of moving the channel to the version it asks for.)
 3. When another screen takes the connection:
    * every screen receives the event `taken` (see below) at once;
    * the stream of the screen that lost simply ends;
@@ -196,12 +198,16 @@ person wins, and an automatic retry never does.** The server enforces it; a scre
 5. A stream can also end without any screen taking it: the provider stopped sending (a channel is
    given up after about 45 s without data), or nobody watched any more and the connection was closed
    (about 20 s after the last viewer; a film after 30 minutes unused). Its token then counts like a
-   token without the key: it may join that stream when it is running again or use a free connection,
-   so a television picks its channel up again by itself after an outage, but while another stream
-   holds the connection it is refused with the same 409. For such a token `stream/check` answers
-   `taken: true` only while another stream holds the connection. Nothing changes for the screen: its
-   automatic retries keep the token, a deliberate start makes a new one. The server remembers the
-   tokens of ended and taken-over streams for a day after their last use, across restarts.
+   token without the key: it may join that stream when it is running again, or the same channel on
+   whichever version runs now (through the channel's addresses, `/live/c/...` and `/hls/c/...`;
+   `/live/e/<version>.ts` asks for that one version only), or use a free connection, so a television
+   picks its channel up again by itself after an outage. While another stream holds the connection it
+   is refused with the same 409; that includes a channel still kept open in the seconds after its last
+   viewer left, since that viewer may be coming back to it. For such a token `stream/check` answers
+   `taken: true` only while another stream (not the same channel on another version) holds the
+   connection. Nothing changes for the screen: its automatic retries keep the token, a deliberate
+   start makes a new one. The server remembers the tokens of ended and taken-over streams for a day
+   after their last use, across restarts.
 
 A stream address without `s` works (for VLC and the like) while the connection is free or the
 same stream is already running, and never pushes another stream out (409 instead). A player that
@@ -293,9 +299,9 @@ television switched on later does not start what the household already stopped.
    the server then gives a new id or the usual name ("Televizyon", "Telefon", "Bilgisayar"). Names are
    cut to 40 characters. A call that changes a known screen's name (a rename in the settings) sends
    every connected screen a `devices` event; registering again under the same name, or none, does not.
-   The record of a screen that has not been connected for 14 days is forgotten (its next registration
-   makes a fresh record, under the usual name unless it sends one); the television the app is
-   installed on is kept however long it stays off.
+   The record of a screen that has not been connected for 14 days and still has a usual name is
+   forgotten (its next registration makes a fresh one). A screen the household named, and the
+   television the app is installed on, are kept however long they stay away.
 2. `GET /api/events?device=<id>`: a `text/event-stream` (EventSource). Keep it open; reconnect if it drops.
 3. `POST /api/devices/<id>/ack` `{ "command": "<command id>" }`: say that a `play` command arrived,
    as soon as it does (before loading anything). An open event stream proves little (a television
