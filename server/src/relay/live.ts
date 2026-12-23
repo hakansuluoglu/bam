@@ -1,0 +1,524 @@
+// One live channel being relayed: a single provider connection feeding a short
+// rolling buffer, from which any number of local viewers are served.
+//
+// Why it exists: the provider allows one connection, its stream sometimes stops
+// for seconds and then catches up, and players reconnect badly. Here one place
+// owns the connection, reconnects on its own, glues the stream back together and
+// lets a viewer start a few seconds back so it has something in hand.
+import { EventEmitter } from 'node:events'
+import type { Writable } from 'node:stream'
+import { PACKET, TsAligner, TsInspector } from './ts.ts'
+
+export interface RingEntry {
+  seq: number
+  data: Buffer
+  /** True when this entry begins with a video keyframe: a viewer may start here. */
+  key: boolean
+  at: number
+  pcr: number | null
+}
+
+export interface LiveOptions {
+  userAgent?: string
+  /** How much history to keep, in milliseconds and bytes. */
+  ringMs?: number
+  ringBytes?: number
+  /** A new viewer starts this far behind the newest data when that much exists. */
+  joinBehindMs?: number
+  /** No bytes for this long means the connection is dead: reconnect. */
+  stallMs?: number
+  /** Give up after failing to get data for this long. */
+  giveUpMs?: number
+  /** Keep the provider connection this long after the last viewer left. */
+  lingerMs?: number
+  /** First answer must arrive within this time. */
+  connectTimeoutMs?: number
+  now?: () => number
+  fetch?: typeof fetch
+}
+
+export type LiveState = 'idle' | 'connecting' | 'live' | 'reconnecting' | 'failed' | 'closed'
+
+export interface LiveStats {
+  key: string
+  state: LiveState
+  viewers: number
+  codec: string | null
+  /** Megabits per second over the last few seconds. */
+  mbps: number
+  /** Seconds of stream held in the buffer. */
+  bufferedSeconds: number
+  reconnects: number
+  /** Longest wait for data since the start, in seconds. */
+  longestGapSeconds: number
+  bytes: number
+  sinceMs: number
+  error: string | null
+}
+
+export class LiveError extends Error {
+  /** HTTP status the provider answered with, if it answered. */
+  status: number | null
+  constructor(message: string, status: number | null = null) {
+    super(message)
+    this.status = status
+  }
+}
+
+interface Viewer {
+  out: Writable
+  cursor: number
+  waiting: boolean
+  skips: number
+  onDrain: () => void
+}
+
+const DEFAULTS = {
+  ringMs: 60_000,
+  ringBytes: 256 * 1024 * 1024,
+  joinBehindMs: 10_000,
+  stallMs: 7_000,
+  giveUpMs: 45_000,
+  lingerMs: 20_000,
+  connectTimeoutMs: 12_000,
+}
+
+export class LiveSession extends EventEmitter {
+  readonly key: string
+  state: LiveState = 'idle'
+  error: LiveError | null = null
+  private readonly resolveUrl: () => string | Promise<string>
+  private readonly opt: Required<Omit<LiveOptions, 'userAgent' | 'now' | 'fetch'>>
+  private readonly userAgent: string
+  private readonly now: () => number
+  private readonly fetchFn: typeof fetch
+
+  private ring: RingEntry[] = []
+  private ringStart = 0
+  private ringSize = 0
+  private nextSeq = 0
+  private inspector = new TsInspector()
+  private aligner = new TsAligner()
+  private viewers = new Set<Viewer>()
+  private abort: AbortController | null = null
+  private loop: Promise<void> | null = null
+  private lingerTimer: NodeJS.Timeout | null = null
+  private stallTimer: NodeJS.Timeout | null = null
+  private started = false
+  /** Where the relayed stream currently ends: last clock stamp, packets sent after it, and the last packet. */
+  private tail: { base: number; after: number; packet: Buffer } | null = null
+  /**
+   * After a reconnect the provider replays the last seconds. The stream is rejoined at the exact packet
+   * where it broke off (`skip` counts packets still to pass once the matching clock stamp is found).
+   */
+  private splice: { base: number; after: number; packet: Buffer; since: number; skip: number | null } | null = null
+  private waitingForKeyframe = true
+  private noKeyframeBytes = 0
+  private lastDataAt = 0
+  private startedAt = 0
+  private reconnects = 0
+  private longestGap = 0
+  private totalBytes = 0
+  private recent: Array<{ at: number; bytes: number }> = []
+  private readyWaiters: Array<{ resolve: () => void; reject: (e: Error) => void }> = []
+
+  constructor(key: string, resolveUrl: () => string | Promise<string>, options: LiveOptions = {}) {
+    super()
+    this.key = key
+    this.resolveUrl = resolveUrl
+    this.opt = {
+      ringMs: options.ringMs ?? DEFAULTS.ringMs,
+      ringBytes: options.ringBytes ?? DEFAULTS.ringBytes,
+      joinBehindMs: options.joinBehindMs ?? DEFAULTS.joinBehindMs,
+      stallMs: options.stallMs ?? DEFAULTS.stallMs,
+      giveUpMs: options.giveUpMs ?? DEFAULTS.giveUpMs,
+      lingerMs: options.lingerMs ?? DEFAULTS.lingerMs,
+      connectTimeoutMs: options.connectTimeoutMs ?? DEFAULTS.connectTimeoutMs,
+    }
+    this.userAgent = options.userAgent ?? 'VLC/3.0.20 LibVLC/3.0.20'
+    this.now = options.now ?? Date.now
+    this.fetchFn = options.fetch ?? fetch
+  }
+
+  get active(): boolean {
+    return this.state === 'connecting' || this.state === 'live' || this.state === 'reconnecting'
+  }
+
+  start(): void {
+    if (this.started) return
+    this.started = true
+    this.startedAt = this.now()
+    this.state = 'connecting'
+    this.loop = this.run().catch((e) => this.fail(e instanceof LiveError ? e : new LiveError(String(e?.message ?? e))))
+    // Nobody may ever attach (a request that was cancelled): do not hold the connection forever.
+    this.armLinger()
+  }
+
+  /** Resolves when a viewer can be served; rejects when the channel cannot be opened. */
+  ready(): Promise<void> {
+    if (this.hasJoinPoint()) return Promise.resolve()
+    if (this.state === 'failed' || this.state === 'closed') {
+      return Promise.reject(this.error ?? new LiveError('The channel is closed'))
+    }
+    return new Promise((resolve, reject) => this.readyWaiters.push({ resolve, reject }))
+  }
+
+  /** Closes the provider connection and ends every viewer. Resolves when the connection is gone. */
+  async close(reason = 'closed'): Promise<void> {
+    if (this.state === 'closed') return
+    const failed = this.state === 'failed'
+    if (!failed) this.state = 'closed'
+    if (this.lingerTimer) clearTimeout(this.lingerTimer)
+    if (this.stallTimer) clearTimeout(this.stallTimer)
+    this.abort?.abort()
+    for (const viewer of [...this.viewers]) this.dropViewer(viewer, true)
+    const error = this.error ?? new LiveError(reason)
+    for (const w of this.readyWaiters.splice(0)) w.reject(error)
+    try {
+      await this.loop
+    } catch {
+      // already reported through fail()
+    }
+    this.ring = []
+    this.ringStart = 0
+    this.ringSize = 0
+    if (!failed) this.emit('closed', reason)
+  }
+
+  /**
+   * Starts sending the stream to `out`. The viewer begins at a keyframe some
+   * seconds back, so it receives a burst first and plays with data in hand.
+   * Returns a function that detaches it.
+   */
+  attach(out: Writable, joinBehindMs = this.opt.joinBehindMs): () => void {
+    if (this.lingerTimer) {
+      clearTimeout(this.lingerTimer)
+      this.lingerTimer = null
+    }
+    const viewer: Viewer = { out, cursor: this.joinPoint(joinBehindMs), waiting: false, skips: 0, onDrain: () => {} }
+    viewer.onDrain = () => {
+      viewer.waiting = false
+      this.pump(viewer)
+    }
+    out.on('drain', viewer.onDrain)
+    this.viewers.add(viewer)
+    const header = this.inspector.header()
+    if (header.length) out.write(header)
+    this.pump(viewer)
+    this.emit('viewers', this.viewers.size)
+    let detached = false
+    return () => {
+      if (detached) return
+      detached = true
+      this.dropViewer(viewer, false)
+    }
+  }
+
+  stats(): LiveStats {
+    const now = this.now()
+    const windowStart = now - 5000
+    const bytes = this.recent.filter((r) => r.at >= windowStart).reduce((n, r) => n + r.bytes, 0)
+    const first = this.ring[this.ringStart]
+    const last = this.ring[this.ring.length - 1]
+    let buffered = 0
+    if (first && last) {
+      buffered = first.pcr !== null && last.pcr !== null && last.pcr >= first.pcr ? last.pcr - first.pcr : (last.at - first.at) / 1000
+    }
+    return {
+      key: this.key,
+      state: this.state,
+      viewers: this.viewers.size,
+      codec: this.inspector.videoCodec,
+      mbps: Math.round((bytes * 8) / 5 / 1e4) / 100,
+      bufferedSeconds: Math.round(buffered * 10) / 10,
+      reconnects: this.reconnects,
+      longestGapSeconds: Math.round(this.longestGap / 100) / 10,
+      bytes: this.totalBytes,
+      sinceMs: this.startedAt,
+      error: this.error?.message ?? null,
+    }
+  }
+
+  // --- provider side -------------------------------------------------------
+
+  private async run(): Promise<void> {
+    let failingSince: number | null = null
+    let attempt = 0
+    while (this.active) {
+      const connectedAt = this.now()
+      let gotData = false
+      try {
+        gotData = await this.readOnce()
+      } catch (e) {
+        if (!this.active) return
+        // An answer such as 404 or 403 before any data ever arrived is final: retrying will not help.
+        if (e instanceof LiveError && e.status !== null && this.totalBytes === 0 && e.status >= 400 && e.status < 500) throw e
+        this.emit('upstream-error', e)
+      }
+      if (!this.active) return
+      if (gotData && this.now() - connectedAt > 10_000) {
+        failingSince = null
+        attempt = 0
+      } else {
+        failingSince ??= connectedAt
+        if (this.now() - failingSince > this.opt.giveUpMs) {
+          throw new LiveError('The provider stopped sending this channel', null)
+        }
+      }
+      this.state = 'reconnecting'
+      this.reconnects++
+      if (this.tail) this.splice = { ...this.tail, since: this.now(), skip: null }
+      this.waitingForKeyframe = true
+      this.noKeyframeBytes = 0
+      this.aligner = new TsAligner()
+      const delay = Math.min(4000, 250 * 2 ** attempt++)
+      await new Promise((r) => setTimeout(r, delay))
+    }
+  }
+
+  /** One provider connection, from open to end. Returns whether any data arrived. */
+  private async readOnce(): Promise<boolean> {
+    const abort = new AbortController()
+    this.abort = abort
+    const url = await this.resolveUrl()
+    const connectTimer = setTimeout(() => abort.abort(new LiveError('The provider did not answer in time')), this.opt.connectTimeoutMs)
+    let gotData = false
+    try {
+      const res = await this.fetchFn(url, {
+        headers: { 'user-agent': this.userAgent, accept: '*/*' },
+        signal: abort.signal,
+        redirect: 'follow',
+      })
+      clearTimeout(connectTimer)
+      if (!res.ok || !res.body) {
+        await res.body?.cancel().catch(() => {})
+        throw new LiveError(`The provider answered ${res.status} for this channel`, res.status)
+      }
+      this.armStall(abort)
+      for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+        if (abort.signal.aborted) break
+        gotData = true
+        this.armStall(abort)
+        this.ingest(Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength))
+      }
+    } catch (e) {
+      if (abort.signal.reason instanceof LiveError) throw abort.signal.reason
+      if (!abort.signal.aborted) throw e
+    } finally {
+      clearTimeout(connectTimer)
+      if (this.stallTimer) clearTimeout(this.stallTimer)
+      if (!abort.signal.aborted) abort.abort()
+    }
+    return gotData
+  }
+
+  private armStall(abort: AbortController): void {
+    if (this.stallTimer) clearTimeout(this.stallTimer)
+    this.stallTimer = setTimeout(() => abort.abort(), this.opt.stallMs)
+  }
+
+  private ingest(chunk: Buffer): void {
+    const now = this.now()
+    if (this.lastDataAt && now - this.lastDataAt > this.longestGap) this.longestGap = now - this.lastDataAt
+    this.lastDataAt = now
+    this.totalBytes += chunk.length
+    this.recent.push({ at: now, bytes: chunk.length })
+    if (this.recent.length > 2000) this.recent.splice(0, 1000)
+
+    const data = this.aligner.push(chunk)
+    if (data.length === 0) return
+    const scan = this.inspector.scan(data)
+    let from = 0
+    let exactRejoin = false
+
+    if (this.splice) {
+      const start = this.rejoin(data, scan, now)
+      if (start === null) return
+      from = start.from
+      if (start.exact) exactRejoin = true
+      this.splice = null
+      this.waitingForKeyframe = false
+    } else if (this.waitingForKeyframe) {
+      if (scan.keyframes.length === 0) {
+        // A stream whose keyframes cannot be recognised still has to play: start at a table instead.
+        this.noKeyframeBytes += data.length
+        if (this.noKeyframeBytes < 4 * 1024 * 1024 || !this.inspector.pmt) return
+      } else {
+        from = scan.keyframes[0]
+      }
+      this.waitingForKeyframe = false
+    }
+
+    // Split at keyframes so that every keyframe starts an entry of its own.
+    this.rememberTail(data, scan, from)
+    const cuts = scan.keyframes.filter((k) => k >= from)
+    const firstCut = cuts.length ? cuts[0] : data.length
+    // Data before the first keyframe continues the previous entry; in an empty buffer it can only be
+    // the no-keyframe fallback above, where it has to serve as a starting point.
+    if (firstCut > from) this.append(data.subarray(from, firstCut), !exactRejoin && this.ringCount() === 0, scan.pcr, now)
+    for (let i = 0; i < cuts.length; i++) this.append(data.subarray(cuts[i], cuts[i + 1] ?? data.length), true, scan.pcr, now)
+
+    if (this.state !== 'live' && this.hasJoinPoint()) {
+      this.state = 'live'
+      this.emit('live')
+    }
+    if (this.hasJoinPoint()) for (const w of this.readyWaiters.splice(0)) w.resolve()
+    this.evict(now)
+    for (const viewer of this.viewers) if (!viewer.waiting) this.pump(viewer)
+  }
+
+  /**
+   * Decides where the stream continues after a reconnect. Returns null while the data is still a replay
+   * of what was already relayed. An exact rejoin continues mid-picture with no loss; when the replay is
+   * not byte-identical the stream continues at the first keyframe that is not older than the break.
+   */
+  private rejoin(data: Buffer, scan: ReturnType<TsInspector['scan']>, now: number): { from: number; exact: boolean } | null {
+    const splice = this.splice!
+    if (splice.skip !== null) {
+      const packets = data.length / PACKET
+      if (splice.skip >= packets) {
+        splice.skip -= packets
+        return null
+      }
+      return { from: splice.skip * PACKET, exact: true }
+    }
+    const breakClock = splice.base / 90000
+    const match = scan.clocks.find((c) => c.base === splice.base)
+    if (match) {
+      const resume = match.off + PACKET * (1 + splice.after)
+      // The packet just before the resume point must be the last one that was relayed.
+      const checkable = resume - PACKET >= 0 && resume <= data.length
+      if (!checkable || data.subarray(resume - PACKET, resume).equals(splice.packet)) {
+        if (resume > data.length) {
+          splice.skip = (resume - data.length) / PACKET
+          return null
+        }
+        return { from: resume, exact: true }
+      }
+    }
+    const newest = scan.pcr
+    const sameTimeline = newest !== null && newest > breakClock - 180 && newest < breakClock + 600
+    const expired = now - splice.since > 20_000
+    if (sameTimeline && !expired) {
+      if (newest! <= breakClock) return null
+      const i = scan.keyframeClock.findIndex((clock) => clock !== null && clock >= breakClock)
+      return i === -1 ? null : { from: scan.keyframes[i], exact: false }
+    }
+    // A different clock (the source restarted) or nothing usable for too long: take the next keyframe.
+    return scan.keyframes.length ? { from: scan.keyframes[0], exact: false } : null
+  }
+
+  private rememberTail(data: Buffer, scan: ReturnType<TsInspector['scan']>, from: number): void {
+    if (data.length <= from) return
+    const packet = Buffer.from(data.subarray(data.length - PACKET))
+    let last: { off: number; base: number } | undefined
+    for (let i = scan.clocks.length - 1; i >= 0; i--) {
+      if (scan.clocks[i].off >= from) {
+        last = scan.clocks[i]
+        break
+      }
+    }
+    if (last) this.tail = { base: last.base, after: (data.length - last.off) / PACKET - 1, packet }
+    else if (this.tail) this.tail = { base: this.tail.base, after: this.tail.after + (data.length - from) / PACKET, packet }
+  }
+
+  // --- buffer ---------------------------------------------------------------
+
+  private ringCount(): number {
+    return this.ring.length - this.ringStart
+  }
+
+  private append(data: Buffer, key: boolean, pcr: number | null, at: number): void {
+    if (data.length === 0 || data.length % PACKET !== 0) return
+    this.ring.push({ seq: this.nextSeq++, data, key, at, pcr })
+    this.ringSize += data.length
+  }
+
+  private evict(now: number): void {
+    while (this.ringCount() > 1) {
+      const first = this.ring[this.ringStart]
+      if (now - first.at <= this.opt.ringMs && this.ringSize <= this.opt.ringBytes) break
+      this.ringSize -= first.data.length
+      this.ringStart++
+    }
+    if (this.ringStart > 4096) {
+      this.ring = this.ring.slice(this.ringStart)
+      this.ringStart = 0
+    }
+  }
+
+  private entry(seq: number): RingEntry | undefined {
+    const first = this.ring[this.ringStart]
+    if (!first) return undefined
+    return this.ring[this.ringStart + (seq - first.seq)]
+  }
+
+  private hasJoinPoint(): boolean {
+    for (let i = this.ringStart; i < this.ring.length; i++) if (this.ring[i].key) return true
+    return false
+  }
+
+  /** The keyframe closest to `behindMs` before the newest data (the oldest one if there is less). */
+  private joinPoint(behindMs: number): number {
+    const newest = this.ring[this.ring.length - 1]
+    if (!newest) return this.nextSeq
+    const target = newest.at - behindMs
+    let chosen = -1
+    for (let i = this.ring.length - 1; i >= this.ringStart; i--) {
+      const e = this.ring[i]
+      if (!e.key) continue
+      chosen = e.seq
+      if (e.at <= target) break
+    }
+    return chosen === -1 ? this.nextSeq : chosen
+  }
+
+  // --- viewer side ------------------------------------------------------------
+
+  private pump(viewer: Viewer): void {
+    if (viewer.waiting || !this.viewers.has(viewer)) return
+    const first = this.ring[this.ringStart]
+    if (first && viewer.cursor < first.seq) {
+      // Too slow or paused for too long: the data it wanted is gone. Continue at the next keyframe.
+      viewer.skips++
+      let i = this.ringStart
+      while (i < this.ring.length && !this.ring[i].key) i++
+      viewer.cursor = i < this.ring.length ? this.ring[i].seq : this.nextSeq
+    }
+    while (viewer.cursor < this.nextSeq) {
+      const e = this.entry(viewer.cursor)
+      if (!e) break
+      viewer.cursor++
+      if (!viewer.out.write(e.data)) {
+        viewer.waiting = true
+        return
+      }
+    }
+  }
+
+  private dropViewer(viewer: Viewer, end: boolean): void {
+    if (!this.viewers.delete(viewer)) return
+    viewer.out.off('drain', viewer.onDrain)
+    if (end) viewer.out.end()
+    this.emit('viewers', this.viewers.size)
+    if (this.viewers.size === 0 && this.active) this.armLinger()
+  }
+
+  private armLinger(): void {
+    if (this.lingerTimer) clearTimeout(this.lingerTimer)
+    this.lingerTimer = setTimeout(() => {
+      if (this.viewers.size === 0) void this.close('nobody is watching')
+    }, this.opt.lingerMs)
+    this.lingerTimer.unref?.()
+  }
+
+  private fail(error: LiveError): void {
+    if (this.state === 'closed' || this.state === 'failed') return
+    this.state = 'failed'
+    this.error = error
+    for (const w of this.readyWaiters.splice(0)) w.reject(error)
+    for (const viewer of [...this.viewers]) this.dropViewer(viewer, true)
+    if (this.lingerTimer) clearTimeout(this.lingerTimer)
+    this.emit('failed', error)
+  }
+}
