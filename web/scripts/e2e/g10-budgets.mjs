@@ -1,12 +1,12 @@
 // Gate G10: every television screen, in its heaviest state, stays within 400 DOM elements and 60
-// focusable elements; and no page of gates G1 to G9 logged a console error that is not a designed
+// focusable elements; and no page of the other gates logged a console error that is not a designed
 // answer (a picture 404, a stream 409 after a take-over).
 //
 //   node scripts/e2e/g10-budgets.mjs --url http://localhost:8880 [--shots <dir>]
 //
 // Browse screens run with the Chromium 53 floor simulated; the player states run without it, since
 // a desktop browser plays through mpegts.js, which never runs on Chromium 53. Run alone, it checks
-// only its own pages; run by gates.mjs (which sets BAM_E2E_LOG) it also reads what G1 to G9 left.
+// only its own pages; run by gates.mjs (which sets BAM_E2E_LOG) it also reads what the other gates left.
 // --shots writes a 1920 x 1080 picture of every state measured.
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -35,7 +35,7 @@ async function waitText(page, selector, test, what, timeout = 8000) {
   return until(() => q(page, selector), (t) => t !== null && test(t), { what, timeout })
 }
 
-run('G10 every television screen within 400 elements and 60 focusable; no console errors in G1 to G9', async ({ base }) => {
+run('G10 every television screen within 400 elements and 60 focusable; no console errors in the other gates', async ({ base }) => {
   const browser = await launch()
   const groups = (await api(base, '/api/groups?kind=live')).body.groups.filter((g) => !g.hidden && !g.abroad)
 
@@ -140,7 +140,7 @@ run('G10 every television screen within 400 elements and 60 focusable; no consol
   expect(over.length === 0, `every state within 400 elements and 60 focusable (largest: ${most.name}, ${most.elements} elements)${over.length ? `; over: ${over.map((r) => r.name).join(', ')}` : ''}`)
   expect(results.every((r) => r.media === 1), 'one media element in every state')
 
-  // --- console errors left by G1 to G9 ---
+  // --- console errors left by the other gates ---
   const dir = process.env.BAM_E2E_LOG
   if (dir && existsSync(dir)) {
     const files = readdirSync(dir).filter((f) => f.endsWith('.json') && !/^G10/.test(f))

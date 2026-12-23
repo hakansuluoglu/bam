@@ -6,7 +6,7 @@ import { useCallback, useState } from 'react'
 import { playhead } from '../../../shared/format'
 import { containerName, playableHere } from '../../../shared/playable'
 import type { ContinueItem, Group, Movie } from '../../../shared/types'
-import { api, nav, player, playMovieHere, session, useOnAir, useServerEvent, video, words, type AppScreenProps } from '../../core'
+import { api, capitalised, nav, player, playMovieHere, selfPlace, session, useOnAir, useServerEvent, video, words, type AppScreenProps } from '../../core'
 import { Button, GroupRow, ListHead, ListNote, TvButton } from '../../ui'
 import {
   ContinueRow, Facts, FilmRow, cannotOpen, LibraryHead, ListSwitch, LoadError, PagedList, Poster, findMovie, ratingText, rememberMovies,
@@ -172,7 +172,7 @@ function Film({ movie, resume, onBack }: { movie: Movie; resume: number; onBack:
                 </>
               ) : (
                 <Button kind="line" className="film-btn" onClick={() => watch(0)}>
-                  {session.kind === 'phone' ? 'Bu telefonda izle' : 'Bu bilgisayarda izle'}
+                  {`${capitalised(selfPlace(session.kind))} izle`}
                 </Button>
               )}
               <TvButton className="film-btn" target={target} />

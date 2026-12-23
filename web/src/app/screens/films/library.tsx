@@ -4,6 +4,7 @@
 import { useWindowVirtualizer } from '@tanstack/react-virtual'
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react'
 import { copy } from '../../../shared/copy'
+import { env } from '../../../shared/env'
 import { decimal, playhead, runningTime } from '../../../shared/format'
 import { serverUrl } from '../../../shared/http'
 import { createStore } from '../../../shared/store'
@@ -34,7 +35,7 @@ export function Facts({ parts, className }: { parts: Array<string | false | null
 
 /** Why a film or an episode stays on the television, said once and the same way everywhere: "Telefon MKV dosyasını açamıyor." */
 export function cannotOpen(kind: 'phone' | 'desktop' | 'tv', container: string): string {
-  const who = kind === 'phone' ? 'Telefon' : 'Bilgisayar'
+  const who = kind === 'phone' ? 'Telefon' : kind === 'desktop' && env.ipad ? 'iPad' : 'Bilgisayar'
   return container ? `${who} ${container} dosyasını açamıyor.` : `${who} bu dosyayı açamıyor.`
 }
 

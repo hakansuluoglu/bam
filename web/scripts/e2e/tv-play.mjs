@@ -68,7 +68,7 @@ run('television player: plays a request that arrives while open, and one that ar
   expect(waiting.delivered === false, '(b) the command waits: the television is not connected')
   const opened = Date.now()
   const page = await tv.context.newPage()
-  await page.goto(`${base}/tv`)
+  await page.goto(`${base}/tv?shell=test`)
   const moved2 = await pictureMoves(page, { seconds: 0.5, timeout: 15000 })
   expect(moved2 >= 0, `(b) the picture advanced without a key press, about ${Date.now() - opened - 500} ms after the page opened`)
   const b = await until(() => playerState(page), (s) => !!s && s.state === 'playing', { what: 'playing', timeout: 3000 })

@@ -193,13 +193,28 @@ function logErrors(name) {
 }
 
 /**
- * Opens the television page at 1920 x 1080 and waits until the shell has drawn.
+ * The address of the television page as the television opens it. The page counts as the television
+ * only on webOS or when the television app's shell opened it (`shell=` in the address); in desktop
+ * Chrome it would register as a computer. `shell=test` is the scripts' switch for it, and the page
+ * keeps it for the tab's life (a reload or a later address without it in the same tab still counts).
+ * `query` is appended, e.g. 'screen=films'. Pass `shell: null` for the page as a computer's browser
+ * opens it by hand.
+ */
+export function tvAddress(base = baseUrl(), query = '', { shell = 'test' } = {}) {
+  const parts = [shell === null ? '' : `shell=${shell}`, query].filter(Boolean)
+  return `${base}/tv${parts.length ? `?${parts.join('&')}` : ''}`
+}
+
+/**
+ * Opens the television page at 1920 x 1080 (at tvAddress) and waits until the shell has drawn.
  * `query` is appended to /tv, e.g. 'screen=films' or 'engine=mse'.
  * `floor` (default true) opens it with what Chromium 53 lacks removed (see removeWhatChromium53Lacks).
  * Pass `floor: false` only for a path that never runs on Chromium 53, such as the mpegts.js fallback.
+ * `shell: null` opens /tv the way a computer's browser does when someone types it: it registers as a
+ * computer ("desktop"), not as the television.
  */
-export async function openTv(browser, base = baseUrl(), { query = '', size = SIZES.tv, ready = true, floor = true, name = '' } = {}) {
-  const opened = await open(browser, `${base}/tv${query ? `?${query}` : ''}`, { viewport: size, floor, name: name || `tv${query ? `?${query}` : ''}` })
+export async function openTv(browser, base = baseUrl(), { query = '', size = SIZES.tv, ready = true, floor = true, name = '', shell = 'test' } = {}) {
+  const opened = await open(browser, tvAddress(base, query, { shell }), { viewport: size, floor, name: name || `tv${query ? `?${query}` : ''}` })
   if (ready) await waitForStage(opened)
   return opened
 }

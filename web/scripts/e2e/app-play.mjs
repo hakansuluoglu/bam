@@ -147,7 +147,7 @@ async function checkSize(browser, base, kind) {
   expect(/^live:/.test(myKey), `the relay holds this player's channel (${myKey})`)
 
   // --- 2. the television takes it; this player never takes it back by itself ----------------------
-  const tv = await openLocal(browser, base, '/tv', { size: SIZES.tv })
+  const tv = await openLocal(browser, base, '/tv?shell=test', { size: SIZES.tv })
   await tv.page.waitForFunction(() => document.querySelectorAll('#stage *').length > 2, null, { timeout: 30000 })
   const tvId = await deviceId(tv.page, 'tv')
   await tv.page.waitForTimeout(800)

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { playhead, runningTime } from '../../../shared/format'
 import { containerName, playableHere } from '../../../shared/playable'
 import type { ContinueItem, Episode, Group, Season, Series, SeriesDetail } from '../../../shared/types'
-import { api, nav, player, playEpisodeHere, session, useOnAir, useServerEvent, video, words, type AppScreenProps } from '../../core'
+import { api, capitalised, nav, player, playEpisodeHere, selfPlace, session, useOnAir, useServerEvent, video, words, type AppScreenProps } from '../../core'
 import { Button, GroupRow, ListHead, ListNote, TvButton } from '../../ui'
 import {
   ContinueRow, Facts, LibraryHead, cannotOpen, ListSwitch, LoadError, PagedList, Poster, SeriesRowWithPoster, ratingText, takeEpisodeToShow, useKept,
@@ -220,7 +220,7 @@ function Band({ series, next, resume }: { series: SeriesDetail; next: Pick | nul
                 if (other) player.restart()
               }}
             >
-              {resume ? 'Kaldığın yerden izle' : session.kind === 'phone' ? 'Bu telefonda izle' : 'Bu bilgisayarda izle'}
+              {resume ? 'Kaldığın yerden izle' : `${capitalised(selfPlace(session.kind))} izle`}
             </Button>
           ) : (
             <p className="film-line">
@@ -311,7 +311,7 @@ function EpisodeRow({ episode, series, season, resume, confirmed, focus }: Episo
         <button
           type="button"
           className="series-ep-main"
-          aria-label={`${episode.episode}. bölüm, ${session.kind === 'phone' ? 'bu telefonda' : 'bu bilgisayarda'} izle`}
+          aria-label={`${episode.episode}. bölüm, ${selfPlace(session.kind)} izle`}
           onClick={() => {
             playEpisodeHere(episode, show, season, resume)
             if (confirmed) player.restart()

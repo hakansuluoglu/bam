@@ -6,7 +6,7 @@
 // The television page is opened once so it has a device id, then closed (the browser profile, and
 // so the saved id, stays), as a television keeps its id between launches. `launch: false`: the
 // server must never try to start a real television app from a test.
-import { api, deviceId, expect, launch, openTv, run, watchPage } from './lib.mjs'
+import { api, deviceId, expect, launch, openTv, run, tvAddress, watchPage } from './lib.mjs'
 import { deviceOf, noConsoleErrors } from './gate-lib.mjs'
 import { pictureMoves, playerState, until } from './tv-player-lib.mjs'
 
@@ -28,7 +28,7 @@ run('G2 a request made while the app was closed plays when it opens', async ({ b
   const opened = Date.now()
   const page = await tv.context.newPage()
   watchPage(page, 'tv (opened again)')
-  await page.goto(`${base}/tv`, { waitUntil: 'load' })
+  await page.goto(tvAddress(base), { waitUntil: 'load' })
   const moved = await pictureMoves(page, { seconds: 0.5, timeout: 15000 })
   expect(moved >= 0, `the picture advanced with no key pressed, ${Date.now() - opened} ms after the page opened`)
   const s = await until(() => playerState(page), (x) => !!x && x.state === 'playing', { what: 'playing', timeout: 5000 })

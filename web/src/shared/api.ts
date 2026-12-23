@@ -1,5 +1,5 @@
 // One function for every endpoint in docs/api.md. No state, no caching: screens decide what to keep.
-import { get, post } from './http'
+import { get, post, type RequestOptions } from './http'
 import type {
   CatalogKind, Channel, ChannelDetail, ControlRequest, ControlResponse, Device, Group, Home, ListQuery, Movie, Page,
   PlaybackState, PlayRequest, PlayResponse, Programme, RegisterResult, RelayStatus, SearchResult, Series, SeriesDetail,
@@ -48,8 +48,8 @@ export const api = {
   registerDevice: (body: { id?: string; kind: DeviceKind; name?: string }): Promise<RegisterResult> =>
     post('/api/devices/register', body),
   devices: (): Promise<Device[]> => get<{ devices: Device[] }>('/api/devices').then((r) => r.devices),
-  reportState: (deviceId: string, state: PlaybackState): Promise<{ ok: true }> =>
-    post(`/api/devices/${encodeURIComponent(deviceId)}/state`, state),
+  reportState: (deviceId: string, state: PlaybackState, options?: RequestOptions): Promise<{ ok: true }> =>
+    post(`/api/devices/${encodeURIComponent(deviceId)}/state`, state, options),
   /** "The play command arrived": the server stops trying to start the television app for it. */
   ackCommand: (deviceId: string, commandId: string): Promise<{ ok: true }> =>
     post(`/api/devices/${encodeURIComponent(deviceId)}/ack`, { command: commandId }),

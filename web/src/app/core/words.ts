@@ -1,6 +1,7 @@
 // Sentences of the phone and desktop app that more than one of its screens says (DESIGN.md 9,
 // "Phone"). Where a sentence names a screen, it is built from the device the server knows, so a
 // television the household renamed, a second phone or a computer is named correctly.
+import { env } from '../../shared/env'
 import type { Device, DeviceKind, PlayItem } from '../../shared/types'
 
 /** The names the server gives a screen that has not been named. */
@@ -19,9 +20,9 @@ export function capitalised(text: string): string {
   return text ? text.charAt(0).toLocaleUpperCase('tr') + text.slice(1) : text
 }
 
-/** This screen in a sentence: "bu telefonda" or "bu bilgisayarda". */
+/** This screen in a sentence: "bu telefonda", "bu bilgisayarda"; an iPad (a desktop to the server) "bu iPad'de". */
 export function selfPlace(kind: DeviceKind): string {
-  return kind === 'phone' ? 'bu telefonda' : 'bu bilgisayarda'
+  return kind === 'phone' ? 'bu telefonda' : env.ipad ? "bu iPad'de" : 'bu bilgisayarda'
 }
 
 /** What a play item is called on screen: "BeIN Spor 1 RAW"; the label "Standart" is not said. */
@@ -40,7 +41,7 @@ export const words = {
   clearSearch: 'Aramayı temizle',
   retry: 'Yeniden dene',
   version: (label: string) => `Sürüm: ${label}`,
-  takeHere: (kind: DeviceKind) => (kind === 'phone' ? 'Telefona al' : 'Bilgisayara al'),
+  takeHere: (kind: DeviceKind) => (kind === 'phone' ? 'Telefona al' : env.ipad ? "iPad'e al" : 'Bilgisayara al'),
   /** The plate's where line: "Televizyonda açık", "Bu telefonda açık". */
   whereOnAir: (device: Pick<Device, 'name' | 'kind'>, here: boolean, selfKind: DeviceKind, status: string) => {
     const place = here ? selfPlace(selfKind) : placeOf(device)
@@ -50,7 +51,7 @@ export const words = {
   },
   /** The rule sentence under the plate's name (DESIGN.md 9): who has the one connection and what a start here does. */
   rule: (device: Pick<Device, 'name' | 'kind'>, here: boolean, selfKind: DeviceKind) => {
-    const self = selfKind === 'phone' ? 'Telefonda' : 'Bilgisayarda'
+    const self = selfKind === 'phone' ? 'Telefonda' : env.ipad ? "iPad'de" : 'Bilgisayarda'
     if (here) return `Tek bağlantımız var, şu an ${selfPlace(selfKind)}. Televizyonda açarsan burada kapanır.`
     if (device.kind === 'tv' && placeOf(device) === 'televizyonda') {
       return `Tek bağlantımız var, şu an televizyonda. ${self} açarsan televizyonda kapanır.`
