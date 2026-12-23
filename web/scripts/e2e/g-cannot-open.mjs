@@ -90,8 +90,9 @@ run('Cannot open: a film or channel that cannot open ends in a message, not endl
   expect(/^Tamam\s*yeniden dene$/.test(hint), `with what Tamam does: "${hint}"`)
   expect(requests.length <= 4, `a few attempts, then none (${requests.length} requests for the film)`)
   const count = requests.length
-  await tv.page.waitForTimeout(6000)
-  expect(requests.length === count, 'no further attempt while the sentence shows')
+  // Longer than the next step of the back-off (8 s): a retry left running would ask again.
+  await tv.page.waitForTimeout(20000)
+  expect(requests.length === count, `no further attempt in 20 s while the sentence shows (${requests.length - count} more)`)
   const reported = await deviceOf(base, id)
   expect(!!reported && !!reported.state && reported.state.status === 'error', `phones see the television's error, not "Açılıyor" (${reported && reported.state && reported.state.status})`)
 

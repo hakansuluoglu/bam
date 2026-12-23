@@ -13,7 +13,8 @@
 //     token; only a deliberate start makes a new one. A film reloads where it was.
 //   * A start that never shows a picture ends in a sentence, not in "Açılıyor" for ever: a film
 //     after a few attempts (the server's own answer read with a two-byte request), a channel when
-//     every version is dead, or when this set cannot play any version the server delivers.
+//     every version is dead, or when this set cannot play any version the server delivers. A play
+//     that showed a picture once (also before the app was hidden) stops only on the server's answer.
 //   * Taken: a `taken` event about this channel, or a check before a retry, that says this token
 //     lost the connection stops everything; nothing retries until the viewer asks (`restart`).
 //
@@ -93,6 +94,10 @@ interface Play {
   asked: PlayItem
   /** Live: one version asked for by its own address (/live/e) after this set could not play another; null: the channel's address. */
   entry: number | null
+  /** Live: versions asked for by their own address that failed at the server; this start does not ask them again. */
+  skip: Record<number, boolean>
+  /** Live: whether the server delivered what this start asks for at the last check; null before the first check of an address. */
+  delivered: boolean | null
   /** Failures without a picture since the last picture, on this version and engine (films: attempts and refused requests). */
   coldFails: number
   /** Films: attempts the server served while the element said it cannot decode them. */
@@ -112,8 +117,10 @@ interface Play {
   /** Failures in a row, for the back-off. */
   retries: number
   reloads: number
-  /** The first picture of this start has been seen. */
+  /** The first picture of this start (or, after the app was hidden, of this attempt to resume it) has been seen. */
   everPlayed: boolean
+  /** A picture of this start has been seen at least once, before or after a hide: it stops only on the server's answer. */
+  shownOnce: boolean
   /** When the current attach showed its first picture; 0 before. */
   firstFrameAt: number
   earlyNativeFails: number
@@ -301,9 +308,9 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     if (!live) rememberFile(item)
     const choice = live ? chooseEngine(item) : { engine: 'native' as LiveEngine, reason: 'auto' as Play['reason'] }
     const p: Play = {
-      item, asked: item, entry: null, coldFails: 0, undecodable: 0, unanswered: 0, elementError: 0,
+      item, asked: item, entry: null, skip: {}, delivered: null, coldFails: 0, undecodable: 0, unanswered: 0, elementError: 0,
       token: newPlayToken(), origin, groupId, live, channel,
-      engine: choice.engine, reason: choice.reason, retries: 0, reloads: 0, everPlayed: false, firstFrameAt: 0,
+      engine: choice.engine, reason: choice.reason, retries: 0, reloads: 0, everPlayed: false, shownOnce: false, firstFrameAt: 0,
       earlyNativeFails: 0, coldNativeFails: 0, failing: false, streamEnded: false,
       resumeAt: live ? 0 : item.position || 0, lastPosition: live ? 0 : item.position || 0, duration: 0,
       userPaused: false, pauseKicked: false, deliberate: true,
@@ -471,6 +478,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     p.coldFails = 0
     p.undecodable = 0
     p.unanswered = 0
+    p.shownOnce = true
     const engine = attachment.kind
     if (!p.everPlayed) {
       p.everPlayed = true
@@ -610,13 +618,14 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
    * A film failed without a picture. A <video> cannot read the server's answer, so the same address
    * is asked for two bytes with the same token: taken, gone, the server's disk, the provider refusing,
    * or served (then this set could not play what it got). Only a start that never showed a picture
-   * gives up after a few attempts; a film that played keeps trying, as live does.
+   * gives up after a few attempts; a film that played keeps trying, as live does, also when it was
+   * hidden and shown again (a set woken before its network is back, the server restarting meanwhile).
    */
   const retryFilm = (p: Play, mine: number) => {
     probeFile(streamUrl(p.item, p.token, 'file'), PROBE_MS).then((answer) => {
       if (play !== p || epoch !== mine) return
       const body = (answer.body && typeof answer.body === 'object' ? answer.body : {}) as { error?: unknown; by?: unknown }
-      const cold = !p.everPlayed
+      const cold = !p.shownOnce
       if (answer.status === 0) {
         // The server does not answer (it restarts, the network is back in a moment): patience.
         p.unanswered += 1
@@ -650,13 +659,18 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
   }
 
   /**
-   * A live start that never showed a picture failed. The server answers 502/404 only after every
-   * version failed; a <video> cannot read that status, so the versions' resting marks tell instead.
-   * When the server delivers a version and this set still shows nothing, the next version is tried
-   * by its own address; when none is left, this set cannot play the channel.
+   * A live start failed before its first picture (or before its first picture since the app was
+   * shown again). On the channel's address the server answers 502/404 only after every version
+   * failed; a <video> cannot read that status, so the versions' resting marks tell instead. When the
+   * server delivers a version and this set still shows nothing, the next version is tried by its own
+   * address; a version asked for that way and failing at the server is passed over too. When none is
+   * left, this set cannot play the channel (or every version is dead). A play that showed a picture
+   * once stops only on the server's answer: dead, or every version resting.
    */
   const retryLiveStart = (p: Play, status: number, mine: number) => {
-    if (status === 502 || status === 404) {
+    // On the channel's address a 502/404 means every version failed; on one version's own address, only that one.
+    const refused = status === 502 || status === 404
+    if (refused && p.entry === null) {
       enterFailed(p, DEAD)
       return
     }
@@ -670,22 +684,36 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
         }
         // Twice no picture from the television's own player: mpegts.js, where it may run, counts afresh.
         if (p.coldNativeFails >= 2 && toMse(p, false)) p.coldFails = 0
-        // What the server delivers for this channel right now: the stream itself is fine there.
+        // What the server delivers for this channel right now, and whether it is what this start asks for.
         const held = channel.playing && channel.playing.state === 'live' ? Number(channel.playing.key) : null
-        const failedOn = p.entry !== null ? p.entry : held
-        if (held !== null && failedOn !== null && (p.coldFails >= VERSION_COLD_LIMIT || badVersions[failedOn])) {
-          badVersions[failedOn] = true
-          const next = channel.variants.filter((v) => !badVersions[v.id] && !v.resting)[0]
+        const delivering = held !== null && (p.entry === null || held === p.entry)
+        // An attempt made while the server delivered nothing (a provider slow to start) says nothing
+        // about the version the server delivers now: its count starts here.
+        if (delivering && p.delivered === false) p.coldFails = 0
+        p.delivered = delivering
+        const cold = !p.shownOnce
+        // The version asked for by its own address failed at the server: refused, put to rest, or (a
+        // start that never showed a picture) twice nothing delivered.
+        const entryFailed = p.entry !== null &&
+          (refused || channel.variants.some((v) => v.id === p.entry && v.resting) || (cold && !delivering && p.coldFails >= VERSION_COLD_LIMIT))
+        // The server delivers it and this set shows no picture: twice, or once for a version already known.
+        const unplayable = cold && delivering && held !== null && (p.coldFails >= VERSION_COLD_LIMIT || !!badVersions[held])
+        if (entryFailed || unplayable) {
+          if (entryFailed && p.entry !== null) p.skip[p.entry] = true
+          else if (held !== null) badVersions[held] = true
+          const next = channel.variants.filter((v) => !badVersions[v.id] && !p.skip[v.id] && !v.resting)[0]
           if (!next) {
+            const cannot = channel.variants.some((v) => badVersions[v.id])
             // Tamam tries every version again.
             for (const v of channel.variants) delete badVersions[v.id]
-            enterFailed(p, UNPLAYABLE)
+            enterFailed(p, cannot ? UNPLAYABLE : DEAD)
             return
           }
           p.entry = next.id
+          p.delivered = null
           p.coldFails = 0
           p.retries = 0
-        } else if (held === null && p.coldFails >= LIVE_COLD_LIMIT) {
+        } else if (cold && held === null && p.entry === null && p.coldFails >= LIVE_COLD_LIMIT) {
           enterFailed(p, DEAD)
           return
         }
@@ -693,7 +721,9 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
       },
       (error: unknown) => {
         if (play !== p || epoch !== mine) return
-        if (p.coldFails >= LIVE_COLD_LIMIT) enterFailed(p, error instanceof OfflineError ? UNREACHABLE : DEAD)
+        // The server does not answer: a start that never showed a picture says so after a few
+        // attempts; one that played keeps trying until the server is back.
+        if (!p.shownOnce && p.coldFails >= LIVE_COLD_LIMIT) enterFailed(p, error instanceof OfflineError ? UNREACHABLE : DEAD)
         else attach(p)
       },
     )
@@ -923,11 +953,14 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     }
     const go = () => {
       if (suspended !== p || play) return
+      // "Opened in X s" is measured again; `shownOnce` stays, so a play that had a picture before
+      // the hide keeps trying however long the server or the network takes to come back.
       p.everPlayed = false
       p.retries = 0
       p.coldFails = 0
       p.undecodable = 0
       p.unanswered = 0
+      p.delivered = null
       restore({ state: 'starting', startedAt: Date.now() })
       attach(p)
     }
@@ -939,8 +972,11 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     // nobody watching (90 s after a voice request, 20 s after the last viewer). Someone else has the
     // connection when this token was taken, when a live stream has a viewer (ours ended on hiding),
     // when another screen says it is playing, opening or refilling something, or when another
-    // screen's film is still held (a paused film counts for the server's few minutes). Coming back
-    // to the very version another screen watches only joins it: that is no reason to stay away.
+    // screen's film is still held. The server counts a film as in use for 3 minutes after its last
+    // request, whether its screen paused or stopped it, and for that long it also refuses this
+    // screen's old token: staying away says what the server would (a paused phone gone to sleep sends
+    // no report, so reports cannot tell the two apart). Coming back to the very version another
+    // screen watches only joins it: that is no reason to stay away.
     Promise.all([api.streamCheck(p.token), api.relayStatus().then((status) => status, () => null)]).then(
       ([check, status]) => {
         if (suspended !== p || play) return
