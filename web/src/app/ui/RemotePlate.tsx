@@ -19,21 +19,49 @@ import { VersionFacts } from './Rows'
 import { Sheet } from './Sheet'
 import './ui.css'
 
+/** A screen's reported status while something is on there. */
+const ON_THERE = ['loading', 'playing', 'buffering', 'paused']
+/** How long "Telefona al" waits for the first picture here before it leaves the other screen alone. */
+const TAKE_WAIT_MS = 30000
+/** Ends the wait of the last "Telefona al" (a new tap replaces it). */
+let endTakeWait: (() => void) | null = null
+
 /**
  * "Telefona al": plays here what another screen has on, then stops that screen. The same channel on
  * two screens shares the one connection, so without the stop the television would go on playing
  * although the plate's rule said it closes there. The start comes first and stays inside the tap
- * (an iPhone starts video only within a touch); the stop is sent only when this device really
- * plays it now (not for a film it cannot open, and not when it waits for a confirming tap).
+ * (an iPhone starts video only within a touch). The stop waits for the first picture here: when the
+ * start fails, is taken, is stopped, turns to something else or shows nothing for 30 s, the other
+ * screen keeps playing. A start waiting for a confirming tap (idle with the item) keeps the wait.
  */
 function takeFromThere(onAir: OnAir): void {
   takeHere(onAir)
-  const now = player.getSnapshot()
-  const playsHere = now.state === 'starting' || now.state === 'playing' || now.state === 'buffering'
-  if (!playsHere || !now.item || itemKey(now.item) !== itemKey(onAir.item)) return
+  if (endTakeWait) endTakeWait()
   const there = onAir.device
+  const key = itemKey(onAir.item)
   if (there.id === session.deviceId()) return
-  session.control('stop', { device: there.id }).catch(() => {})
+  let unsubscribe = () => {}
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const end = () => {
+    if (timer) clearTimeout(timer)
+    unsubscribe()
+    if (endTakeWait === end) endTakeWait = null
+  }
+  const check = () => {
+    const now = player.getSnapshot()
+    if (!now.item || itemKey(now.item) !== key || now.state === 'failed' || now.state === 'taken') return end()
+    if (now.state !== 'playing' || now.paused) return
+    end()
+    // Only while that screen still has this on: one that moved on or lost it meanwhile stays as it is.
+    const still = session.state.get().devices.filter((device) => device.id === there.id)[0]
+    const state = still && still.state
+    if (!state || ON_THERE.indexOf(state.status) < 0 || itemKey(state.item) !== key) return
+    session.control('stop', { device: there.id }).catch(() => {})
+  }
+  endTakeWait = end
+  timer = setTimeout(end, TAKE_WAIT_MS)
+  unsubscribe = player.subscribe(check)
+  check()
 }
 
 /** The band with one sentence on it (and at most one action). */
