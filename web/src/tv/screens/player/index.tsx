@@ -48,7 +48,8 @@ function takenLine(by: StreamRef | null, devices: Device[], selfId: string | nul
   if (taker && taker.kind === 'phone') return copy.takenByPhone
   const item = taker && taker.state ? taker.state.item : null
   const generic = !by || !by.name || by.kind === 'episode' || by.name === 'Film' || /^\d+$/.test(by.name)
-  const name = item && generic ? titleOf(item) : by ? by.name : ''
+  // A generic word alone ("Bölüm") says nothing: the plain sentence until the taker's report arrives.
+  const name = generic ? (item ? titleOf(item) : '') : by ? by.name : ''
   return name ? copy.takenElsewhere(name) : playerCopy.takenSomewhere
 }
 

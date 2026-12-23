@@ -21,7 +21,7 @@
 // still loading. It gets the element and the session as arguments and the rest from web/src/shared.
 import { api } from '../../shared/api'
 import { env } from '../../shared/env'
-import { post } from '../../shared/http'
+import { OfflineError, post } from '../../shared/http'
 import {
   IDLE_SNAPSHOT, ZERO_PROGRESS, originOfCommand, type PlayChannelOptions, type PlayerApi, type PlayerProgress,
   type PlayerSnapshot, type PlayOrigin,
@@ -81,6 +81,7 @@ const REPORT_WAIT_MS = 1500
 
 const UNPLAYABLE = 'Bu yayın bu ekranda açılamıyor'
 const DEAD = 'Bu kanal şu an açılmıyor'
+const UNREACHABLE = 'Sunucuya ulaşılamıyor'
 const filmDead = (item: PlayItem) => (item.kind === 'episode' ? 'Bu bölüm şu an açılmıyor' : 'Bu film şu an açılmıyor')
 const filmUnplayable = (item: PlayItem) => (item.kind === 'episode' ? 'Bu bölüm bu ekranda açılamıyor' : 'Bu film bu ekranda açılamıyor')
 /** Another screen with this status has something on air. A pause does not hold the television back for ever. */
@@ -96,6 +97,8 @@ interface Play {
   coldFails: number
   /** Films: attempts the server served while the element said it cannot decode them. */
   undecodable: number
+  /** Films: two-byte requests in a row the server did not answer. */
+  unanswered: number
   /** The element's error code (MEDIA_ERR_*) of the current attach; 0 when none. */
   elementError: number
   token: string
@@ -298,7 +301,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     if (!live) rememberFile(item)
     const choice = live ? chooseEngine(item) : { engine: 'native' as LiveEngine, reason: 'auto' as Play['reason'] }
     const p: Play = {
-      item, asked: item, entry: null, coldFails: 0, undecodable: 0, elementError: 0,
+      item, asked: item, entry: null, coldFails: 0, undecodable: 0, unanswered: 0, elementError: 0,
       token: newPlayToken(), origin, groupId, live, channel,
       engine: choice.engine, reason: choice.reason, retries: 0, reloads: 0, everPlayed: false, firstFrameAt: 0,
       earlyNativeFails: 0, coldNativeFails: 0, failing: false, streamEnded: false,
@@ -467,6 +470,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     lastProgressTime = video.currentTime
     p.coldFails = 0
     p.undecodable = 0
+    p.unanswered = 0
     const engine = attachment.kind
     if (!p.everPlayed) {
       p.everPlayed = true
@@ -605,12 +609,22 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
   /**
    * A film failed without a picture. A <video> cannot read the server's answer, so the same address
    * is asked for two bytes with the same token: taken, gone, the server's disk, the provider refusing,
-   * or served (then this set could not play what it got).
+   * or served (then this set could not play what it got). Only a start that never showed a picture
+   * gives up after a few attempts; a film that played keeps trying, as live does.
    */
   const retryFilm = (p: Play, mine: number) => {
     probeFile(streamUrl(p.item, p.token, 'file'), PROBE_MS).then((answer) => {
       if (play !== p || epoch !== mine) return
       const body = (answer.body && typeof answer.body === 'object' ? answer.body : {}) as { error?: unknown; by?: unknown }
+      const cold = !p.everPlayed
+      if (answer.status === 0) {
+        // The server does not answer (it restarts, the network is back in a moment): patience.
+        p.unanswered += 1
+        if (cold && p.unanswered >= LIVE_COLD_LIMIT) enterFailed(p, UNREACHABLE)
+        else later(p, 0, true)
+        return
+      }
+      p.unanswered = 0
       if (answer.status === 409) {
         enterTaken(p, body.by && typeof body.by === 'object' ? (body.by as StreamRef) : null)
         return
@@ -623,18 +637,15 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
       if (answer.status >= 200 && answer.status < 300) {
         // The server has it. An element that said it cannot decode it, twice, before any picture.
         if (p.elementError === 3 || p.elementError === 4) p.undecodable += 1
-        if (!p.everPlayed && p.undecodable >= 2) enterFailed(p, filmUnplayable(p.item))
-        else if (p.coldFails >= FILM_COLD_LIMIT) enterFailed(p, filmDead(p.item))
+        if (cold && p.undecodable >= 2) enterFailed(p, filmUnplayable(p.item))
+        else if (cold && p.coldFails >= FILM_COLD_LIMIT) enterFailed(p, filmDead(p.item))
         else attach(p)
         return
       }
-      // Refused (the provider has no working copy), or no answer: one more attempt without a picture.
+      // Refused (the provider has no working copy): one more attempt without a picture.
       p.coldFails += 1
-      if (p.coldFails >= FILM_COLD_LIMIT) {
-        enterFailed(p, filmDead(p.item))
-        return
-      }
-      later(p, 0, true)
+      if (cold && p.coldFails >= FILM_COLD_LIMIT) enterFailed(p, filmDead(p.item))
+      else later(p, 0, true)
     })
   }
 
@@ -680,9 +691,9 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
         }
         attach(p)
       },
-      () => {
+      (error: unknown) => {
         if (play !== p || epoch !== mine) return
-        if (p.coldFails >= LIVE_COLD_LIMIT) enterFailed(p, DEAD)
+        if (p.coldFails >= LIVE_COLD_LIMIT) enterFailed(p, error instanceof OfflineError ? UNREACHABLE : DEAD)
         else attach(p)
       },
     )
@@ -916,6 +927,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
       p.retries = 0
       p.coldFails = 0
       p.undecodable = 0
+      p.unanswered = 0
       restore({ state: 'starting', startedAt: Date.now() })
       attach(p)
     }

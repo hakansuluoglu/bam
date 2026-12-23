@@ -10,9 +10,12 @@
 //      try a few times, and say "Bu film şu an açılmıyor" with "Tamam yeniden dene".
 //   2. Tamam tries again; this time the server answers 507 with its own sentence (its disk is full):
 //      no retry changes that, so the sentence shows at once.
-//   3. A channel the server delivers but of which this set shows no picture (here: bytes that are no
-//      video, on every version): after each version failed, "Bu yayın bu ekranda açılamıyor". The
-//      channel is one with at most two versions, picked at run time.
+//   3. Tamam again; now the server serves bytes that are no video: twice no picture although the
+//      server served it, so "Bu film bu ekranda açılamıyor".
+//   4. A channel the server delivers but of which this set shows no picture (here: bytes that are no
+//      video, on every version): the player tries the channel's other version by its own address
+//      (/live/e/<version>), then says "Bu yayın bu ekranda açılamıyor". The channel is one with two
+//      versions (one when the catalogue has none with two), picked at run time.
 // The page's console lines for the refusals this gate makes itself are left out of the check; any
 // other console error still fails it.
 import { api, deviceId, expect, launch, openTv, press, run } from './lib.mjs'
@@ -28,15 +31,25 @@ function forgetDesigned(opened, path, statuses) {
   opened.unexpected.splice(0, opened.unexpected.length, ...kept)
 }
 
-/** A channel with one or two versions, all working (no "404" dead entries of the demo), none resting. */
+/** A channel with two versions (else one), all working (no "404" dead entries of the demo), none resting. */
 async function smallChannel(base) {
   const groups = (await api(base, '/api/groups?kind=live')).body.groups.filter((g) => !g.hidden && !g.abroad)
+  let single = null
   for (const g of groups) {
     const items = (await api(base, `/api/channels?group=${encodeURIComponent(g.id)}&limit=60`)).body.items
-    const found = items.find((c) => c.variants.length >= 1 && c.variants.length <= 2 && c.variants.every((v) => !v.resting && !String(v.id).endsWith('404')))
-    if (found) return found
+    const fine = items.filter((c) => c.variants.every((v) => !v.resting && !String(v.id).endsWith('404')))
+    const two = fine.find((c) => c.variants.length === 2)
+    if (two) return two
+    if (!single) single = fine.find((c) => c.variants.length === 1) || null
   }
-  return null
+  return single
+}
+
+/** Bytes that are no video at all. */
+function noise(size) {
+  const bytes = Buffer.alloc(size)
+  for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 7919) % 251
+  return bytes
 }
 
 /** The states the player screen went through, until `done` or the timeout. */
@@ -88,24 +101,39 @@ run('Cannot open: a film or channel that cannot open ends in a message, not endl
   const again = await watchStates(tv.page, (s) => s.state === 'failed' && s.row !== 'Bu film şu an açılmıyor', 30000)
   console.log(`  ..  after Tamam: ${again.seen.join(' > ')}`)
   expect(again.ms >= 0 && again.value.row === 'Film bu sunucunun diskine yazılamıyor', `Tamam tried again and the server's sentence shows (${again.ms} ms): "${again.value && again.value.row}"`)
+
+  // --- 3. Tamam again; the server serves bytes this set cannot play ---
+  refusal = { status: 200, contentType: 'video/mp4', body: noise(64 * 1024) }
+  await press(tv.page, 'Enter')
+  const garbled = await watchStates(tv.page, (s) => s.state === 'failed' && s.row !== 'Film bu sunucunun diskine yazılamıyor', 60000)
+  console.log(`  ..  served but not playable: ${garbled.seen.join(' > ')}`)
+  expect(garbled.ms >= 0 && garbled.value.row === 'Bu film bu ekranda açılamıyor', `served twice without a picture: "${garbled.value && garbled.value.row}" (${garbled.ms} ms)`)
   forgetDesigned(tv, '/vod/', [502, 507])
   await tv.context.close()
 
-  // --- 3. a channel of which this set shows no picture ---
+  // --- 4. a channel of which this set shows no picture ---
   const channel = await smallChannel(base)
-  expect(!!channel, `a channel with at most two versions (${channel && channel.variants.length} versions)`)
+  expect(!!channel, `a channel with ${channel && channel.variants.length} version(s), all working`)
   // A desktop browser plays live through mpegts.js, which never runs on Chromium 53: no floor here.
   const tv2 = await openTv(browser, base, { floor: false, name: 'tv channel' })
-  const noise = Buffer.alloc(256 * 1024)
-  for (let i = 0; i < noise.length; i++) noise[i] = (i * 7919) % 251
-  await tv2.context.route((url) => /^\/live\//.test(url.pathname), (route) => route.fulfill({ status: 200, contentType: 'video/mp2t', body: noise }))
+  const asked = []
+  const junk = noise(256 * 1024)
+  await tv2.context.route((url) => /^\/live\//.test(url.pathname), (route) => {
+    asked.push(new URL(route.request().url()).pathname)
+    route.fulfill({ status: 200, contentType: 'video/mp2t', body: junk })
+  })
   const id2 = await deviceId(tv2.page, 'tv')
   await tv2.page.waitForTimeout(1000)
-  await playOn(base, id2, { channelId: channel.id })
+  const started = await playOn(base, id2, { channelId: channel.id })
   const live = await watchStates(tv2.page, (s) => s.state === 'failed', 90000)
-  console.log(`  ..  channel: ${live.seen.join(' > ')}`)
+  console.log(`  ..  channel: ${live.seen.join(' > ')}; stream requests ${asked.join(', ')}`)
   expect(live.ms >= 0, `the channel ends in the failed state (${live.ms} ms after the request), not in "Açılıyor"`)
   expect(live.value.row === 'Bu yayın bu ekranda açılamıyor', `the row says "${live.value.row}" (reloads ${live.value.reloads})`)
+  if (channel.variants.length === 2) {
+    // The server opened the version asked for; the player then moves on to the other one.
+    const other = channel.variants.find((v) => v.id !== started.playing.variantId)
+    expect(asked.some((path) => path === `/live/e/${other.id}.ts`), `the other version was tried by its own address (/live/e/${other.id}.ts)`)
+  }
   const hint2 = await tv2.page.evaluate(() => (document.querySelector('.hint') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim())
   expect(/^Tamam\s*yeniden dene$/.test(hint2), `with what Tamam does: "${hint2}"`)
   await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: id2 } })
