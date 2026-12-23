@@ -12,6 +12,8 @@ export interface Holder {
    * acquire() then rejects with Superseded instead of opening and closing a connection for nothing.
    */
   supersedable?: boolean
+  /** A request that was given up while it waited: at its turn it is dropped without pushing anybody out. */
+  signal?: AbortSignal
 }
 
 /** A newer request for another stream was already waiting when this one's turn came. */
@@ -61,6 +63,7 @@ export class UpstreamGate {
       }
     }
     const take = async () => {
+      if (holder.signal?.aborted) throw new Error(`${holder.key} was given up while it waited`)
       // Everything behind the first entry of the waiting list arrived after this request.
       const newer = this.pending.slice(1).filter((k) => k !== holder.key)
       if (holder.supersedable && newer.length > 0) throw new Superseded(newer[newer.length - 1])
