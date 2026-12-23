@@ -30,6 +30,7 @@ import type { ErrorData } from 'hls.js'
 import { api } from '../../shared/api'
 import { copy } from '../../shared/copy'
 import { env } from '../../shared/env'
+import { OfflineError } from '../../shared/http'
 import { playableHere } from '../../shared/playable'
 import {
   IDLE_SNAPSHOT, ZERO_PROGRESS, originOfCommand, type PlayChannelOptions, type PlayEngine, type PlayerApi, type PlayerProgress,
@@ -67,11 +68,31 @@ interface Run {
   lastMoveAt: number
   /** A person paused (films), or the browser refused to start without a touch. */
   wantPaused: boolean
+  /** When the element paused without anyone here asking (the lock screen, another app); 0 otherwise. */
+  pausedAt: number
   /** Films: where to put the playhead once the file's length is known (start, resume, reload). */
   seekTo: number | null
 }
 
 const filmDead = (item: PlayItem) => (item.kind === 'episode' ? 'Bu bölüm şu an açılmıyor' : 'Bu film şu an açılmıyor')
+
+/**
+ * A channel paused longer than this asks for a fresh playlist when it plays again (same token): the
+ * server stops a channel's packager 30 s after its last playlist request and starts it again from
+ * the first segment, which the old playlist session does not follow.
+ */
+const STALE_PAUSE_MS = 20000
+
+/**
+ * mayRetry (docs/api.md "Who gets the connection", rule 4), also saying whether the server answered
+ * at all: a check that cannot reach it means the server is out of reach, not that the channel is broken.
+ */
+function askServer(token: string): Promise<{ retry: boolean; by: StreamRef | null; reachable: boolean }> {
+  return api.streamCheck(token).then(
+    (check) => ({ retry: !check.taken, by: check.taken ? check.holding[0] ?? null : null, reachable: true }),
+    (error: unknown) => ({ retry: true, by: null, reachable: !(error instanceof OfflineError) }),
+  )
+}
 
 /** The live engine for this browser, or null when it has none. */
 function liveEngineFor(video: HTMLVideoElement): PlayEngine | null {
@@ -123,6 +144,8 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
   }
   const live = (r: Run) => r.item.kind === 'live'
   const current = (r: Run | null): r is Run => !!r && r === run && !r.over
+  /** The device says it has no network, or the event stream to the server is down. */
+  const serverGone = () => (typeof navigator !== 'undefined' && navigator.onLine === false) || !session.state.get().online
 
   const readProgress = () => {
     const r = run
@@ -229,6 +252,9 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
   /** Same token, same address: after a drop, a freeze or an error. Asks the server first. */
   const reconnect = (r: Run) => {
     if (!current(r) || r.reconnectTimer) return
+    // Nothing has played yet and the server is out of reach: say that now, not "this channel does
+    // not open" after three more tries. A picture that was there keeps reconnecting instead.
+    if (!r.everPlayed && serverGone()) return fail(r, copy.serverUnreachable)
     r.attempts += 1
     if (!r.everPlayed && r.attempts > 3) return fail(r, live(r) ? copy.channelDead : filmDead(r.item))
     if (live(r) && r.everPlayed) set({ state: 'buffering', error: copy.dropped })
@@ -236,8 +262,9 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     const delay = Math.min(15000, 2000 * Math.pow(2, r.attempts - 1))
     r.reconnectTimer = setTimeout(() => {
       r.reconnectTimer = null
-      mayRetry(r.token).then(({ retry, by }) => {
+      askServer(r.token).then(({ retry, by, reachable }) => {
         if (!current(r)) return
+        if (!reachable && !r.everPlayed) return fail(r, copy.serverUnreachable)
         if (!retry) return toTaken(r, by)
         if (r.hls) {
           try {
@@ -384,6 +411,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     if (!current(r) || video.ended || snapshot.paused || !video.paused) return
     if (snapshot.state !== 'playing' && snapshot.state !== 'buffering' && snapshot.state !== 'starting') return
     r.wantPaused = true
+    if (live(r)) r.pausedAt = Date.now()
     readProgress()
     set({ paused: true })
   })
@@ -391,6 +419,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     const r = run
     if (!current(r)) return
     r.wantPaused = false
+    r.pausedAt = 0
     r.lastMoveAt = Date.now()
     if (snapshot.paused) set({ paused: false })
   })
@@ -406,7 +435,25 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     const r = run
     // hls.js reports its own media errors; an element without a source has none to report.
     if (!current(r) || r.engine === 'hlsjs' || !video.error) return
-    if (live(r)) return reconnect(r)
+    if (live(r)) {
+      if (r.everPlayed || r.attempts > 0 || r.reconnectTimer) return reconnect(r)
+      // The first error before any picture. The element cannot read the server's 502, so the
+      // versions' resting marks tell whether the whole channel is dead (as on the television):
+      // then say so at once instead of asking the server to walk every version three more times.
+      api.channel(r.item.id).then(
+        (channel) => {
+          if (!current(r)) return
+          if (channel.variants.length && channel.variants.every((v) => v.resting)) return fail(r, copy.channelDead)
+          reconnect(r)
+        },
+        (error: unknown) => {
+          if (!current(r)) return
+          if (error instanceof OfflineError) return fail(r, copy.serverUnreachable)
+          reconnect(r)
+        },
+      )
+      return
+    }
     // A film: first ask whether another screen took it (its parts answer 409, which the element cannot read).
     mayRetry(r.token).then(({ retry, by }) => {
       if (!current(r)) return
@@ -416,13 +463,49 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     })
   })
 
-  // Back from the background: no freeze is counted for the time away, and live sound comes back.
+  /**
+   * Live after a pause nobody here asked for (live has no pause of its own here). A short pause just
+   * plays on; after a long one the old playlist session is stale, so the same address (same token)
+   * is loaded again. Inside a tap the new source is set and played at once (an iPhone starts video
+   * only within a touch) and the server is asked alongside; otherwise it is asked first. The pause
+   * stays on record until the picture really plays (the `play` event), so a start the browser
+   * refuses now still reloads when the start key is tapped later.
+   */
+  const wakeLive = (r: Run, inTap: boolean) => {
+    const stale = r.pausedAt > 0 && Date.now() - r.pausedAt > STALE_PAUSE_MS
+    r.wantPaused = false
+    r.lastMoveAt = Date.now()
+    if (!stale) return playVideo(r)
+    const reload = () => {
+      if (r.hls) {
+        try {
+          r.hls.destroy()
+        } catch {
+          // already gone
+        }
+        r.hls = null
+      }
+      r.lastMoveAt = Date.now()
+      load(r)
+    }
+    if (inTap) reload()
+    mayRetry(r.token).then(({ retry, by }) => {
+      if (!current(r)) return
+      if (!retry) return toTaken(r, by)
+      if (!inTap) reload()
+    })
+  }
+
+  // Back from the background: no freeze is counted for the time away, and live comes back by itself,
+  // also when the system paused it meanwhile (an iPhone does on the lock screen and in another app).
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => {
       const r = run
       if (!current(r) || document.hidden) return
       r.lastMoveAt = Date.now()
-      if (live(r) && video.paused && !snapshot.paused) playVideo(r)
+      if (!live(r) || !video.paused) return
+      if (r.pausedAt) wakeLive(r, false)
+      else if (!snapshot.paused) playVideo(r)
     })
   }
 
@@ -491,7 +574,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     const token = newPlayToken()
     const r: Run = {
       token, item, engine, url: streamUrl(item, token, item.kind === 'live' ? 'hls' : 'file'), hls: null, over: false, everPlayed: false,
-      firstPictureAt: 0, attempts: 0, reconnectTimer: null, mediaRecoveries: 0, lastTime: 0, lastMoveAt: Date.now(), wantPaused: false,
+      firstPictureAt: 0, attempts: 0, reconnectTimer: null, mediaRecoveries: 0, lastTime: 0, lastMoveAt: Date.now(), wantPaused: false, pausedAt: 0,
       seekTo: item.kind === 'live' ? null : item.position || 0,
     }
     run = r
@@ -502,6 +585,23 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     setMediaSession(item)
     load(r)
     ticker = setInterval(watch, 1000)
+  }
+
+  /**
+   * A tap on what already plays here (the same channel and version, the same film or episode) only
+   * goes back to it, as Tamam on the version already playing does on the television: no new start,
+   * no new token, no reload. A film asked from another place ("Baştan izle") moves there; a paused
+   * one plays on. Returns false when it is not the same, so the caller starts it.
+   */
+  const continueSame = (item: PlayItem, position: number | undefined): boolean => {
+    const r = run
+    if (!current(r) || (snapshot.state !== 'starting' && snapshot.state !== 'playing' && snapshot.state !== 'buffering')) return false
+    const same = r.item.kind === item.kind && String(r.item.id) === String(item.id) && (item.kind !== 'live' || r.item.variantId === item.variantId)
+    // The asked version did not open and another one plays instead: asking for it again tries again.
+    if (!same || (live(r) && snapshot.fallback)) return false
+    if (!live(r) && position !== undefined && Math.abs(position - progress.position) > 10) player.seek(position)
+    if (snapshot.paused) player.resume()
+    return true
   }
 
   // --- next and previous channel of the list the channel came from ---------------------------
@@ -529,18 +629,25 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     playChannel(channel, options: PlayChannelOptions = {}) {
       if (options.remember && options.variantId !== undefined) api.setPreferred(channel.id, options.variantId).catch(() => {})
       const groupId = options.groupId ?? null
+      const item = liveItem(channel, options.variantId)
+      if (continueSame(item, undefined)) return
       // A version picked while this screen already plays the channel needs no question.
       const switching = !!run && !run.over && run.item.kind === 'live' && run.item.id === channel.id
-      start(liveItem(channel, options.variantId), 'here', groupId, switching)
+      start(item, 'here', groupId, switching)
       if (groupId) listOf(groupId).catch(() => {})
     },
     playMovie(movie, options) {
-      start(movieItem(movie, options?.position), 'here', null, false)
+      const item = movieItem(movie, options?.position)
+      if (continueSame(item, options?.position)) return
+      start(item, 'here', null, false)
     },
     playEpisode(episode, series, season, options) {
-      start(episodeItem(episode, series, season, options?.position), 'here', null, false)
+      const item = episodeItem(episode, series, season, options?.position)
+      if (continueSame(item, options?.position)) return
+      start(item, 'here', null, false)
     },
     playItem(item, options) {
+      if (continueSame(item, item.position)) return
       start(item, options?.origin ?? 'here', options?.groupId ?? null, false)
     },
     stop() {
@@ -570,6 +677,11 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     resume() {
       const r = run
       if (!current(r) || (snapshot.state !== 'playing' && snapshot.state !== 'buffering' && snapshot.state !== 'starting')) return
+      if (live(r)) {
+        wakeLive(r, true)
+        if (snapshot.paused) set({ paused: false })
+        return
+      }
       r.wantPaused = false
       r.lastMoveAt = Date.now()
       if (!live(r) && video.ended) video.currentTime = 0

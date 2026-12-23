@@ -16,11 +16,11 @@ import type { PlayerSnapshot } from '../../../shared/player'
 import type { ChannelDetail, PlayItem, Programme, Variant } from '../../../shared/types'
 import {
   api, itemTitle, nav, openOnTv, player, sendHereToTv, session, toggleFavorite, useChannelDetail, useFavorite, useOnAir, usePlayer,
-  usePlayerProgress, useTv, useTvSend, video, words, type AppScreenProps,
+  usePlayerProgress, useSession, useTv, useTvSend, video, words, type AppScreenProps,
 } from '../../core'
 import {
-  Button, ChannelMark, ChevronLeftGlyph, Lamp, NextGlyph, PauseGlyph, PlayGlyph, PrevGlyph, Sheet, StarGlyph, StopGlyph, VersionFacts,
-  useFitStep,
+  Button, ChannelMark, ChevronLeftGlyph, Lamp, NextGlyph, PauseGlyph, PlayGlyph, PrevGlyph, Sheet, StarGlyph, StopGlyph, TvButton, VersionFacts,
+  takerName, useFitStep,
 } from '../../ui'
 import { AirPlayGlyph, BackTenGlyph, ExitFullscreenGlyph, ForwardTenGlyph, FullscreenGlyph, PipGlyph } from './glyphs'
 import { canFullscreen, canPip, showAirPlay, toggleFullscreen, togglePip, useAirPlay, useFullscreen, usePlayerLayout, type PlayerLayout } from './system'
@@ -613,8 +613,8 @@ function useSendToTv(item: PlayItem | null): { busy: boolean; send: () => void }
   return { busy, send }
 }
 
+/** The TV button gives way to lamp + "TV'de açık" when the television already has it: no second start there. */
 function TvOnly({ item }: { item: PlayItem }) {
-  const { busy, send } = useSendToTv(item)
   const what = item.kind === 'episode' ? 'Bu bölüm' : 'Bu film'
   const container = containerName(item.src)
   return (
@@ -624,9 +624,7 @@ function TvOnly({ item }: { item: PlayItem }) {
       title={`${what} yalnızca televizyonda açılır.`}
       sentence={cannotOpen(session.kind, container)}
     >
-      <Button kind="line" busy={busy} onClick={send}>
-        {busy ? words.opening : words.tvOpen}
-      </Button>
+      <TvButton target={{ item }} />
     </Decision>
   )
 }
@@ -655,9 +653,11 @@ function Hold({ item }: { item: PlayItem }) {
 function Taken({ snap }: { snap: PlayerSnapshot }) {
   const tv = useTv()
   const onAir = useOnAir()
+  // Re-rendered on every report: the screen that took it names what it started once its report arrives.
+  const { devices, device } = useSession()
   const by = snap.takenBy
   const tvHasIt = !!tv && tv.online && !!tv.state && !!tv.state.item && !!by && tv.state.item.kind === by.kind && String(tv.state.item.id) === String(by.id)
-  const title = tvHasIt || !by ? copy.takenByTv : copy.takenElsewhere(by.name)
+  const title = tvHasIt || !by ? copy.takenByTv : copy.takenElsewhere(takerName(by, devices, device ? device.id : null))
   const holder = onAir && !onAir.here ? onAir.device : tvHasIt && tv ? tv : null
   return (
     <Decision state="taken" item={snap.item} title={title} sentence={holder ? words.rule(holder, false, session.kind) : undefined}>
@@ -679,7 +679,8 @@ function Taken({ snap }: { snap: PlayerSnapshot }) {
 
 function Failed({ snap }: { snap: PlayerSnapshot }) {
   const item = snap.item!
-  const film = item.kind !== 'live'
+  // The server out of reach is no fault of the file, and the television cannot be asked either.
+  const film = item.kind !== 'live' && snap.error !== copy.serverUnreachable
   const { busy, send } = useSendToTv(film ? item : null)
   return (
     <Decision state="failed" item={item} title={snap.error || copy.channelDead} sentence={film ? `${selfWord()} bu dosyayı açamadı; televizyon açabilir.` : undefined}>

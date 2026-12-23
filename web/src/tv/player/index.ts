@@ -20,6 +20,7 @@
 //
 // Nothing in this directory may import from '../app': the player is created while the shell is
 // still loading. It gets the element and the session as arguments and the rest from web/src/shared.
+import { attachStageLive, stageCannotOpen, type StageAttachment } from '../../app/player/stage'
 import { api } from '../../shared/api'
 import { env } from '../../shared/env'
 import { OfflineError, post } from '../../shared/http'
@@ -143,6 +144,8 @@ interface Play {
 
 export function createPlayer(deps: PlayerDeps): PlayerApi {
   const { video, session } = deps
+  /** A desktop browser showing the television stage, not a set: it plays what the browser can (../../app/player/stage.ts). */
+  const onStage = session.kind !== 'tv'
 
   // --- state for screens ----------------------------------------------------------------------
 
@@ -176,7 +179,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
   let play: Play | null = null
   /** Released while the app was hidden; started again (same token) when it is visible. */
   let suspended: Play | null = null
-  let attachment: Attachment | null = null
+  let attachment: Attachment | StageAttachment | null = null
   /** Bumps on every attach and every teardown: events, callbacks and timers of an older one are ignored. */
   let attachId = 0
   let lastStartAt = 0
@@ -382,6 +385,11 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     }, p.live ? STARTUP_LIVE_MS : STARTUP_FILE_MS)
 
     if (!p.live) {
+      const refused = onStage ? stageCannotOpen(p.item, video) : null
+      if (refused) {
+        enterFailed(p, refused)
+        return
+      }
       attachment = attachFile(video, streamUrl(p.item, p.token, 'file'))
       playVideo(id)
       return
@@ -389,6 +397,16 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     // The channel's address lets the server fall back to another version; after this set failed on
     // the versions it delivered, one version by its own address (same token: a change of version after a failure).
     const liveUrl = (form: 'ts-native' | 'ts') => (p.entry !== null ? versionStreamUrl(p.entry, p.token, form) : streamUrl(p.item, p.token, form))
+    if (onStage && p.reason === 'auto') {
+      const stage = attachStageLive(video, streamUrl(p.item, p.token, 'hls'), {
+        play: () => playVideo(id),
+        fail: (reason, status) => failure(id, reason, status),
+      })
+      if (stage) {
+        attachment = stage
+        return
+      }
+    }
     if (p.engine === 'native') {
       const type = nativeLiveType()
       diag({ nativeType: type, transportApplied: plexApplies() })

@@ -588,6 +588,7 @@ Sentence case. `{}` marks a value. `[ ]` marks a key cap (6.10); the brackets ar
 | Hints, on-air channel | [Tamam] sürümler, [Geri] kapat (one version: [Geri] kapat) |
 | Hints, other channel | [Tamam] aç, [Geri] kapat |
 | Hints, versions view | [Tamam] aç, [Geri] kanallar |
+| Desktop stage, a film or episode this browser cannot open | Bu film yalnızca televizyonda açılır / Bu bölüm yalnızca televizyonda açılır |
 
 ### TV films
 
@@ -607,6 +608,8 @@ Sentence case. `{}` marks a value. `[ ]` marks a key cap (6.10); the brackets ar
 | Rule, TV has the connection | Tek bağlantımız var, şu an televizyonda. Telefonda açarsan televizyonda kapanır. |
 | Rule, phone has the connection | Tek bağlantımız var, şu an bu telefonda. Televizyonda açarsan burada kapanır. |
 | Buttons on plate | "Telefona al" and "Sürüm: {sürüm}" (when the phone has the connection: "TV'ye gönder" and "Sürüm: {sürüm}") |
+| Plate mark and name while it plays here (`aria-label`; a tap opens the player) | Görüntüyü aç |
+| Rule, a film on another screen this device cannot open (no "Telefona al") | Bu film telefonda açılmıyor; {yer} izleniyor. (an episode: "Bu bölüm"; on a computer: "bilgisayarda"; {yer}: "televizyonda", "Salon TV ekranında") |
 | Nothing playing | Şu an açık yayın yok |
 | Search placeholder | Kanal, film ya da dizi ara |
 | Search clear `aria-label` | Aramayı temizle |
@@ -639,7 +642,7 @@ Sentence case. `{}` marks a value. `[ ]` marks a key cap (6.10); the brackets ar
 | Favourite added / removed | {kanal} favorilere eklendi / {kanal} favorilerden çıkarıldı |
 | Film list added / removed | {film} listeme eklendi / {film} listemden çıkarıldı |
 | Preferred version dead, another opened | {istenen} açılmadı, {açılan} açıldı |
-| Phone took the stream (on TV) | Yayın telefona alındı |
+| Phone took the stream (on TV; also when "Telefona al" stops the TV once the phone shows the picture) | Yayın telefona alındı |
 | TV took the stream (on phone) | Yayın televizyona geçti |
 | Stream dropped, retrying | Yayın koptu, yeniden bağlanıyor |
 | Channel dead | Bu kanal şu an açılmıyor |

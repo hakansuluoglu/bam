@@ -2,20 +2,67 @@
 // where it is on, what it really is, the one-connection rule and the two actions. With nothing on
 // air the band carries a sentence instead, and so it does while the server is out of reach or a
 // command waits for the television to wake.
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type KeyboardEvent } from 'react'
 import { bitrate, measuredRate, playhead, resolution, runningTime } from '../../shared/format'
+import { playableHere } from '../../shared/playable'
 import type { OnAir } from '../../shared/session'
 import type { ChannelDetail, Variant } from '../../shared/types'
 import {
-  openOnTv, player, positionNow, retryConnection, reloadStatus, sendHereToTv, session, takeHere, useChannelDetail, useOffline,
-  useOnAir, useTvSend, words,
+  itemKey, nav, openOnTv, placeOf, player, positionNow, retryConnection, reloadStatus, sendHereToTv, session, takeHere, useChannelDetail,
+  useOffline, useOnAir, useTvSend, video, words,
 } from '../core'
 import { Button, Lamp } from './Button'
 import { ChannelMark } from './ChannelMark'
 import { useFitStep } from './fit'
+import { notHere, showPicture } from './onAirWords'
 import { VersionFacts } from './Rows'
 import { Sheet } from './Sheet'
 import './ui.css'
+
+/** A screen's reported status while something is on there. */
+const ON_THERE = ['loading', 'playing', 'buffering', 'paused']
+/** How long "Telefona al" waits for the first picture here before it leaves the other screen alone. */
+const TAKE_WAIT_MS = 30000
+/** Ends the wait of the last "Telefona al" (a new tap replaces it). */
+let endTakeWait: (() => void) | null = null
+
+/**
+ * "Telefona al": plays here what another screen has on, then stops that screen. The same channel on
+ * two screens shares the one connection, so without the stop the television would go on playing
+ * although the plate's rule said it closes there. The start comes first and stays inside the tap
+ * (an iPhone starts video only within a touch). The stop waits for the first picture here: when the
+ * start fails, is taken, is stopped, turns to something else or shows nothing for 30 s, the other
+ * screen keeps playing. A start waiting for a confirming tap (idle with the item) keeps the wait.
+ */
+function takeFromThere(onAir: OnAir): void {
+  takeHere(onAir)
+  if (endTakeWait) endTakeWait()
+  const there = onAir.device
+  const key = itemKey(onAir.item)
+  if (there.id === session.deviceId()) return
+  let unsubscribe = () => {}
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const end = () => {
+    if (timer) clearTimeout(timer)
+    unsubscribe()
+    if (endTakeWait === end) endTakeWait = null
+  }
+  const check = () => {
+    const now = player.getSnapshot()
+    if (!now.item || itemKey(now.item) !== key || now.state === 'failed' || now.state === 'taken') return end()
+    if (now.state !== 'playing' || now.paused) return
+    end()
+    // Only while that screen still has this on: one that moved on or lost it meanwhile stays as it is.
+    const still = session.state.get().devices.filter((device) => device.id === there.id)[0]
+    const state = still && still.state
+    if (!state || ON_THERE.indexOf(state.status) < 0 || itemKey(state.item) !== key) return
+    session.control('stop', { device: there.id }).catch(() => {})
+  }
+  endTakeWait = end
+  timer = setTimeout(end, TAKE_WAIT_MS)
+  unsubscribe = player.subscribe(check)
+  check()
+}
 
 /** The band with one sentence on it (and at most one action). */
 export function BandSentence({ text, action }: { text: string; action?: { label: string; onClick: () => void } }) {
@@ -96,6 +143,22 @@ function Plate({ onAir }: { onAir: OnAir }) {
   }
   const label = variant ? variant.label : item.label
   const sending = onAir.here && sent.phase === 'sending' && sent.key === `${item.kind}:${item.id}`
+  // A film on another screen that this device cannot open (MKV and the like): nothing to take here.
+  const stays = !onAir.here && !live && !playableHere(item.src, video)
+  // While the picture is on this device, its mark and name lead back to it (the player screen).
+  const back = onAir.here
+    ? {
+        role: 'button',
+        tabIndex: 0,
+        'aria-label': showPicture,
+        onClick: () => nav.go('player'),
+        onKeyDown: (event: KeyboardEvent) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return
+          event.preventDefault()
+          nav.go('player')
+        },
+      }
+    : {}
 
   return (
     <div className="ui-remote">
@@ -105,7 +168,7 @@ function Plate({ onAir }: { onAir: OnAir }) {
           <Lamp socket />
           {words.whereOnAir(onAir.device, onAir.here, selfKind, onAir.status)}
         </p>
-        <div className="ui-what">
+        <div className={onAir.here ? 'ui-what ui-what--back' : 'ui-what'} {...back}>
           <ChannelMark name={item.name} logo={item.logo} />
           <div className="ui-what-text">
             <PlateName name={item.name} />
@@ -116,14 +179,14 @@ function Plate({ onAir }: { onAir: OnAir }) {
             </p>
           </div>
         </div>
-        <p className="ui-rule">{words.rule(onAir.device, onAir.here, selfKind)}</p>
+        <p className="ui-rule">{stays ? notHere(item.kind, selfKind, placeOf(onAir.device)) : words.rule(onAir.device, onAir.here, selfKind)}</p>
         <div className="ui-acts">
           {onAir.here ? (
             <Button kind="solid" busy={sending} onClick={() => void sendHereToTv()}>
               {sending ? words.opening : words.sendToTv}
             </Button>
-          ) : (
-            <Button kind="solid" onClick={() => takeHere(onAir)}>
+          ) : stays ? null : (
+            <Button kind="solid" onClick={() => takeFromThere(onAir)}>
               {words.takeHere(selfKind)}
             </Button>
           )}

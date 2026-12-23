@@ -60,6 +60,8 @@
 .ui-where { display: flex; align-items: center; height: 22px; font-size: 15px; line-height: 22px; font-weight: 700; white-space: nowrap; overflow: hidden; }
 .ui-what { display: flex; align-items: center; height: 72px; margin-top: 12px; }
 .ui-what-text { flex: 1 1 auto; min-width: 0; }
+/* Playing on this device: the mark and name open the picture again. */
+.ui-what--back { cursor: pointer; }
 
 /* The name ladder: the box stays 34 high; each step is narrower, the last one ends in an ellipsis. */
 .ui-plate-name {

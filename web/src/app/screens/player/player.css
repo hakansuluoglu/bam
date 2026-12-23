@@ -170,6 +170,8 @@ body.player-on--full { overflow: hidden; }
 
 /* Transport keys (DESIGN.md 6.11): 66 x 56 on bant, label under; pairs share an edge with 2 between. */
 .player-keys { display: flex; justify-content: space-between; margin-top: auto; padding: 16px 12px calc(var(--home) + 8px); }
+/* On a short screen (a Safari tab, a small phone) the page scrolls; the keys stay under the thumb. */
+.player--stack .player-keys { position: sticky; bottom: 0; z-index: 1; background: var(--kadran); }
 .player-pair { display: flex; }
 .player-key { display: block; width: 66px; text-align: center; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--satir); }
 .player-key-face { display: flex; align-items: center; justify-content: center; width: 66px; height: 56px; margin-bottom: 8px; border-radius: 4px; background: var(--bant); color: var(--fildisi); transition: transform 90ms var(--ease-out); }

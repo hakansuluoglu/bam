@@ -5,7 +5,7 @@
 // with nothing on air, all of them are.
 import type { ReactNode } from 'react'
 import type { ControlAction } from '../../shared/types'
-import { controlOnAir, useOffline, useOnAir } from '../core'
+import { controlOnAir, nav, useOffline, useOnAir } from '../core'
 import { NextGlyph, PauseGlyph, PlayGlyph, PrevGlyph, ReloadGlyph, StopGlyph } from './glyphs'
 import './ui.css'
 
@@ -25,7 +25,11 @@ export function Transport() {
   const live = active && onAir!.item.kind === 'live'
   const film = active && !live
   const paused = film && onAir!.status === 'paused'
-  const send = (action: ControlAction) => () => controlOnAir(onAir, action)
+  const send = (action: ControlAction) => () => {
+    controlOnAir(onAir, action)
+    // A film resumed on this device brings its picture back as well: under the Kumanda it would be sound only.
+    if (onAir && onAir.here && action === 'resume') nav.go('player')
+  }
   return (
     <div className={active ? 'ui-transport' : 'ui-transport ui-transport--idle'}>
       <div className="ui-keys" role="group" aria-label="Kumanda tuşları">
