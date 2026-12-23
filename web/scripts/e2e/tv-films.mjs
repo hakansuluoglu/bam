@@ -19,7 +19,7 @@ async function openFilms(browser, base) {
   const page = await context.newPage()
   const exceptions = []
   page.on('pageerror', (error) => exceptions.push(error.message))
-  await page.goto(`${base}/tv?screen=films`, { waitUntil: 'load' })
+  await page.goto(`${base}/tv?shell=test&screen=films`, { waitUntil: 'load' })
   await page.waitForSelector('.films-cats [data-drum="category"]', { state: 'attached', timeout: 30000 })
   return { page, exceptions }
 }

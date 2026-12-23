@@ -25,6 +25,7 @@ const GATES = [
   { id: 'g06', file: 'g06-recover.mjs', what: 'frozen then cut feed recovers by itself' },
   { id: 'g08', file: 'g08-film.mjs', what: 'film plays, seeks, resumes; starts after live' },
   { id: 'g09', file: 'g09-hidden.mjs', what: 'hiding frees the connection, showing resumes' },
+  { id: 'g11', file: 'g11-tv-identity.mjs', what: 'only the television page counts as the television' },
   { id: 'g10', file: 'g10-budgets.mjs', what: 'budgets on every screen; no console errors in G1 to G9' },
 ]
 

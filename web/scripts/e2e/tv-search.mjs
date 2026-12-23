@@ -20,7 +20,7 @@ async function openSearch(browser, base) {
   const page = await context.newPage()
   const exceptions = []
   page.on('pageerror', (error) => exceptions.push(error.message))
-  await page.goto(`${base}/tv?screen=search`)
+  await page.goto(`${base}/tv?shell=test&screen=search`)
   await page.waitForSelector('.search-input', { state: 'attached', timeout: 30000 })
   return { page, context, exceptions }
 }

@@ -1,7 +1,7 @@
 // This screen's standing connection to the server: it registers the device, keeps the event stream
 // open for as long as the page lives, and tells listeners what arrives.
 import { api } from './api'
-import { saveDeviceId, savedDeviceId } from './device'
+import { firstDeviceName, saveDeviceId, savedDeviceId } from './device'
 import { serverUrl } from './http'
 import { createStore, type ReadStore } from './store'
 import { setTokenKey } from './stream'
@@ -42,13 +42,27 @@ export interface Session {
    * while the app was closed (`hello.pending`), and never the same command twice.
    */
   on<E extends keyof ServerEvents>(event: E, listener: Listener<E>): () => void
-  /** Reconnects now if the stream is not open (the app came back to the front, the network returned). */
-  refresh(): void
+  /**
+   * Reads every screen and this one's own record from the server again (after a rename, say), and
+   * reconnects now if the stream is not open (the app came back to the front, the network returned).
+   * Never rejects.
+   */
+  refresh(): Promise<void>
+  /**
+   * Opens the event stream anew even when it looks open: it may have died behind a sleeping
+   * television, and only a fresh `hello` brings the command that waits. Does nothing while a stream
+   * is being opened: its `hello` is still to come, and closing that stream would throw it away.
+   */
+  renew(): void
   /** POST /api/play with this screen as the one who asks. `device` defaults to the television. */
   play(request: PlayRequest): Promise<PlayResponse>
   /** POST /api/control with this screen as the one who asks. */
   control(action: ControlAction, options?: { device?: string; value?: number }): Promise<ControlResponse>
-  /** Tells the server what this screen is doing. Never throws: a lost report is replaced by the next one. */
+  /**
+   * Tells the server what this screen is doing. Never throws. Reports go out one at a time, in order,
+   * so the last one made is the last one the server gets; one that could not be sent is sent again
+   * (a little later, at the next `hello`, when the network returns) until a newer one replaces it.
+   */
   report(state: PlaybackState): void
 }
 
@@ -64,29 +78,93 @@ export function createSession(kind: DeviceKind, name?: string): Session {
   let retryTimer: ReturnType<typeof setTimeout> | null = null
   let retryDelay = 1000
   let hiddenAt = 0
+  /** When the current stream was opened, and whether its `hello` has arrived. */
+  let openedAt = 0
+  let helloArrived = false
+  /** Counts the device lists the server sent; a re-read that started before a newer list is dropped. */
+  let devicesRound = 0
 
   const emit = <E extends keyof ServerEvents>(event: E, data: ServerEvents[E]) => {
     const list = listeners[event] as Array<Listener<E>> | undefined
     if (list) for (const listener of list.slice()) listener(data)
   }
 
-  const emitCommand = (command: Command | null | undefined) => {
-    if (!command || !command.id) return
-    // The waiting command is handed over in `hello`, which arrives again after every reconnect.
-    if (seenCommands.indexOf(command.id) >= 0) return
-    seenCommands.push(command.id)
-    if (seenCommands.length > 50) seenCommands.shift()
-    // Tell the server it arrived: until then it keeps the command for the next screen and may try to
-    // start the television app. Only a `play` waits for this.
+  // Tell the server a `play` arrived: until then it keeps the command and may try to start the
+  // television app. Only a `play` waits for this.
+  const ack = (command: Command) => {
     const id = state.get().device?.id
     if (id && command.type === 'play') api.ackCommand(id, command.id).catch(() => {})
+  }
+
+  const emitCommand = (command: Command | null | undefined) => {
+    if (!command || !command.id) return
+    // The waiting command is handed over in `hello`, which arrives again after every reconnect, and
+    // again until the server has the confirmation: confirm it once more, act on it once.
+    if (seenCommands.indexOf(command.id) >= 0) {
+      ack(command)
+      return
+    }
+    seenCommands.push(command.id)
+    if (seenCommands.length > 50) seenCommands.shift()
+    ack(command)
     emit('command', command)
   }
 
   const setDevices = (devices: Device[]) => {
+    devicesRound++
     const id = state.get().device?.id
     const self = id ? devices.filter((d) => d.id === id)[0] : undefined
     state.patch(self ? { devices, device: self } : { devices })
+  }
+
+  // --- reports ---------------------------------------------------------------------------------
+  // One at a time and in order: a screen that stops sends two reports back to back (a film's last
+  // position, then idle), and whichever lands last is what every other screen shows.
+  const reports: PlaybackState[] = []
+  let reporting = false
+  /** The newest report, when it could not be sent. Any newer report replaces it. */
+  let unsent: PlaybackState | null = null
+  let resendTimer: ReturnType<typeof setTimeout> | null = null
+  let resendDelay = 3000
+
+  const clearResend = () => {
+    if (resendTimer) clearTimeout(resendTimer)
+    resendTimer = null
+  }
+
+  const resend = () => {
+    clearResend()
+    if (!unsent) return
+    reports.push(unsent)
+    unsent = null
+    sendReports()
+  }
+
+  const keepUnsent = (playback: PlaybackState) => {
+    unsent = playback
+    clearResend()
+    resendTimer = setTimeout(resend, resendDelay)
+    resendDelay = Math.min(30000, resendDelay * 2)
+  }
+
+  const sendReports = () => {
+    if (reporting || !reports.length) return
+    const id = state.get().device?.id
+    if (!id) {
+      // Before the first registration: the newest goes out once the server knows this screen.
+      unsent = reports[reports.length - 1]
+      reports.length = 0
+      return
+    }
+    const next = reports.shift() as PlaybackState
+    reporting = true
+    const done = (sent: boolean) => {
+      reporting = false
+      if (sent) resendDelay = 3000
+      else if (!reports.length) keepUnsent(next)
+      sendReports()
+    }
+    api.reportState(id, next).then(() => done(true), () => done(false))
   }
 
   const closeSource = () => {
@@ -117,6 +195,8 @@ export function createSession(kind: DeviceKind, name?: string): Session {
     closeSource()
     const es = new EventSource(serverUrl(`/api/events?device=${encodeURIComponent(id)}`))
     source = es
+    openedAt = Date.now()
+    helloArrived = false
     es.onopen = () => {
       retryDelay = 1000
       state.patch({ online: true })
@@ -137,9 +217,14 @@ export function createSession(kind: DeviceKind, name?: string): Session {
         }
         if (name === 'hello') {
           const hello = data as ServerEvents['hello']
+          if (source === es) helloArrived = true
+          devicesRound++
           setTokenKey(hello.key)
           state.patch({ online: true, device: hello.device, devices: hello.devices })
+          // The shells report what they play now in their hello listener; a report still unsent
+          // after that goes out here.
           emit('hello', hello)
+          resend()
           emitCommand(hello.pending)
         } else if (name === 'command') {
           emitCommand(data as Command)
@@ -154,13 +239,15 @@ export function createSession(kind: DeviceKind, name?: string): Session {
   const connect = () => {
     if (!started || connecting) return
     connecting = true
+    const saved = savedDeviceId(kind)
     api
-      .registerDevice({ id: savedDeviceId(kind) ?? undefined, kind, name })
+      .registerDevice({ id: saved ?? undefined, kind, name: name ?? (saved ? undefined : firstDeviceName(kind)) })
       .then((result) => {
         connecting = false
         if (!started) return
         saveDeviceId(kind, result.device.id)
         setTokenKey(result.key)
+        devicesRound++
         state.patch({ device: result.device, devices: result.devices })
         open(result.device.id)
       })
@@ -170,9 +257,14 @@ export function createSession(kind: DeviceKind, name?: string): Session {
       })
   }
 
-  const refresh = () => {
+  /** A stream is being opened right now: its `hello`, which brings what waits, is still to come. */
+  const opening = () => connecting || (!!source && !helloArrived && Date.now() - openedAt < 10000)
+
+  /** Reconnects now if the stream is not open and none is being opened. */
+  const reconnect = () => {
     if (!started) return
     if (source && source.readyState === 1) return
+    if (opening()) return
     if (retryTimer) {
       clearTimeout(retryTimer)
       retryTimer = null
@@ -182,14 +274,21 @@ export function createSession(kind: DeviceKind, name?: string): Session {
     connect()
   }
 
+  const onOnline = () => {
+    resend()
+    reconnect()
+  }
+
   const onVisibility = () => {
     if (document.hidden) {
       hiddenAt = Date.now()
       return
     }
-    // A stream that sat behind a sleeping television may be dead without having said so.
-    if (hiddenAt && Date.now() - hiddenAt > 5000) closeSource()
-    refresh()
+    // A stream that sat behind a sleeping television may be dead without having said so. One opened
+    // while the page was hidden is new (webOS relaunched the app for a voice command): its `hello`
+    // may still be on the way.
+    if (hiddenAt && Date.now() - hiddenAt > 5000 && openedAt < hiddenAt) closeSource()
+    reconnect()
   }
 
   return {
@@ -199,16 +298,16 @@ export function createSession(kind: DeviceKind, name?: string): Session {
       if (started) return
       started = true
       document.addEventListener('visibilitychange', onVisibility)
-      window.addEventListener('online', refresh)
+      window.addEventListener('online', onOnline)
       // webOS tells a running app that it was launched again (the voice assistant does this by name).
-      document.addEventListener('webOSRelaunch', refresh)
+      document.addEventListener('webOSRelaunch', reconnect)
       connect()
     },
     stop() {
       started = false
       document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('online', refresh)
-      document.removeEventListener('webOSRelaunch', refresh)
+      window.removeEventListener('online', onOnline)
+      document.removeEventListener('webOSRelaunch', reconnect)
       if (retryTimer) clearTimeout(retryTimer)
       retryTimer = null
       closeSource()
@@ -223,7 +322,26 @@ export function createSession(kind: DeviceKind, name?: string): Session {
         if (at >= 0) list.splice(at, 1)
       }
     },
-    refresh,
+    refresh() {
+      reconnect()
+      const round = devicesRound
+      return api.devices().then(
+        (devices) => {
+          if (round === devicesRound) setDevices(devices)
+        },
+        () => {},
+      )
+    },
+    renew() {
+      if (!started || opening()) return
+      if (retryTimer) {
+        clearTimeout(retryTimer)
+        retryTimer = null
+      }
+      retryDelay = 1000
+      closeSource()
+      connect()
+    },
     play(request) {
       const from = state.get().device?.id
       return api.play(Object.assign({}, request, from && !request.from ? { from } : {}))
@@ -233,29 +351,38 @@ export function createSession(kind: DeviceKind, name?: string): Session {
       return api.control({ action, device: options?.device, value: options?.value, from: from ?? undefined })
     },
     report(playback) {
-      const id = state.get().device?.id
-      if (!id) return
-      api.reportState(id, playback).catch(() => {})
+      unsent = null
+      clearResend()
+      reports.push(playback)
+      // A request that hangs holds the rest back; past a few, the oldest are left out.
+      if (reports.length > 8) reports.shift()
+      sendReports()
     },
   }
 }
 
+/** The screen whose report counts when more than one plays: the television, then the one that connected last. */
+function comesFirst(a: Device, b: Device): boolean {
+  if ((a.kind === 'tv') !== (b.kind === 'tv')) return a.kind === 'tv'
+  if (a.seenAt !== b.seenAt) return a.seenAt > b.seenAt
+  return a.id < b.id
+}
+
 /**
- * What is on air in the house: the newest report of a connected screen that is playing or about to.
- * The provider allows one stream, so there is at most one answer that matters.
+ * What is on air in the house: the report of a connected screen that is playing or about to. The
+ * provider allows one stream, so there is at most one answer that matters. When two screens play
+ * (the same channel shares the connection) the choice is fixed, the television first, not whichever
+ * reported last: they report in turn every 10 s, and the plate and its keys must not flip between them.
  */
 export function onAirOf(devices: Device[], selfId: string | null): OnAir | null {
-  let best: OnAir | null = null
-  let bestAt = -1
+  let best: Device | null = null
   for (const device of devices) {
     const playback = device.state
     // A screen that went away keeps its last report on the server: only connected screens count.
     if (!device.online || !playback || !playback.item) continue
     if (playback.status === 'idle' || playback.status === 'error') continue
-    if (playback.at > bestAt) {
-      bestAt = playback.at
-      best = { item: playback.item, device, here: device.id === selfId, status: playback.status }
-    }
+    if (!best || comesFirst(device, best)) best = device
   }
-  return best
+  if (!best || !best.state || !best.state.item) return null
+  return { item: best.state.item, device: best, here: best.id === selfId, status: best.state.status }
 }

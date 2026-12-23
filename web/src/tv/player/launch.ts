@@ -5,8 +5,11 @@
 // no request for it). The session opens the stream at load and reconnects when it has dropped, but a
 // stream can look open while the television slept behind it. So at webOSLaunch and webOSRelaunch the
 // stream is opened anew, which brings a fresh `hello` with the command (coming back to the front is
-// covered by the session itself: after 5 s hidden it reopens the stream). The session drops a command
-// id it has already passed on, so a second hello with the same command does nothing.
+// covered by the session itself: after 5 s hidden it reopens a stream opened before the page was
+// hidden). webOS sends the relaunch and the visibility change close together, in either order: a
+// stream one of them is already opening is left alone, since closing it would throw away the `hello`
+// that carries the command. The session drops a command id it has already passed on, so a second
+// hello with the same command does nothing.
 //
 // Launch parameters (`launch=` in the address from the webOS shell, `detail` of the two events) are a
 // hint only: webOS replays the cold-start parameters into later documents and the address survives
@@ -44,9 +47,8 @@ export function installLaunchPull(session: Session): void {
     // Before the first hello the shell's own first connection is still coming and brings the
     // command; starting the stream from here could hand it over before the shell listens.
     if (!lastHello || Date.now() - lastHello < FRESH_HELLO_MS) return
-    // stop() + start() is the session's only way to open the stream anew even while it looks open.
-    session.stop()
-    session.start()
+    // Opens the stream anew even while it looks open, unless one is being opened right now.
+    session.renew()
   }
   document.addEventListener('webOSLaunch', pull)
   document.addEventListener('webOSRelaunch', pull)
