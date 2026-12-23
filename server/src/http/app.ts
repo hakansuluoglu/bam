@@ -897,8 +897,9 @@ export function createApp(deps: AppDeps): Server {
     const host = String(body.host ?? '').trim()
     const passphrase = String(body.passphrase ?? '').trim()
     if (!host) throw new HttpError(400, 'Televizyonun adresini yaz')
-    // Reinstalling the television already installed may leave it out: the key the server holds is tried first.
-    if (!passphrase && deps.tv.record?.host !== host) throw new HttpError(400, 'Televizyonda yazan şifreyi gir')
+    // Once a television is installed it may be left out: the key the server holds is tried first, also at
+    // another address (the same set after a router change); the job asks for it when that key does not open the set.
+    if (!passphrase && !deps.tv.record) throw new HttpError(400, 'Televizyonda yazan şifreyi gir')
     // A television cannot reach addresses of the private overlay network (100.x), only the home network.
     const addresses = addressesFor(req).filter((a) => !/^http:\/\/100\./.test(a))
     if (!addresses.length) throw new HttpError(409, 'Sunucunun ev ağındaki adresi bilinmiyor. Bu sayfayı evdeki ağ adresiyle aç (örnek: http://192.168.1.31:8780).')

@@ -52,7 +52,8 @@ export interface TvRecord {
   renewError: string | null
   /**
    * Whether the app was still on the television when the server last could tell: "missing" when the
-   * set answered but Developer Mode did not (LG removes the app with it), or the set's own list lacked it.
+   * set answered but Developer Mode did not, twice two minutes apart, and no other set had it on (LG
+   * removes the app with it), or the set's own list lacked it.
    * Absent in records written before the server looked.
    */
   app?: 'ok' | 'missing'
@@ -147,6 +148,8 @@ export class WebosInstaller {
   stop(): void {
     if (this.timer) clearInterval(this.timer)
     this.timer = null
+    if (this.recheck) clearTimeout(this.recheck)
+    this.recheck = null
   }
 
   /** What the setup screen shows. The session token never leaves the server. */
@@ -240,6 +243,8 @@ export class WebosInstaller {
       return result
     }
 
+    /** The stored key opened the set at its new address in the reach step. */
+    let keyOpened = false
     await run('reach', async () => {
       if (!/^[A-Za-z0-9.-]+$/.test(host)) throw 'Televizyonun adresi geçersiz görünüyor (örnek: 192.168.1.26).'
       if (!this.toolsAvailable) throw 'Bu sunucuda LG kurulum araçları yok. Sunucunun yeniden kurulması gerekiyor.'
@@ -247,10 +252,21 @@ export class WebosInstaller {
       if (!(await probe(host, 9922, 3000))) {
         throw 'Televizyona ulaşılamadı. Televizyon açık mı? Developer Mode uygulamasında "Dev Mode Status" ve "Key Server" açık olmalı.'
       }
-      // The server keeps one television. Moving Bam to another one is said first; asking again goes ahead.
       const before = this.record
+      if (!before || before.host === host) return
+      // The same set at a new address (the router gave it another one) still opens with the stored key.
+      if ((await ares('ares-setup-device', ['--modify', DEVICE, '-i', `host=${host}`], 30_000)).code === 0) {
+        if ((await ares('ares-novacom', ['--device', DEVICE, '--run', 'true'], 20_000)).code === 0) {
+          before.host = host
+          this.save()
+          keyOpened = true
+          return
+        }
+        await ares('ares-setup-device', ['--modify', DEVICE, '-i', `host=${before.host}`], 30_000)
+      }
+      // The server keeps one television. Moving Bam to another one is said first; asking again goes ahead.
       const asked = this.otherAsked
-      if (before && before.host !== host && !(asked && asked.host === host && Date.now() - asked.at < 10 * 60_000)) {
+      if (!(asked && asked.host === host && Date.now() - asked.at < 10 * 60_000)) {
         this.otherAsked = { host, at: Date.now() }
         throw `Bam daha önce başka bir televizyona (${before.host}) kurulmuştu. Buraya kurarsan oradaki Bam bir süre sonra çalışmaz; ` +
           'aynı LG hesabıyla Developer Mode da yalnızca bir televizyonda açık kalır. Yine de buraya kurmak için şifreyi girip yeniden dene.'
@@ -259,11 +275,16 @@ export class WebosInstaller {
 
     await run('key', async () => {
       // The key fetched at the first install still opens this television: no passphrase, no Key Server.
-      if (this.record?.host === host) {
+      if (keyOpened) return 'Kayıtlı anahtar kullanıldı; şifre gerekmedi.'
+      const same = this.record?.host === host
+      if (same) {
         const tried = await ares('ares-novacom', ['--device', DEVICE, '--run', 'true'], 20_000)
         if (tried.code === 0) return 'Kayıtlı anahtar kullanıldı; şifre gerekmedi.'
       }
-      if (!passphrase) throw 'Kayıtlı anahtar artık geçmiyor. Developer Mode uygulamasında "Key Server"ı açıp orada yazan şifreyi gir.'
+      if (!passphrase) {
+        throw (same ? 'Kayıtlı anahtar artık geçmiyor.' : 'Bu televizyon için şifre gerekiyor.') +
+          ' Developer Mode uygulamasında "Key Server"ı açıp orada yazan şifreyi gir.'
+      }
       await ares('ares-setup-device', ['--remove', DEVICE]).catch(() => {})
       const added = await ares('ares-setup-device', ['--add', DEVICE, '-i', `host=${host}`, '-i', 'port=9922', '-i', 'username=prisoner'])
       if (added.code !== 0) throw 'Televizyon kaydedilemedi.'
@@ -313,6 +334,7 @@ export class WebosInstaller {
       host, installedAt: Date.now(), addresses, shellVersion: this.shellVersion, sessionToken: token,
       renewedAt: null, hoursLeft: null, renewError: null, app: 'ok', appCheckedAt: Date.now(),
     }
+    this.onSince = null
     this.save()
     if (token) {
       await this.renew().catch(() => {})
@@ -332,26 +354,32 @@ export class WebosInstaller {
   private launching: Promise<boolean> | null = null
   /** When `follow` last looked through the network. */
   private searchedAt = 0
+  /** When the set was first seen answering without Developer Mode, with no other set to follow (see `seenOn`). */
+  private onSince: number | null = null
+  private recheck: NodeJS.Timeout | null = null
 
   /**
    * Starts the app on the television, when the television is on. Used when someone asks for a channel
    * while the app is closed. False when there is no installed television or it cannot be reached (off).
    * On the way it notes whether the app is still there (`app`), and follows the set to a new address.
+   * A running install has the television to itself.
    */
   launch(): Promise<boolean> {
     const r = this.record
-    if (!r) return Promise.resolve(false)
+    if (!r || this.job?.state === 'running') return Promise.resolve(false)
     this.launching ??= (async () => {
       try {
         const at = await this.reach(r.host, 500)
-        if (at === 'devmode') return (await this.startApp()) === 'started'
-        // The set is on but Developer Mode does not answer: it is off, and LG removed the app with it.
-        if (at === 'on') {
-          this.noteApp('missing')
-          return false
+        if (at === 'devmode') {
+          this.onSince = null
+          return (await this.startApp()) === 'started'
         }
-        // Nothing at that address: the set is off, or the router gave it another address.
-        return await this.follow()
+        // Developer Mode does not answer there: the set is off, the router gave it another address (what
+        // answers there now may be another machine), or Developer Mode went off and took the app with it.
+        if (at === 'nothing') this.onSince = null
+        const followed = await this.follow(true)
+        if (at === 'on' && followed === 'none') this.seenOn()
+        return followed === 'started'
       } catch {
         return false
       } finally {
@@ -366,8 +394,35 @@ export class WebosInstaller {
     const r = this.record
     if (!r || this.job?.state === 'running') return
     const at = await this.reach(r.host, 3000)
-    if (at === 'devmode') await this.look()
-    else if (at === 'on') this.noteApp('missing')
+    if (at === 'devmode') {
+      this.onSince = null
+      await this.look()
+    } else if (at === 'on') {
+      if ((await this.follow(false)) === 'none') this.seenOn()
+    } else {
+      this.onSince = null
+    }
+  }
+
+  /**
+   * The set answers at its address, Developer Mode does not, and no other set on the network has it on:
+   * LG turned Developer Mode off and removed the app with it. A set just switched on can look like that
+   * for a moment, so it counts only when seen again two minutes later with nothing else seen in between;
+   * until then the last known state stays. While the server runs, it looks again by itself.
+   */
+  private seenOn(): void {
+    if (this.onSince === null) {
+      this.onSince = Date.now()
+      if (this.timer && !this.recheck) {
+        this.recheck = setTimeout(() => {
+          this.recheck = null
+          void this.check().catch(() => {})
+        }, 150_000)
+        this.recheck.unref?.()
+      }
+    } else if (Date.now() - this.onSince >= 120_000) {
+      this.noteApp('missing')
+    }
   }
 
   /** What answers at `host`: Developer Mode (9922), only the set's remote-control service (3000/3001), or nothing. */
@@ -393,40 +448,49 @@ export class WebosInstaller {
 
   /** Asks the television for its list of apps. False when it did not answer (or our key does not open it). */
   private async look(): Promise<boolean> {
+    const r = this.record
     const list = await this.ares('ares-install', ['--device', DEVICE, '--list'], 30_000)
     if (list.code !== 0) return false
-    this.noteApp(list.output.includes(APP_ID) ? 'ok' : 'missing')
+    // A reinstall that finished while the list was on its way knows better than the list.
+    if (this.record === r) this.noteApp(list.output.includes(APP_ID) ? 'ok' : 'missing')
     return true
   }
 
   /**
-   * The set no longer answers at its address. When exactly one set on the network has Developer Mode
-   * on, and the stored key opens it (so it is this television), its new address is kept.
+   * Developer Mode does not answer at the set's address. When exactly one other set on the network has
+   * it on, and the stored key opens it (so it is this television), its new address is kept; `start`
+   * starts the app there, otherwise only its list is read. "none": the network was looked through and no
+   * other set has Developer Mode on. "other": not looked (at most every two minutes), several sets, or
+   * not this television.
    */
-  private async follow(): Promise<boolean> {
+  private async follow(start: boolean): Promise<'started' | 'none' | 'other'> {
     const r = this.record!
     const old = r.host
     // Mostly the set is simply off: the network is looked through at most every two minutes.
-    if (Date.now() - this.searchedAt < 120_000) return false
+    if (Date.now() - this.searchedAt < 120_000) return 'other'
     this.searchedAt = Date.now()
     const found = (await this.scan(old)).filter((f) => f.developerMode && f.host !== old)
-    if (found.length !== 1) return false
+    if (found.length === 0) return 'none'
+    // No guessing between two sets; an install that began meanwhile has the device entry to itself.
+    if (found.length !== 1 || this.record !== r || this.job?.state === 'running') return 'other'
     const host = found[0].host
-    if ((await this.ares('ares-setup-device', ['--modify', DEVICE, '-i', `host=${host}`], 30_000)).code !== 0) return false
-    const outcome = await this.startApp()
+    if ((await this.ares('ares-setup-device', ['--modify', DEVICE, '-i', `host=${host}`], 30_000)).code !== 0) return 'other'
+    const outcome = start ? await this.startApp() : (await this.look()) ? 'answered' : 'silent'
     if (outcome === 'silent') {
       await this.ares('ares-setup-device', ['--modify', DEVICE, '-i', `host=${old}`], 30_000)
-      return false
+      return 'other'
     }
     r.host = host
+    this.onSince = null
     this.save()
     this.log(`tv: the television moved to ${host}`)
-    return outcome === 'started'
+    return outcome === 'started' ? 'started' : 'other'
   }
 
   private noteApp(app: 'ok' | 'missing'): void {
     const r = this.record
-    if (!r) return
+    // A running install writes the record itself.
+    if (!r || this.job?.state === 'running') return
     if (r.app !== app) this.log(`tv: app ${app === 'ok' ? 'is on the television' : 'is gone from the television'}`)
     r.app = app
     r.appCheckedAt = Date.now()
