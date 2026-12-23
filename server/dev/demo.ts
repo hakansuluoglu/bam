@@ -87,6 +87,8 @@ const bam = await startBam({
   port,
   dataDir,
   imgDir: join(cache, 'img'),
+  // The catalogue copy holds real picture addresses: a test server must never fetch them (PICTURES=1 to allow it).
+  picturesFromCacheOnly: process.env.PICTURES !== '1',
   webDir: resolve(process.env.WEB_DIR ?? join(here, '..', '..', 'web', 'dist')),
   hlsDir: join(dataDir, 'hls'),
   ffmpeg,

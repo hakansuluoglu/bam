@@ -75,7 +75,8 @@ export interface Measured {
   codec: string
   /** "aac", "ac3", "" */
   audio: string
-  mbps: number
+  /** null: not measured yet. */
+  mbps: number | null
   at: number
 }
 
@@ -225,6 +226,8 @@ export interface ContinueItem {
   /** The server sends null for films. */
   seriesId: number | null
   poster: string
+  /** Where to play it from (`/vod/movie/<id>.<ext>`); null when the server cannot tell. */
+  src: string | null
 }
 
 export interface Home {

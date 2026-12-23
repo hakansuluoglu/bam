@@ -3,7 +3,7 @@
 // air the band carries a sentence instead, and so it does while the server is out of reach or a
 // command waits for the television to wake.
 import { useEffect, useState } from 'react'
-import { bitrate, playhead, resolution, runningTime } from '../../shared/format'
+import { bitrate, measuredRate, playhead, resolution, runningTime } from '../../shared/format'
 import type { OnAir } from '../../shared/session'
 import type { ChannelDetail, Variant } from '../../shared/types'
 import {
@@ -78,7 +78,7 @@ function Plate({ onAir }: { onAir: OnAir }) {
     if (measured) info.push(resolution(measured))
     else if (reported && reported.height) info.push(`${reported.height}p`)
     // Only the measured figure: the relay's running rate in the first seconds is the start burst, not the version.
-    if (measured && measured.mbps > 0) info.push(bitrate(measured.mbps))
+    if (measuredRate(measured) > 0) info.push(bitrate(measuredRate(measured)))
   } else {
     if (item.label) info.push(item.label)
     const position = onAir.here ? player.getProgress().position : positionNow(onAir.device)

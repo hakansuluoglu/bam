@@ -633,6 +633,11 @@ export class LiveSession extends EventEmitter {
     if (this.viewers.size === 0 && this.active) this.armLinger(Math.max(this.opt.lingerMs, this.holdUntil - this.now()))
   }
 
+  /** The screen the hold was for has arrived: when it leaves, the ordinary linger applies again. */
+  endHold(): void {
+    this.holdUntil = 0
+  }
+
   /** Keeps the provider connection for `ms` even with no viewer, for a screen that is about to start. */
   hold(ms: number): void {
     if (!this.active) return

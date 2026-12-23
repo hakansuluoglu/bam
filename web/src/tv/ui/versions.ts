@@ -2,6 +2,7 @@
 // view): measured bitrate, highest first; a version never opened goes by nominal rank after the
 // measured ones that outrank it. The server sends them in its play order (the default first).
 // Tags are the server's folded version words: read for ordering, never shown.
+import { measuredRate } from '../../shared/format'
 import type { Variant } from '../../shared/types'
 
 /** 4K, UHD, Feed, RAW, 50 fps, FHD, HD, HD yedek, SD, Standart. */
@@ -26,7 +27,7 @@ export function nominalRank(variant: Variant): number {
 export function versionOrder(variants: Variant[]): Variant[] {
   const measured = variants.filter((v) => !!v.measured)
   const fresh = variants.filter((v) => !v.measured)
-  measured.sort((a, b) => (b.measured!.mbps - a.measured!.mbps) || nominalRank(a) - nominalRank(b))
+  measured.sort((a, b) => (measuredRate(b.measured) - measuredRate(a.measured)) || nominalRank(a) - nominalRank(b))
   // A stable sort by rank (Array.prototype.sort is not stable on Chromium 53).
   const freshRanked = fresh.map((v, i) => ({ v, i })).sort((a, b) => nominalRank(a.v) - nominalRank(b.v) || a.i - b.i).map((x) => x.v)
   const out: Variant[] = []

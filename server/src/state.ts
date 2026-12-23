@@ -14,6 +14,8 @@ export interface Recent {
   position?: number
   duration?: number
   seriesId?: number
+  /** Where the screen played it from (`/vod/episode/<id>.<ext>`), so another screen can continue it. */
+  src?: string
 }
 
 export interface StateData {

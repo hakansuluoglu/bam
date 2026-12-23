@@ -144,6 +144,33 @@ test('a channel sent to the television stays there while the other screen keeps 
   }
 })
 
+test('a channel started ahead for the television is not kept once the television has come and gone', async () => {
+  const provider = await startFakeProvider({ catalog })
+  const dir = mkdtempSync(join(tmpdir(), 'bam-hold-'))
+  const bam = await startBam({ port: 0, host: '127.0.0.1', dataDir: dir, webDir: join(dir, 'web'), hlsDir: join(dir, 'hls'), tokens: 'open', live: { lingerMs: 300 } })
+  try {
+    const res = await fetch(`${bam.base}/api/source`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ url: `${provider.base}/get.php?username=demo&password=demo&type=m3u_plus` }),
+    })
+    assert.equal(res.status, 200)
+    // "Play ATV on the television": fetched ahead and kept, although nobody watches yet.
+    const answer = await play(bam, { channelId: 'atv', device: 'tv', launch: false })
+    await until('the channel to be fetched ahead', () => bam.relay.gate.holding().includes('live:21'))
+    await sleep(1000)
+    assert.deepEqual(bam.relay.gate.holding(), ['live:21'], 'kept for the television well past the ordinary linger')
+    // The television comes for it, then leaves (switched to another input): the account is free soon after.
+    const tv = screen(`${bam.base}${answer.playing.src}&s=tv-h1`)
+    await until('the television to be watching', () => tv.bytes > 0)
+    await tv.stop()
+    await until('the connection to be given back', () => bam.relay.gate.holding().length === 0, 5000)
+  } finally {
+    await bam.stop()
+    await provider.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('screens are told at once when their stream is taken', async () => {
   const { bam, done } = await setup()
   try {

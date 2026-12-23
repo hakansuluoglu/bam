@@ -31,6 +31,8 @@ export interface AppDeps {
   imgDir?: string
   /** Most bytes the cached pictures may take (default 300 MB). */
   imageCacheBytes?: number
+  /** Never fetch a picture: serve what is kept, answer "missing" otherwise (the demo server, which holds real addresses). */
+  picturesFromCacheOnly?: boolean
   /** Installs the app on an LG television. */
   tv: WebosInstaller
   /** How devices at home reach this server (`http://192.168.1.31:8780`), when the operator set it. */
@@ -350,9 +352,15 @@ export function createApp(deps: AppDeps): Server {
       favorite: state.data.favorites.live.includes(channel.id),
       preferred: preferredOf(channel),
       variants: ranked(channel).map((v) => ({
-        id: v.id, label: v.label, tags: v.tags, resting: resting.has(v.id), measured: state.data.measured[String(v.id)] ?? null,
+        id: v.id, label: v.label, tags: v.tags, resting: resting.has(v.id), measured: measuredView(v.id),
       })),
     }
+  }
+
+  /** What a version turned out to be. A rate of 0 was never a measurement: it says "not known yet". */
+  const measuredView = (entryId: number) => {
+    const m = state.data.measured[String(entryId)]
+    return m ? { ...m, mbps: m.mbps > 0 ? m.mbps : null } : null
   }
 
   const movieView = (m: Movie) => ({
@@ -452,7 +460,7 @@ export function createApp(deps: AppDeps): Server {
       configured: !!provider.source,
       source: provider.describe(),
       account: provider.account,
-      sync: provider.sync,
+      sync: { ...provider.sync, error: provider.sync.error ? turkish(provider.sync.error) : null },
       counts: catalog.counts(),
       settings: { showHidden: state.data.showHidden, cushionSeconds: state.data.settings.cushionSeconds },
     })
@@ -487,15 +495,17 @@ export function createApp(deps: AppDeps): Server {
     } catch (e) {
       throw new HttpError(502, turkish(e))
     }
-    hub.broadcast('catalog', catalog.counts())
     send(res, 200, { ok: true, counts: catalog.counts(), sync: provider.sync })
   })
 
   on('POST', /^\/api\/settings$/, async (req, res) => {
     const body = await readJson(req)
+    const shown = state.data.showHidden
     if (typeof body.showHidden === 'boolean') state.data.showHidden = body.showHidden
     if (Number.isFinite(body.cushionSeconds)) state.data.settings.cushionSeconds = Math.min(30, Math.max(0, Number(body.cushionSeconds)))
     state.save()
+    // What the lists hold just changed for every screen.
+    if (state.data.showHidden !== shown) hub.broadcast('catalog', catalog.counts())
     send(res, 200, { ok: true, settings: { showHidden: state.data.showHidden, cushionSeconds: state.data.settings.cushionSeconds } })
   })
 
@@ -606,6 +616,18 @@ export function createApp(deps: AppDeps): Server {
     })
   })
 
+  const movieSrc = (id: number): string | null => {
+    const m = catalog.movie(id)
+    return m ? `/vod/movie/${m.id}.${m.ext}` : null
+  }
+
+  /** One film by its id: for a screen that knows the id (a resume entry, a saved place) but not the rest. */
+  on('GET', /^\/api\/movies\/(\d{1,12})$/, (_req, res, _url, [id]) => {
+    const m = catalog.movie(Number(id))
+    if (!m) throw new HttpError(404, 'Bu film listede yok')
+    send(res, 200, movieView(m))
+  })
+
   on('GET', /^\/api\/home$/, (_req, res) => {
     const recents = state.data.recents
     const live = recents.filter((r) => r.kind === 'live').map((r) => catalog.channel(r.id)).filter((c): c is Channel => !!c).slice(0, 20)
@@ -613,6 +635,8 @@ export function createApp(deps: AppDeps): Server {
       .filter((r) => r.kind !== 'live' && (r.position ?? 0) > 30 && (!r.duration || r.position! < r.duration * 0.95))
       .slice(0, 20)
       .map((r) => ({ kind: r.kind, id: r.id, name: r.name, position: r.position, duration: r.duration ?? 0, seriesId: r.seriesId ?? null,
+        // Where to play it from: a film's file as the catalogue has it now, else what the screen that played it reported.
+        src: (r.kind === 'movie' ? movieSrc(Number(r.id)) : null) ?? r.src ?? null,
         poster: r.kind === 'movie' ? img(catalog.movie(Number(r.id))?.poster ?? '') : img(catalog.seriesOne(r.seriesId ?? 0)?.poster ?? '') }))
     send(res, 200, {
       recentChannels: live.map(channelView),
@@ -697,7 +721,8 @@ export function createApp(deps: AppDeps): Server {
       if (item.kind === 'live') {
         if (state.data.recents[0]?.id !== item.id) state.remember({ kind: 'live', id: item.id, name: item.name, at: Date.now() })
       } else {
-        state.remember({ kind: item.kind, id: item.id, name: item.name, at: Date.now(), position: Number(body.position) || 0, duration: Number(body.duration) || 0, seriesId: item.seriesId })
+        const src = typeof item.src === 'string' && /^\/vod\/(movie|episode)\/\d{1,12}\.[A-Za-z0-9]{2,5}$/.test(item.src) ? item.src : undefined
+        state.remember({ kind: item.kind, id: item.id, name: item.name, at: Date.now(), position: Number(body.position) || 0, duration: Number(body.duration) || 0, seriesId: item.seriesId, src })
       }
     }
     send(res, 200, { ok: true })
@@ -872,9 +897,9 @@ export function createApp(deps: AppDeps): Server {
     send(res, 202, { job: deps.tv.install(host, passphrase, addresses) })
   })
 
-  on('POST', /^\/api\/tv\/renew$/, async (_req, res) => {
+  on('POST', /^\/api\/tv\/renew$/, async (req, res) => {
     await deps.tv.renew()
-    send(res, 200, deps.tv.view())
+    send(res, 200, { ...deps.tv.view(), addresses: addressesFor(req) })
   })
 
   // "Was my stream taken over by another screen?" A screen asks this before any automatic retry.
@@ -940,6 +965,9 @@ export function createApp(deps: AppDeps): Server {
     res.writeHead(200, { ...headers, 'x-bam-entry': String(opened.entryId) })
     req.socket.setNoDelay(true)
     const detach = opened.session.attach(res, cushionMs(), { endOnJump })
+    // A channel started ahead for a screen (POST /api/play) is kept until that screen comes for it.
+    // It has: when it leaves again (another input, the app closed), the account is free soon after.
+    if (by.token) opened.session.endHold()
     res.on('close', detach)
   }
 
@@ -1037,7 +1065,7 @@ export function createApp(deps: AppDeps): Server {
     const known = catalogPictures()
     if (!/^https?:$/.test(parsed.protocol) || !(known.urls.has(target) || handedOut.has(target))) throw new HttpError(403, 'Bu resim listede yok')
     const failedAt = imageMisses.get(name)
-    if (failedAt && Date.now() - failedAt < 5 * 60_000) return missing()
+    if (deps.picturesFromCacheOnly || (failedAt && Date.now() - failedAt < 5 * 60_000)) return missing()
     try {
       const signal = AbortSignal.timeout(15_000)
       let address = target

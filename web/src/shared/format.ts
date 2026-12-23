@@ -8,6 +8,11 @@ export function decimal(value: number, digits = 1): string {
 }
 
 /** "8,8 Mbit/sn" */
+/** A measured rate as a number: 0 when it was never measured (the server sends null then). */
+export function measuredRate(measured: { mbps: number | null } | null | undefined): number {
+  return measured && measured.mbps ? measured.mbps : 0
+}
+
 export function bitrate(mbps: number): string {
   return `${decimal(mbps)} Mbit/sn`
 }
@@ -42,7 +47,7 @@ export function versionFacts(variant: Pick<Variant, 'resting' | 'measured'>): Ve
     resolution: resolution(variant.measured),
     codec: codecName(variant.measured.codec),
     // A look too short to see a data rate leaves the rate out rather than claim 0,0 Mbit/sn.
-    bitrate: variant.measured.mbps > 0 ? bitrate(variant.measured.mbps) : '',
+    bitrate: measuredRate(variant.measured) > 0 ? bitrate(measuredRate(variant.measured)) : '',
   }
 }
 

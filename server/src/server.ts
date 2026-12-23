@@ -32,6 +32,8 @@ export interface BamOptions {
   vodDir?: string
   /** Cached pictures; may be shared between servers. */
   imgDir?: string
+  /** Never fetch pictures from outside (the demo server). */
+  picturesFromCacheOnly?: boolean
   ffmpeg?: string
   /** How devices at home reach this server, e.g. `http://192.168.1.31:8780`; packed into the television app. */
   addresses?: string[]
@@ -87,6 +89,8 @@ export async function startBam(options: BamOptions): Promise<Bam> {
   }
   const provider = new ProviderHolder(state, catalog, join(options.dataDir, 'catalog.json'), () => {
     log(`catalog: ${JSON.stringify(catalog.counts())}`)
+    // Every screen reloads its lists, whoever caused the refresh (a new link, "refresh", the twice-daily one).
+    hub.broadcast('catalog', catalog.counts())
     relay.gate.maxConnections = Math.max(1, provider.account?.maxConnections ?? 1)
   })
   const relay = new Relay({
@@ -107,7 +111,8 @@ export async function startBam(options: BamOptions): Promise<Bam> {
   const measuring = new Set<number>()
   relay.onLive = (entryId, session) => {
     const known = state.data.measured[String(entryId)]
-    if (measuring.has(entryId) || (known && Date.now() - known.at < 7 * 86400_000)) return
+    // Known and recent is enough, unless the rate never got measured (the stream ended too soon).
+    if (measuring.has(entryId) || (known && known.mbps > 0 && Date.now() - known.at < 7 * 86400_000)) return
     measuring.add(entryId)
     const ffprobe = (options.ffmpeg ?? 'ffmpeg').replace(/ffmpeg(?!.*ffmpeg)/, 'ffprobe')
     setTimeout(async () => {
@@ -142,7 +147,7 @@ export async function startBam(options: BamOptions): Promise<Bam> {
   tv.start()
 
   const server = createApp({
-    state, catalog, hub, relay, provider, webDir: options.webDir, dataDir: options.dataDir, imgDir: options.imgDir,
+    state, catalog, hub, relay, provider, webDir: options.webDir, dataDir: options.dataDir, imgDir: options.imgDir, picturesFromCacheOnly: options.picturesFromCacheOnly,
     tv, addresses: (options.addresses ?? []).map((a) => a.trim().replace(/\/+$/, '')).filter(Boolean),
     allowedHosts: (options.allowedHosts ?? []).map((h) => h.trim().toLowerCase()).filter(Boolean),
     tokenKey: hub.key,

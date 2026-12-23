@@ -1,6 +1,6 @@
 // Rows of the quick switcher's versions view (DESIGN.md 6.8). The order is the kit's versionOrder,
 // the same as the live screen's version drum.
-import { bitrate, resolution } from '../../../shared/format'
+import { bitrate, measuredRate, resolution } from '../../../shared/format'
 import type { Variant } from '../../../shared/types'
 import type { DrumRow } from '../../app'
 
@@ -10,7 +10,7 @@ export { versionOrder } from '../../ui'
 export function versionFigures(variant: Variant): { left: string; right: string } {
   if (variant.resting) return { left: 'Şu an açılmıyor', right: '' }
   if (!variant.measured) return { left: 'Henüz ölçülmedi', right: '' }
-  return { left: resolution(variant.measured), right: variant.measured.mbps > 0 ? bitrate(variant.measured.mbps) : '' }
+  return { left: resolution(variant.measured), right: measuredRate(variant.measured) > 0 ? bitrate(measuredRate(variant.measured)) : '' }
 }
 
 /** A row of the versions view: label, resolution at left 150, bitrate right-aligned. */

@@ -79,7 +79,7 @@ type Channel = {
   //   "UHD" is often 1080p). null until it has been played once: show "Henüz ölçülmedi".
 }
 type Measured = { width: number; height: number; fps: number; codec: string /* "h264", "hevc" */;
-                  audio: string /* "aac", "ac3", "" */; mbps: number; at: number }
+                  audio: string /* "aac", "ac3", "" */; mbps: number | null /* null: not measured yet */; at: number }
 type Movie  = { id: number; name: string; year: string; poster: string; group: string; ext: string;
                 rating: number; plot: string; genre: string; favorite: boolean; resume: number /* seconds */ }
 type Series = { id: number; name: string; year: string; poster: string; backdrop: string; group: string;
@@ -106,9 +106,10 @@ works as `?group=`.
 | `GET /api/channels/<id>` | `Channel & { playing: LiveStats \| null }` |
 | `GET /api/movies?group=&offset=&limit=&sort=added\|name` | `{ total, items: Movie[] }`; `?favorites=1` |
 | `GET /api/series?group=&offset=&limit=&sort=added\|name` | `{ total, items: Series[] }`; `?favorites=1` |
+| `GET /api/movies/<id>` | `Movie`: one film by its id (a resume entry, a saved place). 404 when the catalogue no longer has it. |
 | `GET /api/series/<id>` | `Series & { seasons: Array<{ season: number; episodes: Episode[] }> }` |
 | `GET /api/search?q=<text>&limit=12` | `{ query, channels: (Channel & { match: number; score: number })[], movies: Movie[], series: Series[] }`. Tolerant of spelling, Turkish letters, "sport/spor", spoken numbers. `match` is the version the text pointed at (for "trt 1 raw", the RAW one). Fast enough to call on every keystroke (2 or more characters). |
-| `GET /api/home` | `{ recentChannels: Channel[], favoriteChannels: Channel[], continueWatching: Array<{ kind: "movie"\|"episode", id, name, position, duration, seriesId, poster }>, newMovies: Movie[] }` |
+| `GET /api/home` | `{ recentChannels: Channel[], favoriteChannels: Channel[], continueWatching: Array<{ kind: "movie"\|"episode", id, name, position, duration, seriesId, poster, src: string \| null /* where to play it from; null when no screen ever reported it */ }>, newMovies: Movie[] }` |
 | `GET /api/epg/<versionId>` | `{ programmes: Array<{ title, description, start, end }> }` (ms timestamps). Empty for most channels: guide data is a bonus. |
 
 ```ts
@@ -309,7 +310,7 @@ Events on the stream (`event:` name, JSON `data:`):
 | `command` | `Command` | Do this now. |
 | `devices` | `Device[]` | Some screen connected, left, or changed what it plays. |
 | `favorites` | `{ kind, id, on }` | A favourite changed on another screen. |
-| `catalog` | counts | The catalog was refreshed: reload lists. |
+| `catalog` | counts | The catalog was refreshed (a new link, "refresh", the server's own twice-daily refresh) or the household changed which groups are shown: reload lists. |
 | `taken` | `{ lost: { kind, id, entryId?, name }, by: { kind, id, entryId?, name } }` | The stream `lost` had to give the provider connection to `by`. `kind` is `live` (then `id` is the channel id), `movie` or `episode`. A screen playing `lost` shows "… başka ekranda açıldı" instead of retrying. |
 
 ```ts

@@ -4,7 +4,7 @@
 // facts, and the keys that move them.
 import { useEffect, useState } from 'react'
 import { copy } from '../../../shared/copy'
-import { bitrate, bufferText, clockAt, codecName, playhead, resolution } from '../../../shared/format'
+import { bitrate, measuredRate, bufferText, clockAt, codecName, playhead, resolution } from '../../../shared/format'
 import { describeEngine, type PlaybackDiagnostics } from '../../../shared/playback-diagnostics'
 import type { PlayerSnapshot } from '../../../shared/player'
 import type { ChannelDetail, Programme } from '../../../shared/types'
@@ -43,7 +43,7 @@ function LiveFacts({ snapshot, channel }: { snapshot: PlayerSnapshot; channel: C
   if (height) facts.push(resolution({ height, fps: measured ? measured.fps : 0 }))
   const codec = (stats && stats.codec) || (measured && measured.codec) || ''
   if (codec) facts.push(codecName(codec))
-  const mbps = stats && stats.mbps > 0 ? stats.mbps : measured ? measured.mbps : 0
+  const mbps = stats && stats.mbps > 0 ? stats.mbps : measuredRate(measured)
   if (mbps > 0) facts.push(bitrate(mbps))
   const waiting = snapshot.state !== 'playing'
   return (

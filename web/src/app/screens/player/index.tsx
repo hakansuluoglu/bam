@@ -9,7 +9,7 @@
 // its actions, never a toast and never a broken picture.
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { copy } from '../../../shared/copy'
-import { bitrate, bufferText, clockAt, codecName, playhead, resolution } from '../../../shared/format'
+import { bitrate, measuredRate, bufferText, clockAt, codecName, playhead, resolution } from '../../../shared/format'
 import { containerName, playableHere } from '../../../shared/playable'
 import type { PlayerSnapshot } from '../../../shared/player'
 import type { ChannelDetail, PlayItem, Programme, Variant } from '../../../shared/types'
@@ -197,7 +197,7 @@ function factsOf(snap: PlayerSnapshot, variant: Variant | null, detail: ChannelD
     const codec = measured ? measured.codec : detail && detail.playing ? detail.playing.codec : ''
     if (codec) facts.push(codecName(codec))
     // Only the measured figure: the running rate of the first seconds is the start burst.
-    if (measured && measured.mbps > 0) facts.push(bitrate(measured.mbps))
+    if (measuredRate(measured) > 0) facts.push(bitrate(measuredRate(measured)))
   }
   return facts
 }
