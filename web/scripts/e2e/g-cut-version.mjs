@@ -16,7 +16,16 @@
 //      itself is its own, the other screen's is not);
 //   4. a phone plays the channel on one version while a start cut off asks for another: the television
 //      joins the phone's version through the channel's address, and the phone plays on with the relay
-//      never moving off its version.
+//      never moving off its version;
+//   5. a phone hands the channel over on the version this set cannot play and is closed, and the walk
+//      that follows gets no answer: what is left on that version, the phone's packager unused since
+//      (longer than the phone window) and the closed page's last report, is nobody, so the television
+//      plays the version it walked to instead of saying the phone has the channel, then or later;
+//   6. as 2, while a screen closed a moment ago still reports it plays the channel on the version this
+//      set cannot play: an offline screen's report is nobody, so it plays the version it walked to;
+//   7. as 1, while a screen that is online reports it plays the channel on a third version the server
+//      does not hold: a report naming another version is nobody on the one let go of, so the version
+//      asked for plays.
 //
 //   node scripts/e2e/g-cut-version.mjs --url http://localhost:8880
 //
@@ -24,11 +33,12 @@
 // (as in gate cut-off, leg 4), so a command still reaches it. "Cannot play" is made in its browser as in
 // gate version-join: the server sees the very request from Node, the browser gets bytes that are no
 // video. The other screen of leg 3 is a request from here with a token of this server's key, read from
-// the television's token. The channel (three or more working versions, near the top of its group) is
+// the television's token; the screens of legs 6 and 7 are records registered from here with a report,
+// leg 7's with its event stream held open. The channel (three or more working versions, near the top of its group) is
 // picked at run time. Chrome plays MPEG-TS only through mpegts.js, which never runs on Chromium 53: no
 // floor here. Console lines for the requests this gate makes fail are left out of the check.
 import { api, deviceId, expect, launch, openTv, run, waitFor } from './lib.mjs'
-import { idleRelay, noConsoleErrors, openPhonePlayer, otherChannel, relay } from './gate-lib.mjs'
+import { deviceOf, idleRelay, noConsoleErrors, openPhonePlayer, otherChannel, relay } from './gate-lib.mjs'
 import { playerState, playOn, until, watchRelay } from './tv-player-lib.mjs'
 
 /** The television's requests that a cut leaves unanswered (its event stream, reports and acks go through). */
@@ -145,6 +155,169 @@ async function phonePlays(browser, base, group, channel) {
   if (opened === 'hold') await phone.page.getByRole('button', { name: 'Telefonda aç' }).click()
   await phone.page.waitForFunction(() => { const v = document.getElementById('video'); return v && v.readyState >= 2 && !v.paused && v.currentTime > 1 }, null, { timeout: 30000 })
   return phone
+}
+
+/**
+ * Another screen of the household that is no page here: a record registered through the API whose
+ * report says it plays `item`, repeated as a screen repeats it. `online`: its event stream is held open,
+ * as an open page holds it; otherwise it is a page closed (or a phone locked) a moment ago, whose last
+ * report the server still lists. `end()` reports idle and lets the stream go.
+ */
+async function screenReporting(base, item, { online }) {
+  const device = (await api(base, '/api/devices/register', { method: 'POST', body: { kind: 'desktop' } })).body.device
+  const abort = new AbortController()
+  if (online) {
+    fetch(`${base}/api/events?device=${device.id}`, { signal: abort.signal }).then(async (res) => { for await (const _ of res.body) { /* held open */ } }).catch(() => {})
+    await waitFor(() => api(base, '/api/devices').then((r) => r.body.devices.some((d) => d.id === device.id && d.online)), (on) => on, { what: 'the other screen online' })
+  }
+  const report = () => api(base, `/api/devices/${device.id}/state`, { method: 'POST', body: { status: 'playing', item } })
+  await report()
+  const timer = online ? setInterval(() => { report().catch(() => {}) }, 5000) : null
+  return {
+    listed: async () => ((await api(base, '/api/devices')).body.devices || []).find((d) => d.id === device.id) || null,
+    end: async () => {
+      if (timer) clearInterval(timer)
+      await api(base, `/api/devices/${device.id}/state`, { method: 'POST', body: { status: 'idle', item: null } })
+      abort.abort()
+    },
+  }
+}
+
+/** A screen's report as the server lists it, for a line of output. */
+function said(d) {
+  return d ? `${d.online ? 'online' : 'offline'}, ${d.state ? `${d.state.status} ${d.state.item ? `${d.state.item.id} on ${d.state.item.variantId}` : ''}` : 'no report'}` : 'not listed'
+}
+
+/** Leg 5: a phone hands the channel over on the version this set cannot play and is closed; the walk gets no answer. */
+async function handOver(base, browser, pages, group, channel) {
+  await idleRelay(base)
+  const five = await openTv(browser, base, { floor: false, name: 'tv hand-over' })
+  pages.push(five)
+  const c5 = await control(five)
+  const id5 = await tvOnline(base, five.page)
+  // It learns which version it cannot play: the one the channel's address opens, the household's.
+  c5.learning = true
+  await playOn(base, id5, { channelId: channel.id, warm: false })
+  const learned = await until(() => playerState(five.page),
+    (s) => !!s && ((s.state === 'playing' && c5.cannot.size > 0 && !c5.cannot.has(Number(s.variant))) || s.state === 'failed' || s.state === 'taken'),
+    { what: 'the television to play another version', timeout: 60000, every: 250 })
+  c5.learning = false
+  const bad = [...c5.cannot][0]
+  expect(learned.value.state === 'playing' && c5.cannot.size === 1, `the television cannot play ${bad} and plays ${learned.value.variant} (${learned.value.state})`)
+  await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: id5 } })
+  await idleRelay(base)
+  // A phone plays the channel (the household's version, the bad one), hands it over and is closed.
+  const phone = await phonePlays(browser, base, group, channel)
+  const phoneId = await deviceId(phone.page, 'phone')
+  const phoneOn = await fed(base)
+  expect(phoneOn.length === 1 && phoneOn[0] === String(bad), `a phone plays the channel on ${bad} (the relay feeds ${phoneOn.join(', ')})`)
+  c5.cutOnWalk = true
+  c5.unanswered = 0
+  await playOn(base, id5, { channelId: channel.id, variantId: bad, warm: false })
+  await phone.page.close()
+  await waitFor(async () => c5.walked, (w) => w !== null, { what: 'the television to move to another version', timeout: 30000, every: 100 })
+  const walked = c5.walked
+  const token = (await playerState(five.page)).token
+  await five.page.waitForTimeout(Math.max(0, c5.cutAt + CUT_MS - Date.now()))
+  await waitFor(async () => c5.cut, (cut) => !cut, { what: 'the cut to end', timeout: 5000, every: 50 })
+  const st = await relay(base)
+  const packager = st.hls.filter((h) => h.entryId === bad)[0]
+  const left = st.live.filter((s) => s.key === String(bad) && s.state !== 'closed')[0]
+  const report = said(await deviceOf(base, phoneId))
+  expect(c5.unanswered > 0 && walked !== bad && st.holding.indexOf(`live:${bad}`) >= 0 && !!packager && packager.idleSeconds >= 6 && !!left && left.viewers === 1,
+    `handed ${bad} and moving to ${walked}, it got no answer for 8 s (${c5.unanswered} checks unanswered); the server still holds ${bad}, fed only to the phone's packager, unused for ${packager ? packager.idleSeconds : '-'} s (the closed phone: ${report})`)
+  const from = c5.asked.length
+  const end = await settle(five.page, 'the television after the cut')
+  const on = await fed(base)
+  console.log(`  ..  television: ${end.seen}; its stream requests since: ${c5.asked.slice(from).join(', ')}`)
+  expect(end.s.state === 'playing' && end.s.token === token && on.length === 1 && on[0] === String(walked),
+    `it plays ${walked} ${(end.ms / 1000).toFixed(1)} s after the cut with the same token, not "Yayın telefona alındı" (${end.s.state}${end.s.row ? ` "${end.s.row}"` : ''}; the relay feeds ${on.join(', ') || 'nothing'})`)
+  await five.page.waitForTimeout(5000)
+  const later = await playerState(five.page)
+  const onLater = await fed(base)
+  expect(!!later && later.state === 'playing' && onLater.length === 1 && onLater[0] === String(walked),
+    `and 5 s later it still plays it (${later && later.state}; the relay feeds ${onLater.join(', ') || 'nothing'}, packager ${(await relay(base)).hls.map((h) => h.entryId).join(', ') || 'gone'})`)
+  await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: id5 } })
+  forgetCut(five)
+  await five.context.close()
+}
+
+/** Leg 6: leg 2 while a closed screen's last report names the channel on the version this set cannot play. */
+async function walkWithReport(base, browser, pages, channel) {
+  await idleRelay(base)
+  const six = await openTv(browser, base, { floor: false, name: 'tv walk report' })
+  pages.push(six)
+  const c6 = await control(six)
+  const id6 = await tvOnline(base, six.page)
+  c6.learning = true
+  c6.cutOnWalk = true
+  await playOn(base, id6, { channelId: channel.id, warm: false })
+  await waitFor(async () => c6.walked, (w) => w !== null, { what: 'the television to move to another version', timeout: 60000, every: 100 })
+  const bad = [...c6.cannot][0]
+  const walked = c6.walked
+  const token = (await playerState(six.page)).token
+  const closed = await screenReporting(base, { kind: 'live', id: channel.id, name: channel.name, variantId: bad }, { online: false })
+  try {
+    await six.page.waitForTimeout(Math.max(0, c6.cutAt + CUT_MS - Date.now()))
+    await waitFor(async () => c6.cut, (cut) => !cut, { what: 'the cut to end', timeout: 5000, every: 50 })
+    const st = await relay(base)
+    const left = st.live.filter((s) => s.key === String(bad) && s.state !== 'closed')[0]
+    const d = await closed.listed()
+    expect(bad !== undefined && walked !== bad && c6.unanswered > 0 && st.holding.indexOf(`live:${bad}`) >= 0 && !!left && left.viewers === 0 &&
+      !!d && !d.online && !!d.state && d.state.status === 'playing' && !!d.state.item && d.state.item.variantId === bad,
+    `it cannot play ${bad} and moves to ${walked}, which gets no answer for 8 s (${c6.unanswered} checks unanswered); the server holds ${bad} for nobody, and a closed screen's report says it plays it (${said(d)})`)
+    const from = c6.asked.length
+    const end = await settle(six.page, 'the television after the cut')
+    const on = await fed(base)
+    console.log(`  ..  television: ${end.seen}; its stream requests since: ${c6.asked.slice(from).join(', ')}`)
+    expect(end.s.state === 'playing' && end.s.token === token && on.length === 1 && on[0] === String(walked),
+      `it plays ${walked} ${(end.ms / 1000).toFixed(1)} s after the cut with the same token (${end.s.state}${end.s.row ? ` "${end.s.row}"` : ''}; the relay feeds ${on.join(', ') || 'nothing'})`)
+    await six.page.waitForTimeout(5000)
+    const later = await playerState(six.page)
+    expect(!!later && later.state === 'playing', `and 5 s later it still plays (${later && later.state})`)
+  } finally {
+    await closed.end()
+  }
+  await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: id6 } })
+  forgetCut(six)
+  await six.context.close()
+}
+
+/** Leg 7: leg 1 while a screen that is online reports the channel on a third version the server does not hold. */
+async function switchWithReport(base, browser, pages, channel, versions) {
+  await idleRelay(base)
+  const seven = await openTv(browser, base, { floor: false, name: 'tv switch report' })
+  pages.push(seven)
+  const c7 = await control(seven)
+  const id7 = await tvOnline(base, seven.page)
+  const [a, b, third] = versions
+  await playOn(base, id7, { channelId: channel.id, variantId: a })
+  const before = await until(() => playerState(seven.page), (s) => !!s && s.state === 'playing' && s.item === channel.id, { what: `version ${a} playing`, timeout: 40000, every: 200 })
+  const elsewhere = await screenReporting(base, { kind: 'live', id: channel.id, name: channel.name, variantId: third }, { online: true })
+  try {
+    c7.cut = true
+    const commandAt = Date.now()
+    await playOn(base, id7, { channelId: channel.id, variantId: b, warm: false })
+    const started = await until(() => playerState(seven.page), (s) => !!s && !!s.token && s.token !== before.value.token, { what: 'the new start', timeout: 10000, every: 100 })
+    await seven.page.waitForTimeout(Math.max(0, commandAt + CUT_MS - Date.now()))
+    c7.cut = false
+    const st = await relay(base)
+    const d = await elsewhere.listed()
+    expect(c7.unanswered > 0 && st.holding.indexOf(`live:${a}`) >= 0 && st.holding.indexOf(`live:${third}`) < 0 &&
+      !!d && d.online && !!d.state && d.state.status === 'playing' && !!d.state.item && d.state.item.variantId === third,
+    `cut off, told to switch from ${a} to ${b}: ${c7.unanswered} checks unanswered; the server still holds ${a}, and a screen that is online says it plays the channel on ${third} (${said(d)})`)
+    const from = c7.asked.length
+    const end = await settle(seven.page, 'the television after the cut')
+    const on = await fed(base)
+    console.log(`  ..  television: ${end.seen}; its stream requests since: ${c7.asked.slice(from).join(', ')}`)
+    expect(end.s.state === 'playing' && end.s.token === started.value.token && on.length === 1 && on[0] === String(b),
+      `it plays ${b}, the one asked for, with the same token, not ${a}, the one let go of (${end.s.state}; the relay feeds ${on.join(', ') || 'nothing'})`)
+  } finally {
+    await elsewhere.end()
+  }
+  await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: id7 } })
+  forgetCut(seven)
+  await seven.context.close()
 }
 
 async function legs(base, browser, pages) {
@@ -321,6 +494,13 @@ async function legs(base, browser, pages) {
   await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: id4 } })
   await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: await deviceId(phone.page, 'phone') } })
   forgetCut(four)
+  await four.context.close()
+
+  // 5. to 7. What only may be somebody (a packager quiet for longer than the phone window, a closed
+  // screen's report, a report naming another version) never keeps the start away.
+  await handOver(base, browser, pages, group, channel)
+  await walkWithReport(base, browser, pages, channel)
+  await switchWithReport(base, browser, pages, channel, versions)
   noConsoleErrors()
 }
 
