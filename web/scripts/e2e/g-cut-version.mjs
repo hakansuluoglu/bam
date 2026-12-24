@@ -33,6 +33,13 @@
 //      cannot tell that viewer from 8's, the server can (it knows the television's token there), and
 //      refuses the version walked to, so the television says "Bu yayın bu ekranda açılamıyor" as without
 //      a cut, sends nothing more, and the other screen keeps the channel.
+//  10. as 2, while the television is hidden a second into the cut, before any check of its went unanswered
+//      (so the start is not known to be cut off), and shown 2 s after it: a version it cannot play that
+//      nobody is on keeps no start away, so it plays the version it moved to, with the same token;
+//  11. a phone that is online and paused reports the channel on the version it asked for, while the server
+//      gave it another (its packager runs on that one, fetched once): cut off, the television is told
+//      to play a third version, and joins the phone's through the channel's address instead of taking
+//      the channel from it.
 //
 //   node scripts/e2e/g-cut-version.mjs --url http://localhost:8880
 //
@@ -40,12 +47,12 @@
 // (as in gate cut-off, leg 4), so a command still reaches it. "Cannot play" is made in its browser as in
 // gate version-join: the server sees the very request from Node, the browser gets bytes that are no
 // video. The other screen of legs 3 and 9 is a request from here with a token of this server's key, read from
-// the television's token; the screens of legs 6 and 7 are records registered from here with a report,
-// leg 7's with its event stream held open. The channel (three or more working versions, near the top of its group) is
+// the television's token; the screens of legs 6, 7 and 11 are records registered from here with a report,
+// those of legs 7 and 11 with their event stream held open; leg 11's phone fetches its playlist from here. The channel (three or more working versions, near the top of its group) is
 // picked at run time. Chrome plays MPEG-TS only through mpegts.js, which never runs on Chromium 53: no
 // floor here. Console lines for the requests this gate makes fail are left out of the check.
 import { api, deviceId, expect, launch, openTv, run, waitFor } from './lib.mjs'
-import { deviceOf, idleRelay, noConsoleErrors, openPhonePlayer, otherChannel, relay } from './gate-lib.mjs'
+import { deviceOf, idleRelay, noConsoleErrors, openPhonePlayer, otherChannel, relay, setHidden } from './gate-lib.mjs'
 import { playerState, playOn, until, watchRelay } from './tv-player-lib.mjs'
 
 /** The television's requests that a cut leaves unanswered (its event stream, reports and acks go through). */
@@ -146,15 +153,15 @@ async function fed(base) {
   return (await relay(base)).live.filter((s) => s.viewers > 0 && s.state !== 'closed').map((s) => s.key)
 }
 
-/** The television's state until it stops starting, with the states it went through. */
-async function settle(page, what) {
+/** The television's state until it stops starting (or another passing state), with the states it went through. */
+async function settle(page, what, passing = ['starting']) {
   const seen = []
   const end = await until(async () => {
     const s = await playerState(page)
     const k = s ? `${s.state}${s.row ? ` "${s.row}"` : ''}` : 'no player'
     if (seen[seen.length - 1] !== k) seen.push(k)
     return s
-  }, (s) => !!s && s.state !== 'starting', { what, timeout: 40000, every: 250 })
+  }, (s) => !!s && passing.indexOf(s.state) < 0, { what, timeout: 40000, every: 250 })
   return { s: end.value, ms: end.ms, seen: seen.join(' > ') }
 }
 
@@ -186,17 +193,19 @@ async function phonePlays(browser, base, group, channel) {
  * as an open page holds it; otherwise it is a page closed (or a phone locked) a moment ago, whose last
  * report the server still lists. `end()` reports idle and lets the stream go.
  */
-async function screenReporting(base, item, { online }) {
-  const device = (await api(base, '/api/devices/register', { method: 'POST', body: { kind: 'desktop' } })).body.device
+async function screenReporting(base, item, { online, status = 'playing', kind = 'desktop' }) {
+  const registered = (await api(base, '/api/devices/register', { method: 'POST', body: { kind } })).body
+  const device = registered.device
   const abort = new AbortController()
   if (online) {
     fetch(`${base}/api/events?device=${device.id}`, { signal: abort.signal }).then(async (res) => { for await (const _ of res.body) { /* held open */ } }).catch(() => {})
     await waitFor(() => api(base, '/api/devices').then((r) => r.body.devices.some((d) => d.id === device.id && d.online)), (on) => on, { what: 'the other screen online' })
   }
-  const report = () => api(base, `/api/devices/${device.id}/state`, { method: 'POST', body: { status: 'playing', item } })
+  const report = () => api(base, `/api/devices/${device.id}/state`, { method: 'POST', body: { status, item } })
   await report()
   const timer = online ? setInterval(() => { report().catch(() => {}) }, 5000) : null
   return {
+    key: registered.key,
     listed: async () => ((await api(base, '/api/devices')).body.devices || []).find((d) => d.id === device.id) || null,
     end: async () => {
       if (timer) clearInterval(timer)
@@ -433,6 +442,90 @@ async function walkOtherScreen(base, browser, pages, channel) {
   await nine.context.close()
 }
 
+/** Leg 10: leg 2 while the television is hidden a second into the cut and shown 2 s after it. */
+async function walkHidden(base, browser, pages, channel) {
+  await idleRelay(base)
+  const ten = await openTv(browser, base, { floor: false, name: 'tv walk hidden' })
+  pages.push(ten)
+  const c10 = await control(ten)
+  const id10 = await tvOnline(base, ten.page)
+  c10.learning = true
+  c10.cutOnWalk = true
+  await playOn(base, id10, { channelId: channel.id, warm: false })
+  await waitFor(async () => c10.walked, (w) => w !== null, { what: 'the television to move to another version', timeout: 60000, every: 100 })
+  const bad = [...c10.cannot][0]
+  const walked = c10.walked
+  const token = (await playerState(ten.page)).token
+  await ten.page.waitForTimeout(Math.max(0, c10.cutAt + 1000 - Date.now()))
+  await setHidden(ten.page, true)
+  const unansweredAtHide = c10.unanswered
+  await ten.page.waitForTimeout(Math.max(0, c10.cutAt + CUT_MS - Date.now()))
+  await waitFor(async () => c10.cut, (cut) => !cut, { what: 'the cut to end', timeout: 5000, every: 50 })
+  await ten.page.waitForTimeout(2000)
+  const st = await relay(base)
+  const left = st.live.filter((s) => s.key === String(bad) && s.state !== 'closed')[0]
+  expect(bad !== undefined && walked !== bad && unansweredAtHide === 0 && st.holding.indexOf(`live:${bad}`) >= 0 && !!left && left.viewers === 0 && st.hls.length === 0,
+    `it cannot play ${bad} and moves to ${walked}, which gets no answer for 8 s; it is hidden a second in, before any check went unanswered (${unansweredAtHide}), and shown 2 s after the cut, while the server holds ${bad} for nobody (viewers ${left ? left.viewers : '-'}, no packager)`)
+  await setHidden(ten.page, false)
+  const from = c10.asked.length
+  // Hidden, it says idle; shown, it says starting until it plays or says something.
+  const end = await settle(ten.page, 'the television after it was shown', ['starting', 'idle'])
+  const on = await fed(base)
+  console.log(`  ..  television: ${end.seen}; its stream requests since: ${c10.asked.slice(from).join(', ')}`)
+  expect(end.s.state === 'playing' && end.s.token === token && on.length === 1 && on[0] === String(walked),
+    `it plays ${walked} ${(end.ms / 1000).toFixed(1)} s after it was shown, with the same token, not "başka ekranda açıldı" (${end.s.state}${end.s.row ? ` "${end.s.row}"` : ''}; the relay feeds ${on.join(', ') || 'nothing'})`)
+  await ten.page.waitForTimeout(5000)
+  const later = await playerState(ten.page)
+  expect(!!later && later.state === 'playing', `and 5 s later it still plays (${later && later.state})`)
+  await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: id10 } })
+  forgetCut(ten)
+  await ten.context.close()
+}
+
+/** Leg 11: a paused phone reports the version it asked for while its packager runs on another; a cut-off start asks for a third. */
+async function pausedFallback(base, browser, pages, channel, versions) {
+  await idleRelay(base)
+  const eleven = await openTv(browser, base, { floor: false, name: 'tv paused fallback' })
+  pages.push(eleven)
+  const c11 = await control(eleven)
+  const id11 = await tvOnline(base, eleven.page)
+  const [r, q, x] = versions
+  const phone = await screenReporting(base, { kind: 'live', id: channel.id, name: channel.name, variantId: x }, { online: true, status: 'paused', kind: 'phone' })
+  try {
+    // The phone's player: its playlist on r (the version the server opened for it), one segment, then quiet.
+    const phoneToken = `${phone.key}.gate${Date.now().toString(36)}`
+    const playlistAt = `${base}/hls/c/${encodeURIComponent(channel.id)}/index.m3u8`
+    const pl = await fetch(`${playlistAt}?prefer=${r}&s=${phoneToken}`)
+    const text = await pl.text()
+    const segment = text.split('\n').filter((l) => l && l[0] !== '#')[0]
+    if (segment) await fetch(new URL(segment, playlistAt).toString()).then((res) => res.arrayBuffer()).catch(() => {})
+    c11.cut = true
+    c11.unanswered = 0
+    const commandAt = Date.now()
+    await playOn(base, id11, { channelId: channel.id, variantId: q, warm: false })
+    const started = await until(() => playerState(eleven.page), (s) => !!s && s.item === channel.id && !!s.token, { what: 'the start', timeout: 10000, every: 100 })
+    await eleven.page.waitForTimeout(Math.max(0, commandAt + CUT_MS - Date.now()))
+    c11.cut = false
+    const st = await relay(base)
+    const packager = st.hls.filter((h) => h.entryId === r)[0]
+    const d = await phone.listed()
+    expect(pl.status === 200 && c11.unanswered > 0 && st.holding.indexOf(`live:${r}`) >= 0 && !!packager && !!d && d.online && !!d.state && d.state.status === 'paused' && !!d.state.item && d.state.item.variantId === x,
+      `a phone that is online reports it paused the channel on ${x}, while its packager runs on ${r} (fetched ${packager ? packager.idleSeconds : '-'} s ago); cut off, the television is told to play ${q}: ${c11.unanswered} checks unanswered (${said(d)})`)
+    const from = c11.asked.length
+    const end = await settle(eleven.page, 'the television after the cut')
+    const since = c11.asked.slice(from)
+    console.log(`  ..  television: ${end.seen}; its stream requests since: ${since.join(', ')}`)
+    const phoneCheck = (await api(base, `/api/stream/check?s=${encodeURIComponent(phoneToken)}`)).body
+    expect(end.s.state === 'playing' && end.s.token === started.value.token && since.some((a) => a.indexOf(`prefer=${r}`) >= 0 && a.indexOf(`(${r})`) >= 0) && phoneCheck.taken === false,
+      `it joins the phone's version ${r} through the channel's address, with the same token, and the phone's stream is not taken (${end.s.state}${end.s.row ? ` "${end.s.row}"` : ''}; the phone's check: taken ${phoneCheck.taken})`)
+  } finally {
+    await phone.end()
+  }
+  await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: id11 } })
+  forgetCut(eleven)
+  await eleven.context.close()
+}
+
 async function legs(base, browser, pages) {
   const { group, channel } = await channelWithVersions(base)
   expect(!!channel, `a channel with ${channel && channel.variants.length} working versions (group "${group && group.name}")`)
@@ -618,6 +711,11 @@ async function legs(base, browser, pages) {
   // which knows the token there, decides.
   await walkOwnRequest(base, browser, pages, channel)
   await walkOtherScreen(base, browser, pages, channel)
+  // 10. A start not yet known to be cut off, hidden and shown again: a version it cannot play that
+  // nobody is on keeps it away no more than when it was known to be cut off.
+  await walkHidden(base, browser, pages, channel)
+  // 11. A phone the server gave another version than the one its report names is on that version.
+  await pausedFallback(base, browser, pages, channel, versions)
   noConsoleErrors()
 }
 
