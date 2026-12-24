@@ -10,7 +10,10 @@
 //   3. that television (it now knows it cannot play that version) plays another channel; another
 //      screen opens the first channel on that version for a moment and leaves; cut off, the
 //      television is told to play the first channel on the version it can play: a version another
-//      screen left is nobody's, so it plays, and nothing says "başka ekranda açıldı";
+//      screen left is nobody's, so it plays, and nothing says "başka ekranda açıldı"; but when the
+//      other screen takes the channel from it onto that version and stays, the television, cut off and
+//      told to play its version again, says so and leaves that screen alone (the version it let go of
+//      itself is its own, the other screen's is not);
 //   4. a phone plays the channel on one version while a start cut off asks for another: the television
 //      joins the phone's version through the channel's address, and the phone plays on with the relay
 //      never moving off its version.
@@ -240,10 +243,9 @@ async function legs(base, browser, pages) {
   expect(end3.s.state === 'playing' && end3.s.token === started3.value.token && on3.length === 1 && on3[0] === String(walked),
     `it plays ${walked} with the same token, not "başka ekranda açıldı" (${end3.s.state}${end3.s.row ? ` "${end3.s.row}"` : ''}; the relay feeds ${on3.join(', ') || 'nothing'})`)
 
-  // 3b. The same, but the other screen stays on that version: the television leaves it alone.
-  await playOn(base, id2, { channelId: other.id })
-  await until(() => playerState(two.page), (s) => !!s && s.state === 'playing' && s.item === other.id, { what: 'another channel playing', timeout: 40000, every: 200 })
-  const tokenB = (await playerState(two.page)).token
+  // 3b. While it plays the channel on its version, another screen opens it on the version it cannot
+  // play and stays: what the television let go of is that very channel, the other version is not.
+  const tokenB = end3.s.token
   const stays = new AbortController()
   const resB = await fetch(`${base}/live/c/${encodeURIComponent(channel.id)}.ts?prefer=${bad}&s=${key}.gate${Date.now().toString(36)}`, { signal: stays.signal })
   let bytesB = 0
