@@ -106,6 +106,8 @@ interface Play {
   prefer: number | null
   /** Live: versions asked for by their own address that failed at the server; this start does not ask them again. */
   skip: Record<number, boolean>
+  /** Live: versions the server delivered to this start and this set showed no picture of, so it walked away: the server knows this token on them. */
+  walkedFrom: Record<number, boolean>
   /** Live: whether the server delivered what this start asks for at the last check; null before the first check of an address. */
   delivered: boolean | null
   /** Live: the version asked for by its own address was refused (409) once before any picture; the next refusal is the answer. */
@@ -340,7 +342,7 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
     if (!live) rememberFile(item)
     const choice = live ? chooseEngine(item) : { engine: 'native' as LiveEngine, reason: 'auto' as Play['reason'] }
     const p: Play = {
-      item, asked: item, entry: null, prefer: null, skip: {}, delivered: null, refusedOnce: false, joined: false,
+      item, asked: item, entry: null, prefer: null, skip: {}, walkedFrom: {}, delivered: null, refusedOnce: false, joined: false,
       coldFails: 0, undecodable: 0, unanswered: 0, elementError: 0,
       token: newPlayToken(), origin, groupId, live, channel,
       engine: choice.engine, reason: choice.reason, retries: 0, reloads: 0, everPlayed: false, shownOnce: false, firstFrameAt: 0,
@@ -923,7 +925,10 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
         const unplayable = judged && delivering && held !== null && (p.coldFails >= VERSION_COLD_LIMIT || !!badVersions[held])
         if (entryFailed || unplayable) {
           if (entryFailed && p.entry !== null) p.skip[p.entry] = true
-          else if (held !== null) badVersions[held] = true
+          else if (held !== null) {
+            badVersions[held] = true
+            p.walkedFrom[held] = true
+          }
           const next = channel.variants.filter((v) => !badVersions[v.id] && !p.skip[v.id] && !v.resting)[0]
           if (!next) {
             const cannot = channel.variants.some((v) => badVersions[v.id])
@@ -1231,9 +1236,12 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
    * online screen's report names that very version. One nobody is on (what this screen let go of or
    * walked away from, what another screen left, what only a quiet packager, an offline screen's report
    * or a report of another version points to) is neither joined nor a reason to stay away, and the
-   * start asks for what it asked for. The version this screen let go of is the exception the relay
-   * cannot help with: its viewer may be this screen's own request, still open at the server after a
-   * cut, so there only a packager or a report counts, and a player with neither (VLC) is pushed out.
+   * start asks for what it asked for. On the version this screen let go of, and on those this start
+   * walked away from, a viewer may be this screen's own request, still open at the server after a cut,
+   * and the relay cannot tell whose it is: there only a packager or a report counts. Where this start
+   * walked away the server knows its token and refuses the next version while anybody else watches
+   * (another screen there ends this start as without a cut: this set cannot play the channel); on the
+   * one let go of a player with neither (VLC) is pushed out.
    */
   const comeback = (p: Play, current: () => boolean, free: (lingering: boolean, join: number | null) => void, held: (by: StreamRef | null) => void, unreachable: () => void) => {
     Promise.all([api.streamCheck(p.token), api.relayStatus().then((status) => status, () => null)]).then(
@@ -1265,22 +1273,27 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
         }))
         const ownKeys = reached ? [] : releasedKeys
         const own = (kind: string, id: string) => !reached && !!released && p.cutOff && released.kind === kind && String(released.id) === String(id)
-        // The very version of this channel this screen let go of. The relay counts its viewers without
-        // saying whose they are, and this screen's own request may still be open at the server after a
-        // cut: a viewer there is never counted as another screen (one with no packager and no report, such
-        // as VLC, cannot be told from this screen itself), a packager or a report on it still is.
+        // The versions of this channel whose viewer may be this screen's own request, still open at the
+        // server after a cut (the relay counts viewers without saying whose they are): the one this screen
+        // let go of, and those this start was delivered and walked away from. A viewer there is never
+        // counted as another screen, a packager or a report on it still is. On a version this start walked
+        // away from the server knows this token and refuses the next version's own address while anybody
+        // else watches it (docs/api.md, rule 2): another screen there gets the answer it gets when nothing
+        // was cut. On the one let go of (another token) a player with no packager and no report, such as
+        // VLC, cannot be told from this screen itself, and the start's own request pushes it out.
         const ownVersion = !!released && p.cutOff && same(released.kind, released.id) && released.variantId !== undefined
           ? String(released.variantId)
           : null
+        const mayBeOwn = (key: string) => key === ownVersion || !!p.walkedFrom[Number(key)]
         const packagerOn = (key: string) => packagers.some((h) => String(h.entryId) === key)
         // Another screen is on this version of the channel now: a phone fetched from its packager within
-        // the phone window (docs/api.md, rule 2), a viewer that is neither the server's packager nor the
-        // version this screen let go of, or the report of a screen that is online naming this very version
-        // (or none) in a state that may hold it. Not counted: a packager quiet for longer (its phone stopped
-        // or sleeps), the report of a screen that is offline (closed or locked: the two look the same), a
+        // the phone window (docs/api.md, rule 2), a viewer that is neither the server's packager nor maybe
+        // this screen's own, or the report of a screen that is online naming this very version (or none)
+        // in a state that may hold it. Not counted: a packager quiet for longer (its phone stopped or
+        // sleeps), the report of a screen that is offline (closed or locked: the two look the same), a
         // report naming another version. Those alone never keep this start away; it asks for its own.
         const someoneOn = (key: string) => (packagerOn(key) && !idlePackager(key)) ||
-          (!!status && key !== ownVersion && status.live.some((s) => s.key === key && s.state !== 'closed' && s.viewers - (packagerOn(key) ? 1 : 0) > 0)) ||
+          (!!status && !mayBeOwn(key) && status.live.some((s) => s.key === key && s.state !== 'closed' && s.viewers - (packagerOn(key) ? 1 : 0) > 0)) ||
           state.devices.some((d) => {
             const item = d.state ? d.state.item : null
             return d.id !== me && d.online && !!item && !!d.state && d.state.status !== 'idle' && d.state.status !== 'error' && same(item.kind, item.id) &&

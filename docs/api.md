@@ -227,12 +227,16 @@ person wins, and an automatic retry never does.** The server enforces it; a scre
    server's own packager watches it, or when a screen that is online reports that very version (or
    no version) as loading, playing, buffering or paused. A packager unused for longer, the last report
    of a screen that is offline (a closed page and a locked phone look the same), or a report naming
-   another version is nobody, and never keeps the start away. One exception: on the very version this
-   screen let go of, `GET /api/relay/status` counts viewers without saying whose they are, and this
-   screen's own request may still be open at the server after the cut. A player there with neither a
-   packager nor a report (VLC and the like) cannot be told from this screen, is not counted, and is
-   pushed out by the start's own request. The server cannot tell any of this; the television's player
-   does it.
+   another version is nobody, and never keeps the start away. `GET /api/relay/status` counts viewers
+   without saying whose they are, and this screen's own request may still be open at the server after
+   the cut: so on the very version this screen let go of, and on a version this start was given and
+   walked away from (it showed no picture of it), a viewer does not count; a packager or a report there
+   still does. Where the start walked away, the server knows its token and refuses the next version's
+   own address while anybody else watches (rule 2): another screen there ends the start as it would
+   without a cut, refused twice, the television says it cannot play the channel, and that screen keeps
+   it. On the version let go of, a player with neither a packager nor a report (VLC and the like)
+   cannot be told from this screen and is pushed out by the start's own request. Apart from that
+   refusal the server decides none of this; the television's player does it.
 
 A stream address without `s` works (for VLC and the like) while the connection is free or the
 same stream is already running, and never pushes another stream out (409 instead). A player that
