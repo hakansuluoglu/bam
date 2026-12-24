@@ -33,6 +33,8 @@ export interface Command {
   item?: PlayItem
   /** Seconds, for seek. */
   value?: number
+  /** Stop only: the sender plays this screen's item itself now ("Telefona al"), so the screen may say where it went. */
+  take?: true
   at: number
   /** Who asked: a device id, or "api" for the voice assistant. */
   from: string
@@ -73,6 +75,13 @@ const KINDS: readonly DeviceKind[] = ['tv', 'phone', 'desktop']
 /** The name a screen gets when nobody named it. */
 const USUAL_NAME: Record<DeviceKind, string> = { tv: 'Televizyon', phone: 'Telefon', desktop: 'Bilgisayar' }
 const USUAL_NAMES: ReadonlySet<string> = new Set(Object.values(USUAL_NAME))
+/** The name an iPad (a desktop to the server) gives itself (web/src/shared/device.ts ownDeviceName): nobody typed it. */
+const OWN_DESKTOP_NAME = 'iPad'
+
+/** Whether a record carries no name the household gave it: a usual name, or the one an iPad gives itself. */
+function unnamed(record: { name: string; kind: string }): boolean {
+  return USUAL_NAMES.has(record.name) || (record.kind === 'desktop' && record.name === OWN_DESKTOP_NAME)
+}
 
 // Long enough for a television to be switched on and the app to start; short enough that an old
 // request does not change the channel on someone who opens the app much later.
@@ -155,8 +164,9 @@ export class Hub {
   }
 
   /**
-   * Drops the records of screens unseen for two weeks that still have a usual name, except connected ones
-   * and those `keep` names. A name the household typed is kept: screens send none when they register.
+   * Drops the records of screens unseen for two weeks that still have a usual name (or the name an iPad
+   * gives itself), except connected ones and those `keep` names. A name the household typed is kept:
+   * screens send none of their own when they register, but for an iPad's "iPad".
    * `keep` chooses among the records other than the one registering now, which was just seen.
    */
   private forgetUnseen(registering: string): boolean {
@@ -164,7 +174,7 @@ export class Hub {
     const kept = new Set(this.keep(this.devices().filter((d) => d.id !== registering)))
     let forgot = false
     for (const [id, d] of Object.entries(this.state.data.devices)) {
-      if (now - d.seenAt <= FORGET_AFTER_MS || !USUAL_NAMES.has(d.name) || this.streams.has(id) || kept.has(id)) continue
+      if (now - d.seenAt <= FORGET_AFTER_MS || !unnamed(d) || this.streams.has(id) || kept.has(id)) continue
       delete this.state.data.devices[id]
       this.playback.delete(id)
       forgot = true

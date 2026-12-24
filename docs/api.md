@@ -214,6 +214,12 @@ person wins, and an automatic retry never does.** The server enforces it; a scre
    connection. Nothing changes for the screen: its automatic retries keep the token, a deliberate
    start makes a new one. The server remembers the tokens of ended and taken-over streams for a day
    after their last use, across restarts.
+6. A start whose requests got no answer (the screen or the server was cut off) may never have
+   reached the server, and a token the server has not seen counts as a new decision. Such a start
+   must come back like the token of rule 5: with the same token and only into a free connection.
+   While another screen plays, show the state of rule 3; while another stream is still held with
+   nobody watching it, wait and ask again (what this screen let go of itself does not count). The
+   server cannot tell; the television's player does this.
 
 A stream address without `s` works (for VLC and the like) while the connection is free or the
 same stream is already running, and never pushes another stream out (409 instead). A player that
@@ -259,13 +265,15 @@ id that matches no screen answers 404 (below) before anything is sent or any str
   * When the television is on and the app was installed from the setup page, the server starts the
     app itself (the answer then takes 2-4 s): `launched: true`, `needsLaunch: false`.
   * Otherwise `needsLaunch: true`: the television is off or cannot be started from here. The voice
-    assistant then switches it on and launches the TV app named in `app`. A phone shows
-    "Televizyon kapalı görünüyor. Televizyonu açıp Bam'ı başlatınca kanal kendiliğinden açılır."
+    assistant then switches it on and launches the TV app named in `app`. A phone toasts "TV kapalı.
+    Bam'ı açınca kendiliğinden başlar.", and its Kumanda band says "{X} hazır. Televizyon kapalı
+    görünüyor. Televizyonu açıp Bam'ı başlatınca kendiliğinden açılır." for the 3 minutes the command waits.
   * `delivered`, `launched` and `needsLaunch` all `false` (television targets only): Bam is no longer
     on the television (`GET /api/tv` says `app: "missing"`). Starting it is no use, so nothing promises
     it: `say` is "Bam televizyondan silinmiş; telefondan yeniden kurmak gerekiyor." (with `app` as the
     name) and the assistant does not launch anything; the app has to be installed again from the setup
-    page. The command still waits as above, and the server still tries to start the app on every
+    page. A phone toasts "Bam televizyondan silinmiş; yeniden kur." and nothing waits on its screen.
+    The command still waits as above, and the server still tries to start the app on every
     such play, so a set put right by hand works again and the state goes back to `"ok"`.
   * Send `"launch": false` to never start the app from the server.
 * `say` is a ready Turkish sentence for the assistant to speak.
@@ -294,12 +302,16 @@ id that matches no screen answers 404 (below) before anything is sent or any str
   one name (the same channel listed twice): they are no choice, and the first of them plays, as before.
 * The server starts fetching the channel immediately, so the picture is ready when the screen asks.
 
-### `POST /api/control` `{ "device"?: "tv", "action": "stop"|"pause"|"resume"|"toggle"|"seek"|"next"|"prev"|"reload", "value"?: seconds }`
+### `POST /api/control` `{ "device"?: "tv", "action": "stop"|"pause"|"resume"|"toggle"|"seek"|"next"|"prev"|"reload", "value"?: seconds, "take"?: true }`
 200 `{ ok, delivered, device }`. `next` / `prev` step through the list the TV is showing.
 `device` works as in `POST /api/play`, and the same 404 answers a name that matches no screen.
 `value` (for `seek`) is a number of seconds, `0` meaning the start; anything that is not a number is
 left out of the command. `stop` also drops a `play` still waiting for that screen (or kind), so a
 television switched on later does not start what the household already stopped.
+`"take": true` (with `stop` only; any other value, or another action, leaves it out of the command)
+says that the sender now plays that screen's item itself: a phone's "Telefona al" sends it once its
+own picture shows. The screen may then say where its item went ("Yayın telefona alındı"); a plain
+`stop` (a "Durdur") is silent.
 
 ## Screens (devices)
 
@@ -311,9 +323,10 @@ television switched on later does not start what the household already stopped.
    the server then gives a new id or the usual name ("Televizyon", "Telefon", "Bilgisayar"). Names are
    cut to 40 characters. A call that changes a known screen's name (a rename in the settings) sends
    every connected screen a `devices` event; registering again under the same name, or none, does not.
-   The record of a screen that has not been connected for 14 days and still has a usual name is
-   forgotten (its next registration makes a fresh one). A screen the household named, and the
-   television the app is installed on, are kept however long they stay away.
+   The record of a screen that has not been connected for 14 days and still has a usual name (or
+   "iPad", the name an iPad gives itself as a `desktop`) is forgotten (its next registration makes a
+   fresh one). A screen the household named, and the television the app is installed on, are kept
+   however long they stay away.
 2. `GET /api/events?device=<id>`: a `text/event-stream` (EventSource). Keep it open; reconnect if it drops.
 3. `POST /api/devices/<id>/ack` `{ "command": "<command id>" }`: say that a `play` command arrived,
    as soon as it does (before loading anything). An open event stream proves little (a television
@@ -355,7 +368,7 @@ Events on the stream (`event:` name, JSON `data:`):
 
 ```ts
 type Command = { id: string; type: "play"|"stop"|"pause"|"resume"|"toggle"|"seek"|"next"|"prev"|"reload";
-                 item?: PlayItem; value?: number; at: number; from: string }
+                 item?: PlayItem; value?: number; take?: true /* stop only, see POST /api/control */; at: number; from: string }
 ```
 
 ## Putting the app on an LG television

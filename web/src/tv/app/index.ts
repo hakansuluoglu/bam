@@ -15,6 +15,8 @@ export { platformBack, setPictureWindow, STAGE_WIDTH, STAGE_HEIGHT, type StageRe
 export { useTvFocusable, FocusContext, setFocus, getCurrentFocusKey, doesFocusableExist } from './focus'
 export { useLoad, useStore } from '../../shared/react'
 export { BROWSE_SCREENS, isBrowse } from './router'
+/** Who has the stream now, as the taken row and the shell's toast say it. */
+export { takenLine } from './taken'
 /** Reads the server's status again, after a screen changed a household setting (useStatus follows). */
 export { readStatus as reloadStatus } from './status'
 

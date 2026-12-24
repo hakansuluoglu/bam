@@ -31,6 +31,11 @@ const GATES = [
   { id: 'version-walk', file: 'g-version-walk.mjs', what: 'the TV cannot play the version a phone watches: the phone keeps it, the TV says so' },
   { id: 'version-handoff', file: 'g-version-handoff.mjs', what: 'the phone hands over a version the TV cannot play and stops: the TV plays another' },
   { id: 'version-join', file: 'g-version-join.mjs', what: 'the TV joins another screen\'s version it cannot play either: it says so, no reloads' },
+  { id: 'tv-gone', file: 'g-tv-gone.mjs', what: 'after "Bam is gone from the television" the phone\'s TV buttons work again' },
+  { id: 'phone-words', file: 'g-phone-words.mjs', what: 'an iPad is called "iPad", also on the television; setup without LG tools goes to the channels' },
+  { id: 'server-back', file: 'g-server-back.mjs', what: 'a start cut off from the server comes back by itself, never taking the connection back' },
+  { id: 'cut-off', file: 'g-cut-off.mjs', what: 'a start that never reached the server comes back only into a free connection' },
+  { id: 'take-words', file: 'g-take-words.mjs', what: 'the television names who took its channel; a plain Durdur stays silent' },
   { id: 'g10', file: 'g10-budgets.mjs', what: 'budgets on every screen; no console errors in the other gates' },
 ]
 

@@ -27,6 +27,7 @@ export const copy = {
     if (origin === 'voice') return `Sesli komutla açıldı, ${s} saniyede`
     if (origin === 'phone') return `Telefondan açıldı, ${s} saniyede`
     if (origin === 'desktop') return `Bilgisayardan açıldı, ${s} saniyede`
+    if (origin === 'ipad') return `iPad'den açıldı, ${s} saniyede`
     return `${s} saniyede açıldı`
   },
 }

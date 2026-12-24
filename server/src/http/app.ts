@@ -879,7 +879,9 @@ export function createApp(deps: AppDeps): Server {
     if (!target) return
     // 0 is a real position ("from the start"); null, "" and the like are no position at all.
     const value = typeof body.value === 'string' && body.value.trim() ? Number(body.value) : body.value
-    const sent = hub.send(target, { type: action as any, value: Number.isFinite(value) ? value : undefined, from: String(body.from ?? 'voice') })
+    // A stop marked as a take ("Telefona al": the sender plays it now) lets the screen say where its item went.
+    const take = action === 'stop' && body.take === true ? true : undefined
+    const sent = hub.send(target, { type: action as any, value: Number.isFinite(value) ? value : undefined, take, from: String(body.from ?? 'voice') })
     send(res, 200, { ok: true, delivered: sent.delivered, device: sent.device ? { id: sent.device.id, name: sent.device.name } : null })
   })
 

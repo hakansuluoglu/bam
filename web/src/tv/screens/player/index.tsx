@@ -7,10 +7,10 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../../../shared/api'
 import { copy } from '../../../shared/copy'
 import { playbackDiagnostics } from '../../../shared/playback-diagnostics'
-import type { ChannelDetail, Device, PlayItem, Programme, StreamRef } from '../../../shared/types'
-import { nav, player, useKeys, usePlayer, useSession, useStore, type ScreenProps, type TvKeyEvent } from '../../app'
+import type { ChannelDetail, Programme, StreamRef } from '../../../shared/types'
+import { nav, player, takenLine, useKeys, usePlayer, useSession, useStore, type ScreenProps, type TvKeyEvent } from '../../app'
 import { FAVORITES, listFor } from '../../player/lists'
-import { Band, HintRow, toast } from '../../ui'
+import { Band, HintRow, KeyCap, toast } from '../../ui'
 import { Banner } from './Banner'
 import { playerCopy } from './copy'
 import { SWITCHER_OUT_MS, Switcher } from './Switcher'
@@ -30,29 +30,7 @@ function seekStep(repeat: number): number {
 /** The fallback line is said once per start and version, even when the screen is re-created. */
 let toldFallbackFor = ''
 
-/** What an item is called in a sentence: an episode and a channel's version keep their label ("S01 B03", "RAW"). */
-function titleOf(item: PlayItem): string {
-  const labelled = !!item.label && (item.kind === 'episode' || (item.kind === 'live' && item.label !== 'Standart'))
-  return labelled ? `${item.name} ${item.label}` : item.name
-}
-
-/**
- * Who has the stream now (DESIGN.md 9): "Yayın telefona alındı" when a phone took it; otherwise
- * "{name} başka ekranda açıldı". The server knows an episode (or a film missing from the catalogue)
- * only by a generic word: the taking screen's own report names it once it arrives.
- */
-function takenLine(by: StreamRef | null, devices: Device[], selfId: string | null): string {
-  const onAir = devices.filter((d) => d.id !== selfId && !!d.state && !!d.state.item && d.state.status !== 'idle' && d.state.status !== 'error')
-  const same = (d: Device) => !!by && !!d.state && !!d.state.item && d.state.item.kind === by.kind && String(d.state.item.id) === String(by.id)
-  const taker = by ? onAir.filter(same)[0] : onAir.length === 1 ? onAir[0] : undefined
-  if (taker && taker.kind === 'phone') return copy.takenByPhone
-  const item = taker && taker.state ? taker.state.item : null
-  const generic = !by || !by.name || by.kind === 'episode' || by.name === 'Film' || /^\d+$/.test(by.name)
-  // A generic word alone ("Bölüm") says nothing: the plain sentence until the taker's report arrives.
-  const name = generic ? (item ? titleOf(item) : '') : by ? by.name : ''
-  return name ? copy.takenElsewhere(name) : playerCopy.takenSomewhere
-}
-
+/** Who has the stream now (DESIGN.md 9); re-drawn as the other screens' reports arrive. */
 function TakenRow({ by }: { by: StreamRef | null }) {
   const session = useSession()
   return <div className="tv-row player-row" data-row>{takenLine(by, session.devices, session.device ? session.device.id : null)}</div>
@@ -251,8 +229,9 @@ export function PlayerScreen({ params }: ScreenProps<'player'>) {
   }
 
   if (state === 'taken' || state === 'failed') {
-    // Tamam in `taken` starts this screen's own item again: the hint names it.
-    const action = state === 'taken' ? (item ? playerCopy.continueHereWith(item.name) : playerCopy.continueHere) : copy.retryHint
+    // Tamam in `taken` starts this screen's own item again: the hint names it. A long name is cut
+    // with an ellipsis inside its own box, so what Tamam does stays readable on the line.
+    const action = state === 'taken' ? playerCopy.continueHere : copy.retryHint
     return (
       <div className="player-screen" {...root}>
         <div className="tv-backdrop" />
@@ -261,7 +240,16 @@ export function PlayerScreen({ params }: ScreenProps<'player'>) {
         {state === 'taken'
           ? <TakenRow by={snapshot.takenBy} />
           : <div className="tv-row player-row" data-row>{snapshot.error || copy.channelDead}</div>}
-        <HintRow hints={[{ cap: 'Tamam', text: action }]} left={132} top={964} />
+        {state === 'taken' && item ? (
+          <div className="hint" style={{ left: 132, top: 964 }}>
+            <span className="hint-item">
+              <KeyCap>{'Tamam' as const}</KeyCap>
+              <span className="player-hint-name">{item.name}</span> {playerCopy.continueHereAfterName}
+            </span>
+          </div>
+        ) : (
+          <HintRow hints={[{ cap: 'Tamam', text: action }]} left={132} top={964} />
+        )}
       </div>
     )
   }
