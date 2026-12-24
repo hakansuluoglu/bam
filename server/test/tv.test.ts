@@ -532,17 +532,17 @@ test('the same television at a new address is reinstalled with the stored key: n
 // --- commands for the television ------------------------------------------------------
 
 const channels: FakeCatalog = {
-  groups: [{ id: '1', kind: 'live', name: 'ULUSAL' }, { id: '2', kind: 'live', name: 'SİNEMA' }, { id: '3', kind: 'live', name: 'HABER' },
-    { id: '4', kind: 'live', name: 'YEREL KANALLAR' }, { id: '5', kind: 'live', name: 'BG:BULGARİA' }, { id: '6', kind: 'live', name: 'ES: SPAIN' }],
+  groups: [{ id: '1', kind: 'live', name: 'ULUSAL KANALLAR' }, { id: '2', kind: 'live', name: 'SİNEMA KANALLARI' }, { id: '3', kind: 'live', name: 'HABER KANALLARI' },
+    { id: '4', kind: 'live', name: 'YEREL YAYINLAR' }, { id: '5', kind: 'live', name: 'BG: BULGARİSTAN' }, { id: '6', kind: 'live', name: 'ES: İSPANYA' }],
   live: [
     { id: 11, name: 'TRT 1 HD', groupId: '1', logo: '', epgId: null },
     { id: 21, name: 'ATV HD', groupId: '1', logo: '', epgId: null },
     { id: 31, name: 'SİNEMA TV 2', groupId: '2', logo: '', epgId: null },
-    { id: 32, name: 'YERLİ TV 2', groupId: '2', logo: '', epgId: null },
+    { id: 32, name: 'DİZİ TV 2', groupId: '2', logo: '', epgId: null },
     { id: 41, name: 'ULKE TV', groupId: '3', logo: '', epgId: null },
-    { id: 42, name: 'YEREL | iLKE TV ʜᴅ', groupId: '4', logo: '', epgId: null },
-    { id: 51, name: 'YEREL | AGRO TV', groupId: '4', logo: '', epgId: null },
-    { id: 52, name: 'BG: AGRO TV', groupId: '5', logo: '', epgId: null },
+    { id: 42, name: 'YEREL | ELKE TV ʜᴅ', groupId: '4', logo: '', epgId: null },
+    { id: 51, name: 'YEREL | LİMAN TV', groupId: '4', logo: '', epgId: null },
+    { id: 52, name: 'BG: LIMAN TV', groupId: '5', logo: '', epgId: null },
     // "ES TV" fits this one (the country's letters, then "TV") exactly as well as the channel of that name.
     { id: 61, name: 'ES: BABY TV', groupId: '6', logo: '', epgId: null },
     { id: 62, name: 'YEREL | ES TV', groupId: '4', logo: '', epgId: null },
@@ -760,8 +760,8 @@ test('text that fits two channels exactly as well starts nothing and asks which 
     const asked = await post(t.bam, '/api/play', { query: 'tv iki' })
     assert.equal(asked.status, 409)
     assert.equal(asked.body.code, 'ambiguous')
-    assert.deepEqual(asked.body.choices, [{ channelId: 'sinema-tv-2', name: 'Sinema TV 2' }, { channelId: 'yerli-tv-2', name: 'Yerli TV 2' }])
-    assert.equal(asked.body.say, 'Hangisini açayım: Sinema TV 2 ya da Yerli TV 2?')
+    assert.deepEqual(asked.body.choices, [{ channelId: 'sinema-tv-2', name: 'Sinema TV 2' }, { channelId: 'dizi-tv-2', name: 'Dizi TV 2' }])
+    assert.equal(asked.body.say, 'Hangisini açayım: Sinema TV 2 ya da Dizi TV 2?')
     assert.equal(t.launches(), 0)
     await sleep(500) // only gives a wrongly started stream a chance to show
     assert.deepEqual(t.bam.relay.status().holding, [])
@@ -769,14 +769,14 @@ test('text that fits two channels exactly as well starts nothing and asks which 
     assert.equal(tv.hello().pending, null)
     tv.close()
     // A name said exactly is no close call, however alike its neighbour sounds: it plays, and the neighbour is offered.
-    const close = await post(t.bam, '/api/play', { query: 'İlke TV', warm: false, launch: false })
+    const close = await post(t.bam, '/api/play', { query: 'Elke TV', warm: false, launch: false })
     assert.equal(close.status, 200)
-    assert.equal(close.body.playing.id, 'yerel-ilke-tv', JSON.stringify(close.body))
+    assert.equal(close.body.playing.id, 'yerel-elke-tv', JSON.stringify(close.body))
     assert.deepEqual(close.body.alternatives, ['Ülke TV'])
     // Two channels of the very same name are no choice anybody can make by naming one: the first plays.
-    const same = await post(t.bam, '/api/play', { query: 'agro tv', warm: false, launch: false })
+    const same = await post(t.bam, '/api/play', { query: 'liman tv', warm: false, launch: false })
     assert.equal(same.status, 200)
-    assert.equal(same.body.playing.id, 'yerel-agro-tv')
+    assert.equal(same.body.playing.id, 'yerel-liman-tv')
   } finally {
     await t.done()
   }

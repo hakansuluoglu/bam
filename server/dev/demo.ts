@@ -33,7 +33,7 @@ mkdirSync(cache, { recursive: true })
 function demoCatalog(): FakeCatalog {
   const saved = join(cache, 'catalog.json')
   if (existsSync(saved)) return JSON.parse(readFileSync(saved, 'utf8')) as FakeCatalog
-  const names = JSON.parse(readFileSync(join(here, '..', 'test', 'fixtures', 'live-names.json'), 'utf8')) as Array<{ id: number; name: string; group: string }>
+  const names = JSON.parse(readFileSync(join(here, '..', 'test', 'fixtures', 'channels.json'), 'utf8')) as Array<{ id: number; name: string; group: string }>
   const groupIds = new Map<string, string>()
   for (const n of names) if (!groupIds.has(n.group)) groupIds.set(n.group, String(groupIds.size + 1))
   const films = ['Kış Uykusu', 'Bir Zamanlar Anadolu’da', 'Ahlat Ağacı', 'Babam ve Oğlum', 'Eşkıya', 'Vizontele', 'Uzak', 'Masumiyet', 'Kader', 'Sivas', 'Kelebeğin Rüyası', 'Organize İşler']

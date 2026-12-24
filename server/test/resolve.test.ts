@@ -5,10 +5,14 @@ import { indexItems, queryTokens, resolve, scoreTokens } from '../src/catalog/re
 import { Catalog } from '../src/catalog/store.ts'
 import { editDistance, numberWordsToDigits, tokenize } from '../src/catalog/text.ts'
 
-// Real channel names from the test provider (names and groups only, no links).
-const live = JSON.parse(readFileSync(new URL('./fixtures/live-names.json', import.meta.url), 'utf8'))
+// A made-up channel list in the shape panels send: public broadcasters, invented round-the-clock and
+// local stations, the version words and prefixes the resolver has to see through (names and groups only).
+const live = JSON.parse(readFileSync(new URL('./fixtures/channels.json', import.meta.url), 'utf8'))
 const index = indexItems(live)
 const pick = (q: string) => resolve(index, q).best?.item.name
+/** The entry id of a name in the list. */
+const idOf = (name: string): number => live.find((e: any) => e.name === name).id
+const rawId = idOf('BeIN Spor 1 RAW')
 
 function fixtureCatalog(): Catalog {
   const c = new Catalog()
@@ -31,7 +35,7 @@ test('tokenize folds Turkish letters and splits letters from digits', () => {
   assert.deepEqual(tokenize('beinsport1'), ['beinspor', '1'])
   assert.deepEqual(tokenize('TV8.5 HD'), ['tv', '8.5', 'hd'])
   assert.deepEqual(tokenize('TRT 1 FHD [-hevc-]'), ['trt', '1', 'fhd', 'hevc'])
-  assert.deepEqual(tokenize('BeIN SPOR 1 (10k) FEED'), ['bein', 'spor', '1', '10k', 'feed'])
+  assert.deepEqual(tokenize('beIN SPORTS 1 (10k) FEED'), ['bein', 'spor', '1', '10k', 'feed'])
   assert.deepEqual(tokenize('BeIN Spor 1 50 FPS'), ['bein', 'spor', '1', '50fps'])
   assert.deepEqual(tokenize('ÜLKE TV İSTANBUL ışık'), ['ulke', 'tv', 'istanbul', 'isik'])
   assert.deepEqual(tokenize('TRT 4K'), ['trt', '4k'])
@@ -70,8 +74,8 @@ test('a number in the query never matches a different number', () => {
 
 test('the acceptance phrase: "beinsport 1 raw"', () => {
   const r = resolve(index, 'beinsport 1 raw')
-  assert.equal(r.best?.item.name, 'BeIN Spor 1 RAW KUTU')
-  assert.equal(r.best?.item.id, 34623)
+  assert.equal(r.best?.item.name, 'BeIN Spor 1 RAW')
+  assert.equal(r.best?.item.id, rawId)
   assert.equal(r.ambiguous, false)
 })
 
@@ -80,7 +84,7 @@ test('the same channel said in other ways', () => {
     'bein sport 1 raw', 'bein sports 1 raw', 'beIN SPORTS 1 RAW', 'beinspor1 raw', 'bein spor bir raw',
     'bein sport 1 raw kanalını aç', 'beinsports 1 ham', 'bein spor 1 raw kutu',
   ]) {
-    assert.equal(pick(q), 'BeIN Spor 1 RAW KUTU', q)
+    assert.equal(pick(q), 'BeIN Spor 1 RAW', q)
   }
 })
 
@@ -128,9 +132,10 @@ test('a small slip of the tongue still lands', () => {
 test('variants of one channel are grouped and alternatives are other channels', () => {
   const r = resolve(index, 'bein spor 1')
   const names = r.best!.variants.map((v) => v.item.name)
-  assert.ok(names.includes('BeIN Spor 1 RAW KUTU'))
-  assert.ok(names.includes('BeIN Spor 1 HD -2'))
-  assert.ok(names.includes('BeIN SPOR 1 (10k) FEED'))
+  // Spelled another way ("beIN SPORTS 1 HD -2"), they are still versions of the one channel.
+  assert.ok(names.includes('BeIN Spor 1 RAW'))
+  assert.ok(names.includes('beIN SPORTS 1 HD -2'))
+  assert.ok(names.includes('beIN SPORTS 1 (10k) FEED'))
   assert.ok(r.alternatives.every((a) => !/^BeIN Spor 1 /.test(a.item.name)))
 })
 
@@ -147,14 +152,14 @@ test('nonsense finds nothing', () => {
 
 test('a quality label as speech recognition writes it', () => {
   for (const heard of ['beinsport 1 rov', 'bein spor bir rav', 'beın sport 1 row']) {
-    assert.equal(pick(heard), 'BeIN Spor 1 RAW KUTU', heard)
+    assert.equal(pick(heard), 'BeIN Spor 1 RAW', heard)
   }
 })
 
 test('the acceptance phrase opens BeIN Spor 1 in its RAW version', () => {
   const r = opens('beinsport 1 raw')!
   assert.equal(r.channel.name, 'BeIN Spor 1')
-  assert.equal(r.variant.id, 34623)
+  assert.equal(r.variant.id, rawId)
   assert.equal(r.variant.label, 'RAW')
 })
 
@@ -164,7 +169,7 @@ const reviewed: Array<[string, string, string?]> = [
   ['bein spor üç raw', 'BeIN Spor 3'], ['bein spor dört raw', 'BeIN Spor 4'], ['bein spor beş raw', 'BeIN Spor 5'],
   ['trt iki raw', 'TRT 2'], ['s sport iki raw', 'S Sport 2'], ['bein spor 2 raw', 'BeIN Spor 2'], ['s sport 2 raw', 'S Sport 2'],
   ['trt haber raw', 'TRT Haber'], ['trt haber 4k', 'TRT Haber'], ['trt iki 4k', 'TRT 2'], ['s sport 4k', 'S Sport'],
-  ['kanal v raw', 'Kanal V'], ['bein spor 3 raw', 'BeIN Spor 3'], ['halk tv raw', 'Halk TV'], ['trt 2 raw', 'TRT 2'],
+  ['kanal z raw', 'Kanal Z'], ['bein spor 3 raw', 'BeIN Spor 3'], ['halk tv raw', 'Halk TV'], ['trt 2 raw', 'TRT 2'],
   ['beinsport 1 raw', 'BeIN Spor 1', 'RAW'], ['bein sport 1 4k', 'BeIN Spor 1', '4K'], ['bein spor 1 50 fps', 'BeIN Spor 1', '50 fps'],
   ['trt spor 4k', 'TRT Spor', '4K'], ['show tv hevc', 'Show TV', 'FHD'], ['now 4k', 'NOW', '4K'], ['trt 4k', 'TRT', '4K'],
   ['360 raw', '360', 'RAW'], ['tv sekiz buçuk raw', 'TV8.5', 'RAW'], ['beinsports 1 ham', 'BeIN Spor 1', 'RAW'],
@@ -177,7 +182,8 @@ const reviewed: Array<[string, string, string?]> = [
   // Channels named by a number.
   ['yirmi dört', '24'], ['üç yüz altmış', '360'], ["24'ü aç", '24'], ["360'ı aç", '360'], ['24', '24'], ['360', '360'], ['24 aç', '24'],
   // Local channels, whose "YEREL |" prefix nobody says.
-  ['İlke TV', 'İlke TV'], ['Kanal Avrupa', 'Kanal Avrupa'], ['ülke tv', 'Ülke TV'], ['kanal d avrupa', 'Kanal D Avrupa'], ['koza tv', 'Koza TV'],
+  ['Elke TV', 'Elke TV'], ['Kanal Drama', 'Kanal Drama'], ['ülke tv', 'Ülke TV'], ['kanal d drama', 'Kanal D Drama'], ['kanal d avrupa', 'Kanal D Avrupa'],
+  ['dere tv', 'Dere TV'],
   ['köy tv', 'KOY TV'], ['koy tv', 'KOY TV'], ['KOY TV', 'KOY TV'], ["trt 1'i koy", 'TRT 1'], ['atv koy', 'ATV'],
   // Case endings.
   ["atv'yi aç", 'ATV'], ["ntv'yi aç", 'NTV'], ["now'u aç", 'NOW'], ['trt bire geç', 'TRT 1'], ['trt ikiye geç', 'TRT 2'],
@@ -195,7 +201,7 @@ test('every query from the review opens the right channel and version', () => {
 })
 
 test('every home channel opens by its shown name, and by its name and a version label', () => {
-  assert.ok(home.length > 600)
+  assert.ok(home.length > 200, String(home.length))
   const missed: string[] = []
   for (const channel of home) {
     const r = opens(channel.name)
@@ -210,14 +216,12 @@ test('every home channel opens by its shown name, and by its name and a version 
     }
   }
   assert.deepEqual(missed, [
-    // The provider has two plain entries of it; the second is shown as "Yedek" but no word tells them apart.
-    'star-animasyon: "Star Animasyon Yedek" -> star-animasyon Standart',
+    // Two plain entries of it; the second is shown as "Yedek" but no word tells them apart.
+    'luna-animasyon: "Luna Animasyon Yedek" -> luna-animasyon Standart',
+    // Listed twice, as "TR: SEMA TV" and "YEREL | SEMA TV": the name opens the first.
+    'yerel-sema-tv: "Sema TV" -> tr-sema-tv',
     // A local copy shown under the same name as a national channel: the name opens the national one.
-    'yerel-koza-tv: "Koza TV" -> koza-tv',
-    'yerel-line-tv: "Line TV" -> line-tv',
-    'yerel-akit-tv: "Akit TV" -> akit-tv',
-    // Listed twice, as "YEREL | YILDIZ EN TV" and "TR : YILDIZ EN TV": the name opens the first.
-    'tr-yildiz-en-tv: "Yıldız EN TV" -> yerel-yildiz-en-tv',
+    'yerel-dere-tv: "Dere TV" -> dere-tv',
   ])
 })
 
@@ -253,9 +257,9 @@ test('a version asked for is picked inside the channel, with synonyms and spare 
   const plain = catalog.channel('halk-tv')!.variants.find((v) => v.label === 'Standart')!
   assert.equal(opens('halk tv raw', { preferred: () => plain.id })?.variant.id, plain.id)
   // A version that just failed is passed over for the channel's usual one, not for another channel.
-  const rawFailed = opens('bein spor 1 raw', { avoid: new Set([34623]) })!
+  const rawFailed = opens('bein spor 1 raw', { avoid: new Set([rawId]) })!
   assert.equal(rawFailed.channel.name, 'BeIN Spor 1')
-  assert.notEqual(rawFailed.variant.id, 34623)
+  assert.notEqual(rawFailed.variant.id, rawId)
 })
 
 test('extra or missing words do not send a phrase to a rival channel', () => {
@@ -265,12 +269,12 @@ test('extra or missing words do not send a phrase to a rival channel', () => {
   assert.equal(opens('bein spor max dört'), null)
   assert.equal(opens('trt spor yıldız iki'), null)
   // A filler word left out of a reading still costs a little: the name that has it stays ahead.
-  assert.equal(opens('ENO Komedi TV 2')?.channel.name, 'ENO Komedi TV 2')
+  assert.equal(opens('Kahkaha Komedi TV 2')?.channel.name, 'Kahkaha Komedi TV 2')
   // Ordinary words around the name are left out.
   assert.equal(opens('şimdi show tv aç')?.channel.name, 'Show TV')
   assert.equal(opens('bein spor 1 izlemek istiyorum')?.channel.name, 'BeIN Spor 1')
   assert.equal(opens('star tv ye geç')?.channel.name, 'Star TV')
-  assert.equal(opens('s sport artı bir')?.channel.name, 'S Sport Plus 1')
+  assert.equal(opens('atlas spor artı bir')?.channel.name, 'Atlas Spor Plus 1')
 })
 
 test('words no channel name has, around the name, do not stop it from playing', () => {
@@ -328,7 +332,7 @@ test('search as you type keeps the channel while a word is being typed', () => {
   }
   assert.equal(listed('BeIN Spor Ha')[0], 'BeIN Spor Haber')
   assert.ok(listed('Kanal D Av').includes('Kanal D Avrupa'))
-  assert.ok(listed('S Sport Pl').includes('S Sport Plus 1'))
+  assert.ok(listed('Atlas Spor Pl').includes('Atlas Spor Plus 1'))
   const c = new Catalog()
   const titles = ['Harry Potter ve Felsefe Taşı', 'Titanic', 'Beşiktaş Kartalı', 'Yüzüklerin Efendisi: Yüzük Kardeşliği', 'Elli Ton Altın', 'Yüz Yüze', 'Kırk Yalan']
   c.load({
@@ -368,14 +372,14 @@ test('another country\'s channels: the version asked for and English number word
 test('a number alone opens only a channel named by that number', () => {
   assert.equal(opens('yirmi dört')?.channel.name, '24')
   assert.equal(opens('üç yüz altmış raw')?.variant.label, 'RAW')
-  // "TEVE2", "TRT 2" and "Tabii Spor 9" have more to their name than the number.
+  // "TEVE2", "TRT 2" and "Zirve Spor 9" have more to their name than the number.
   for (const q of ['iki', '2', '9', 'tv 9']) assert.equal(opens(q), null, q)
 })
 
 test('a local channel and a national one of the same shown name: the national one first', () => {
-  const r = catalog.findChannel('akit tv')
-  assert.equal(r.best!.channel.id, 'akit-tv')
-  assert.equal(r.alternatives[0].channel.id, 'yerel-akit-tv')
+  const r = catalog.findChannel('dere tv')
+  assert.equal(r.best!.channel.id, 'dere-tv')
+  assert.equal(r.alternatives[0].channel.id, 'yerel-dere-tv')
   assert.ok(r.best!.score > r.alternatives[0].score)
 })
 
@@ -433,7 +437,7 @@ test('film and series search still finds partial and long titles', () => {
 
 test('an exact tie between two channels is visible to the caller', () => {
   // Two local channels with one name: the caller sees both, with the same score, and can refuse to pick.
-  const r = catalog.findChannel('Yıldız EN TV')
+  const r = catalog.findChannel('Sema TV')
   assert.notEqual(r.alternatives[0].channel, r.best!.channel)
   assert.equal(r.alternatives[0].score, r.best!.score)
   assert.equal(r.ambiguous, true)
@@ -460,7 +464,7 @@ test('"bir" after a home channel\'s name opens that channel, not a numbered riva
     }
   }
   assert.deepEqual(silent, [])
-  assert.deepEqual([...numbered], ['TRT -> TRT 1', 'Tabii Spor -> Tabii Spor 1', 'Tivibu Spor -> Tivibu Spor 1', 'Vizyontv Filmmix -> Vizyontv Filmmix 1'])
+  assert.deepEqual([...numbered], ['TRT -> TRT 1', 'Zirve Spor -> Zirve Spor 1', 'Atlas Spor -> Atlas Spor 1', 'Galaksi Filmmix -> Galaksi Filmmix 1'])
 })
 
 test('talk after a home channel\'s name does not stop it from playing', () => {
@@ -480,13 +484,13 @@ test('talk after a home channel\'s name does not stop it from playing', () => {
   assert.equal(listed('TRT 1 canlı')[0], 'TRT 1')
   assert.equal(listed('show tv canlı')[0], 'Show TV')
   // A name that has the word keeps it.
-  assert.equal(opens('canlı maç 1 aç')?.channel.name, 'Beinconnet Canlı Maç 1')
+  assert.equal(opens('canlı maç 1 aç')?.channel.name, 'Tribun Canlı Maç 1')
   assert.equal(opens('KOY TV canlı')?.channel.name, 'KOY TV')
 })
 
 test('a word that only resembles a word of a local name does not open it', () => {
   // "maçı" is one letter from "mavi": the "YEREL |" prefix nobody says is cheap only for a name said word
-  // for word, so it does not make up for "Karadeniz".
+  // for word, so it does not make up for "Deniz".
   for (const q of ['maçı aç', 'maçı açar mısın', 'maçı aç lütfen', 'maçı izleyelim', 'maçı açsana']) assert.equal(opens(q), null, q)
   // The same for the first word of every local name of two words or more, said with its last letter wrong.
   const local = catalog.channels.filter((c) => /^(yerel|tr)-/.test(c.id))
@@ -502,8 +506,8 @@ test('a word that only resembles a word of a local name does not open it', () =>
   assert.ok(tried > 40, String(tried))
   assert.deepEqual(opened, [])
   // Said in full the local name still plays.
-  assert.equal(opens('mavi karadeniz aç')?.channel.name, 'Mavi Karadeniz')
-  assert.equal(opens('İlke TV')?.channel.name, 'İlke TV')
+  assert.equal(opens('mavi deniz aç')?.channel.name, 'Mavi Deniz')
+  assert.equal(opens('Elke TV')?.channel.name, 'Elke TV')
 })
 
 test('a list is as generous as before: numbers, typed local names, glued words', () => {
@@ -524,8 +528,8 @@ test('a list is as generous as before: numbers, typed local names, glued words',
   assert.equal(catalog.findChannel('Star TV bir aç', playing).best?.channel.name, 'Star TV')
   assert.notEqual(catalog.findChannel('sesi aç', playing).best?.channel.name, 'SF Kanalen')
   // A local name typed from its start lists it, its prefix nobody types left aside.
-  assert.ok(listed('Vizyontv F').includes('Vizyontv Filmmix 1'))
-  assert.ok(listed('Ekin T').includes('Ekin Türk TV'))
+  assert.ok(listed('Galaksi F').includes('Galaksi Filmmix 1'))
+  assert.ok(listed('Ergun T').includes('Ergun Türk TV'))
   assert.ok(listed('Kanal').includes('Kanal D'))
   // Another country's code glued to the next word ("FR" + "TV") still lists in a search, but never plays:
   // "sesi aç" is not "SE: SF KANALEN".
@@ -577,7 +581,7 @@ test('a noise word that is the name, and an ending after a short name', () => {
 test('a list keeps the names that share all words but one with a longer name', () => {
   // Searching "BeIN Spor 1" also lists BeIN Series 1: a word of the query left unmatched costs nothing
   // in a list, only in an answer that is played.
-  for (const name of ['BeIN Series 1', 'Beinconnet Canlı Maç 1']) assert.ok(listed('BeIN Spor 1').includes(name), name)
+  for (const name of ['BeIN Series 1', 'BeIN Spor Max 1']) assert.ok(listed('BeIN Spor 1').includes(name), name)
   for (const name of ['Sinema TV Aksiyon 2', 'Sinema TV Komedi 2']) assert.ok(listed('Sinema TV Aile 2').includes(name), name)
   // Every home name of three words or more lists the home names that differ from it in one word only.
   const words = (s: string) => s.split(/\s+/)
@@ -594,7 +598,7 @@ test('a list keeps the names that share all words but one with a longer name', (
       if (!listed(a.name, { limit: 40 }).includes(b.name)) missing.push(`${a.name} -> ${b.name}`)
     }
   }
-  assert.ok(pairs > 500, String(pairs))
+  assert.ok(pairs > 120, String(pairs))
   assert.deepEqual(missing, [])
   // The same for titles.
   const c = new Catalog()
@@ -627,11 +631,11 @@ test('a list reading that leaves a word said out only adds names after the ones 
   // A number a filler left out leaves alone lists the names that only have the number, last.
   const four = listed('Channel 4')
   assert.equal(four[0], 'Channel 4')
-  for (const name of ['TV4', 'ENOFLIX.4', 'Movie Max 4']) assert.ok(four.includes(name), name)
+  for (const name of ['TV4', 'PERDEFLIX.4', 'Movie Max 4']) assert.ok(four.includes(name), name)
   assert.ok(listed('Channel 4', { limit: 40 }).includes('RTL 4'))
   const one = listed('tv 1')
   assert.equal(one[0], 'TV 1')
-  assert.ok(one.indexOf('Syros TV1') < one.indexOf('Eurosport 1'), one.join(', '))
+  assert.ok(one.indexOf('Limanaki TV1') < one.indexOf('Eurosport 1'), one.join(', '))
   assert.ok(listed('now tv').includes('NOW'))
   assert.equal(opens('now tv aç')?.channel.name, 'NOW')
   // A version word no name found carries ("ro" is heard as RAW) does not push names under the list.
@@ -640,8 +644,8 @@ test('a list reading that leaves a word said out only adds names after the ones 
 
 test('a word misheard in a longer name still opens it, never a rival with another word there', () => {
   const said: Array<[string, string]> = [
-    ['S sbort Plus 1', 'S Sport Plus 1'], ['BeIN spr Haber', 'BeIN Spor Haber'], ['Moon str Aile', 'Moon Star Aile'],
-    ['BBC si-fi aç', 'BBC Sci-Fi'], ['Star si-fi', 'Star Sci-Fi'], ['Sinema TV ale 2', 'Sinema TV Aile 2'],
+    ['Atlas sbor Plus 1', 'Atlas Spor Plus 1'], ['BeIN spr Haber', 'BeIN Spor Haber'], ['Luna snema Aile', 'Luna Sinema Aile'],
+    ['Luna si-fi aç', 'Luna Sci-Fi'], ['Orion si-fi', 'Orion Sci-Fi'], ['Sinema TV ale 2', 'Sinema TV Aile 2'],
   ]
   for (const [q, name] of said) assert.equal(opens(q)?.channel.name, name, q)
   // Every home name of three or four words, one word said with its second letter lost. Another channel
@@ -664,13 +668,13 @@ test('a word misheard in a longer name still opens it, never a rival with anothe
       else if (r && !r.channel.name.split(/\s+/).map(fold).every((x) => x === 'tv' || x === '1' || rest.some((s) => x.startsWith(s)))) rival.push(`${q} -> ${r.channel.name}`)
     })
   }
-  assert.ok(tried > 500, String(tried))
+  assert.ok(tried > 180, String(tried))
   assert.ok(right > tried * 0.85, `${right} of ${tried}`)
   assert.deepEqual(rival, [])
 })
 
 test('a word after a name that may go on into a longer one does not open the shorter one', () => {
-  // "TR: NR1 ASK" and "YEREL | TV5 MONDE" exist: their prefix nobody says is cheap only for a name said whole.
+  // "TR: NR1 AŞK" and "FR: TV5 MONDE" exist: their prefix nobody says is cheap only for a name said whole.
   for (const q of ['NR1 aşkı aç', 'TV5 mondeyi aç', 'NR1 trk aç']) {
     const r = opens(q)
     assert.ok(!r || !['tr-nr1', 'yerel-tv5'].includes(r.channel.id), `${q} -> ${r?.channel.id}`)
@@ -679,19 +683,19 @@ test('a word after a name that may go on into a longer one does not open the sho
   assert.equal(opens('TV5 aç')?.channel.name, 'TV5')
   assert.equal(opens('tv 1 aç hadi')?.channel.name, 'TV 1')
   // An ending glued to a filler, or written apart after it, is not glued to the word before.
-  for (const q of ['Cakallarla Dans TVyi aç', 'Cakallarla Dans TV i aç']) assert.equal(opens(q)?.channel.name, 'Cakallarla Dans TV', q)
+  for (const q of ['Bostanci Gunleri TVyi aç', 'Bostanci Gunleri TV i aç']) assert.equal(opens(q)?.channel.name, 'Bostanci Gunleri TV', q)
   assert.equal(opens('Horse & Country TV i aç')?.channel.name, 'Horse & Country TV')
   // A filler left out does not let a word count as only the first letters of a name word.
   for (const q of ['dam TV', 'ekn Türk TV']) assert.equal(opens(q), null, q)
 })
 
 test('a case ending written apart after a number word belongs to the number', () => {
-  assert.deepEqual(queryTokens('tabii spor bir i aç'), ['tabii', 'spor', 'bir', 'ac'])
-  assert.equal(opens('Tabii Spor bir i aç')?.channel.name, 'Tabii Spor 1')
-  assert.equal(opens('Tabii Spor dokuz u aç')?.channel.name, opens('Tabii Spor dokuz aç')?.channel.name)
+  assert.deepEqual(queryTokens('zirve spor bir i aç'), ['zirve', 'spor', 'bir', 'ac'])
+  assert.equal(opens('Zirve Spor bir i aç')?.channel.name, 'Zirve Spor 1')
+  assert.equal(opens('Zirve Spor dokuz u aç')?.channel.name, opens('Zirve Spor dokuz aç')?.channel.name)
   // After "bir" an "a" is a word of its own.
   assert.equal(opens('bir A Spor aç')?.channel.name, 'A Spor')
   // "dört" written without its softened "d".
   assert.deepEqual(numberWordsToDigits(['dortu']), ['4'])
-  assert.equal(opens('Vizyontv Filmmix dörtü aç')?.channel.name, 'Vizyontv Filmmix 4')
+  assert.equal(opens('Galaksi Filmmix dörtü aç')?.channel.name, 'Galaksi Filmmix 4')
 })

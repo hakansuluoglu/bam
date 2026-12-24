@@ -42,7 +42,7 @@ test('a described source never shows the password', () => {
 test('playlist entries: attributes, CRLF line ends, commas in titles, kinds', () => {
   const text = [
     '#EXTM3U',
-    '#EXTINF:-1 xui-id="15" tvg-id="TRT 1" tvg-name="TRT 1 HD" tvg-logo="http://x/l.png" group-title="ULUSAL",TRT 1 HD',
+    '#EXTINF:-1 xui-id="101" tvg-id="TRT 1" tvg-name="TRT 1 HD" tvg-logo="http://x/l.png" group-title="ULUSAL KANALLAR",TRT 1 HD',
     'http://x/play/aaa',
     '#EXTINF:-1 tvg-name="Bir Film, Iki Hayat (2021)" group-title="FILM",Bir Film, Iki Hayat (2021)',
     'http://x/play/bbb#.mkv',
@@ -54,8 +54,8 @@ test('playlist entries: attributes, CRLF line ends, commas in titles, kinds', ()
   ].join('\r\n')
   const e = parseM3u(text)
   assert.equal(e.length, 4)
-  assert.deepEqual([e[0].name, e[0].url, e[0].group, e[0].logo, e[0].tvgId, e[0].kind], ['TRT 1 HD', 'http://x/play/aaa', 'ULUSAL', 'http://x/l.png', 'TRT 1', 'live'])
-  assert.equal(e[0].attrs['xui-id'], '15')
+  assert.deepEqual([e[0].name, e[0].url, e[0].group, e[0].logo, e[0].tvgId, e[0].kind], ['TRT 1 HD', 'http://x/play/aaa', 'ULUSAL KANALLAR', 'http://x/l.png', 'TRT 1', 'live'])
+  assert.equal(e[0].attrs['xui-id'], '101')
   assert.deepEqual([e[1].name, e[1].kind], ['Bir Film, Iki Hayat (2021)', 'movie'])
   assert.equal(e[2].kind, 'series')
   assert.deepEqual([e[3].name, e[3].group, e[3].kind], ['No attributes', 'Other', 'live'])
