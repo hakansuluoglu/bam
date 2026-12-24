@@ -1,5 +1,6 @@
 {
   "name": "bam-server",
+  "description": "Bam home server: reads an IPTV channel list, finds the channel a spoken request names, relays one stream to the television and phones, and serves the HTTP API",
   "private": true,
   "type": "module",
   "scripts": {

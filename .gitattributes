@@ -1,0 +1,2 @@
+# MPEG-TS sample clips for the relay tests, not TypeScript.
+server/test/fixtures/clip-*.ts binary linguist-vendored

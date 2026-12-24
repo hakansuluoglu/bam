@@ -1,1 +1,1 @@
-{ "name": "bam-tools", "private": true, "type": "module", "dependencies": { "playwright-core": "1.66.1" } }
+{ "name": "bam-tools", "description": "Renders the design mockups in design/final to PNG", "private": true, "type": "module", "dependencies": { "playwright-core": "1.66.1" } }

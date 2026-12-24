@@ -1,5 +1,6 @@
 {
   "name": "bam-web",
+  "description": "Bam screens: the LG webOS television app, the phone remote and the setup page",
   "private": true,
   "version": "0.1.0",
   "type": "module",
