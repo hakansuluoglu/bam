@@ -239,9 +239,11 @@ person wins, and an automatic retry never does.** The server enforces it; a scre
    naming another version while no packager runs on this one is nobody, and never keeps the start
    away. This screen's own request may still be open at the server after the cut, on what it let go
    of and on a version this start was given and walked away from (it showed no picture of it). So
-   the start asks `stream/check` with its token and `also` set to the token of what it let go of,
-   and takes the viewers of a running version from `others` (rule 4): its own requests never count,
-   any other player does, VLC and the like included. A player on the version let go of is joined
+   the start asks `stream/check` with its token and `also` set to the token of what it let go of
+   last, and takes the viewers of a running version from `others` (rule 4): the requests of those
+   two tokens never count, any other player does, VLC and the like included. (Only the last one let
+   go of is left out: after two starts inside one cut, the first play's request, if the server still
+   has it open, counts as another screen's.) A player on the version let go of is joined
    like any other screen; one on a version this start walked away from keeps it away (the state of
    rule 3), and so does one on the other channel it let go of, which keeps its stream. A server that
    does not send `others` leaves only `GET /api/relay/status`, which counts viewers without saying

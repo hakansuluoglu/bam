@@ -215,7 +215,7 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
   let suspended: Play | null = null
   /** What this screen let go of last (another start, a stop): the server may hold its stream a while longer. */
   let released: PlayItem | null = null
-  /** The token of what it let go of: its request may still be open at the server after a cut (`comeback`). */
+  /** The token of what it let go of last: its request may still be open at the server after a cut (`comeback`). */
   let releasedToken: string | null = null
   let attachment: Attachment | StageAttachment | null = null
   /** Bumps on every attach and every teardown: events, callbacks and timers of an older one are ignored. */
@@ -1252,9 +1252,10 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
    * version this set showed no picture of, with another screen surely on it, keeps it away: joining
    * that would reload for ever. One it never tried is judged as at a start until it shows a picture.
    * How sure it is that another screen is on a version (`onIt`):
-   *   sure:  a viewer that is not this screen's own request (the server counts the viewers besides the
-   *          tokens it is asked about: this start's, and that of what this screen let go of, whose request
-   *          may still be open there after a cut; the server's packager is never one), or a screen that
+   *   sure:  a viewer the server counts besides the tokens it is asked about (this start's, and that of
+   *          what this screen let go of last, whose request may still be open there after a cut; one let
+   *          go of before that, two starts inside one cut, is not left out; the server's packager is
+   *          never one), or a screen that
    *          is online and reports this channel in a state that may hold it, naming that very version or
    *          none, or with a packager on that version (the server gave its phone another version than
    *          the one it asked for, which its report keeps naming);
@@ -1262,7 +1263,8 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
    *          phone that watches, or one that stopped a moment ago (handed the channel over);
    *   none:  anything else, such as a packager quiet for longer (its phone stopped or sleeps), the
    *          report of a screen that is offline (closed or locked: the two look the same), a report
-   *          naming another version with no packager there, or this screen's own request still open.
+   *          naming another version with no packager there, or the request of this start or of what
+   *          it let go of last, still open.
    * A version this set cannot play keeps the start away only when another screen is surely on it. With
    * only a fresh packager, a start the server knows comes back and the server decides (it refuses a
    * version's own address while that phone counts, and `retryLiveStart` asks once more after the
@@ -1308,7 +1310,7 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
             item.kind === released.kind && String(item.id) === String(released.id)
         }))
         // Viewers of a live stream held now besides this screen's own requests (this start's token and the
-        // one of what it let go of, which may still be open at the server after a cut) and the server's
+        // one of what it let go of last, which may still be open at the server after a cut) and the server's
         // packager, as the server counts them; null when it does not say.
         const othersOn = (key: string): number | null => {
           const h = check.holding.filter((x) => x.kind === 'live' && String(x.entryId) === key)[0]
