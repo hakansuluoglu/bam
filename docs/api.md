@@ -222,8 +222,17 @@ person wins, and an automatic retry never does.** The server enforces it; a scre
    screen plays something else, or a version of this channel this screen cannot play, show the state
    of rule 3; while another stream is still held with nobody watching it, wait and ask again. What
    this screen let go of itself does not count, and neither does a version of its channel nobody is
-   on: the start then asks for what it asked for. The server cannot tell; the television's player
-   does this.
+   on now: the start then asks for what it asked for. Another screen is on a version when a phone
+   fetched it from the packager within the last 6 s (as in rule 2), when a player other than the
+   server's own packager watches it, or when a screen that is online reports that very version (or
+   no version) as loading, playing, buffering or paused. A packager unused for longer, the last report
+   of a screen that is offline (a closed page and a locked phone look the same), or a report naming
+   another version is nobody, and never keeps the start away. One exception: on the very version this
+   screen let go of, `GET /api/relay/status` counts viewers without saying whose they are, and this
+   screen's own request may still be open at the server after the cut. A player there with neither a
+   packager nor a report (VLC and the like) cannot be told from this screen, is not counted, and is
+   pushed out by the start's own request. The server cannot tell any of this; the television's player
+   does it.
 
 A stream address without `s` works (for VLC and the like) while the connection is free or the
 same stream is already running, and never pushes another stream out (409 instead). A player that

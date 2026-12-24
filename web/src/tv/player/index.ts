@@ -719,8 +719,10 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
    * screen on air with something else, or on a version of this channel this set cannot play, means
    * taken. Another channel still held with nobody watching (kept open after its last viewer, a phone
    * gone quiet, warmed by the voice assistant) is waited out, since its viewer may be coming back to
-   * it; the screen keeps what it shows meanwhile. A version of this channel nobody is on is not: the
-   * start asks for its own. No answer is one more unanswered try.
+   * it; the screen keeps what it shows meanwhile. A version of this channel nobody is on now is not:
+   * the start asks for its own (`comeback` says what counts as on it; what only may be somebody, such
+   * as a quiet packager or an offline screen's report, never ends in taken). No answer is one more
+   * unanswered try.
    */
   const rejoin = (p: Play) => {
     if (play !== p) return
@@ -1224,9 +1226,14 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
    * a token the server no longer knows, or never saw, joins it instead of moving the channel. Only a
    * version this set showed no picture of keeps it away: joining that would reload for ever. One it
    * never tried is judged as at a start until it shows a picture. For a start the server may not have
-   * seen, a version of this channel counts only while another screen is on it: one nobody is on (what
-   * this screen let go of or walked away from, or what another screen left) is neither joined nor a
-   * reason to stay away, and the start asks for what it asked for.
+   * seen, a version of this channel counts only while another screen is on it now: a phone fetched
+   * from its packager within the phone window, it has a viewer besides the server's packager, or an
+   * online screen's report names that very version. One nobody is on (what this screen let go of or
+   * walked away from, what another screen left, what only a quiet packager, an offline screen's report
+   * or a report of another version points to) is neither joined nor a reason to stay away, and the
+   * start asks for what it asked for. The version this screen let go of is the exception the relay
+   * cannot help with: its viewer may be this screen's own request, still open at the server after a
+   * cut, so there only a packager or a report counts, and a player with neither (VLC) is pushed out.
    */
   const comeback = (p: Play, current: () => boolean, free: (lingering: boolean, join: number | null) => void, held: (by: StreamRef | null) => void, unreachable: () => void) => {
     Promise.all([api.streamCheck(p.token), api.relayStatus().then((status) => status, () => null)]).then(
@@ -1241,12 +1248,13 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
         const idlePackager = (key: string) => packagers.some((h) => String(h.entryId) === key && (h.idleSeconds || 0) >= HLS_IDLE_S)
         const state = session.state.get()
         const me = state.device ? state.device.id : null
-        // A start the server may not have seen: what this screen let go of just before is its own,
-        // not another screen's (still held after its last request, or still counted as watched while
-        // the server has not yet seen a cut-off request end), unless another screen came to it: a
-        // packager on it (a television never uses one), or another screen's report naming it with
-        // a state that may hold it (a phone gone quiet stays in its last one; a screen that failed
-        // on it, kept in the list after its page closed, holds nothing).
+        // A start the server may not have seen: what this screen let go of just before (another channel;
+        // this channel's own versions are judged by `someoneOn` below) is its own, not another screen's
+        // (still held after its last request, or still counted as watched while the server has not yet
+        // seen a cut-off request end), unless another screen came to it: a packager on it (a television
+        // never uses one), or another screen's report naming it with a state that may hold it (a phone
+        // gone quiet stays in its last one; a screen that failed on it, kept in the list after its page
+        // closed, holds nothing).
         const releasedKeys = released && p.cutOff
           ? check.holding.filter((h) => !!released && h.kind === released.kind && String(h.id) === String(released.id)).map((h) => String(h.entryId))
           : []
@@ -1257,17 +1265,26 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
         }))
         const ownKeys = reached ? [] : releasedKeys
         const own = (kind: string, id: string) => !reached && !!released && p.cutOff && released.kind === kind && String(released.id) === String(id)
-        // The very version of this channel this screen let go of, while no other screen came to it.
-        const ownVersion = !reached && !!released && p.cutOff && same(released.kind, released.id) && released.variantId !== undefined
+        // The very version of this channel this screen let go of. The relay counts its viewers without
+        // saying whose they are, and this screen's own request may still be open at the server after a
+        // cut: a viewer there is never counted as another screen (one with no packager and no report, such
+        // as VLC, cannot be told from this screen itself), a packager or a report on it still is.
+        const ownVersion = !!released && p.cutOff && same(released.kind, released.id) && released.variantId !== undefined
           ? String(released.variantId)
           : null
-        // Another screen is on this version of the channel: a packager on it, a viewer that is not what
-        // this screen let go of itself, or another screen's report naming the channel in a state that may hold it.
-        const someoneOn = (key: string) => packagers.some((h) => String(h.entryId) === key) ||
-          (!!status && status.live.some((s) => s.key === key && s.viewers > 0 && s.state !== 'closed' && key !== ownVersion)) ||
+        const packagerOn = (key: string) => packagers.some((h) => String(h.entryId) === key)
+        // Another screen is on this version of the channel now: a phone fetched from its packager within
+        // the phone window (docs/api.md, rule 2), a viewer that is neither the server's packager nor the
+        // version this screen let go of, or the report of a screen that is online naming this very version
+        // (or none) in a state that may hold it. Not counted: a packager quiet for longer (its phone stopped
+        // or sleeps), the report of a screen that is offline (closed or locked: the two look the same), a
+        // report naming another version. Those alone never keep this start away; it asks for its own.
+        const someoneOn = (key: string) => (packagerOn(key) && !idlePackager(key)) ||
+          (!!status && key !== ownVersion && status.live.some((s) => s.key === key && s.state !== 'closed' && s.viewers - (packagerOn(key) ? 1 : 0) > 0)) ||
           state.devices.some((d) => {
             const item = d.state ? d.state.item : null
-            return d.id !== me && !!item && !!d.state && d.state.status !== 'idle' && d.state.status !== 'error' && same(item.kind, item.id)
+            return d.id !== me && d.online && !!item && !!d.state && d.state.status !== 'idle' && d.state.status !== 'error' && same(item.kind, item.id) &&
+              (item.variantId === undefined || String(item.variantId) === key)
           })
         // The version of this channel the server runs now, when it runs one. For a start the server may not
         // have seen, only one another screen is on: a version nobody is on (the one this screen let go of or
