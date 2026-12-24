@@ -1,60 +1,36 @@
 // A complete Bam server that never touches a real provider: the whole server runs
-// against the stand-in panel from the tests. Channels show a moving test picture
-// with a clock and a tone; every film and episode is the same short test film.
-// For building and trying the screens.
+// against the stand-in panel from the tests, with a made-up catalogue (demo-catalog.ts).
+// Channels show a moving test picture with a clock and a tone; every film and episode is
+// the same short test film. For building and trying the screens.
 //
 //   node dev/demo.ts                 http://localhost:8790, already set up
 //   PORT=8791 node dev/demo.ts       another port (each server needs its own)
 //   FRESH=1 node dev/demo.ts         starts without a playlist link, to try the setup screen;
 //                                    the link to paste is printed at start
 //   STRICT=1 node dev/demo.ts        the panel refuses a film for 3.5 s after any connection
-//                                    closed, as the real one was measured to do
+//                                    closed, as some single-connection panels do
 //   WEB_DIR=../web/dist              where the built screens are (default)
+//   DEMO_CATALOG=<file>              a catalogue of your own instead of the made-up one (see
+//                                    demo-catalog.ts); never commit such a file
 //
 // Things worth knowing while trying:
-//   * channel "TRT 1 RAW" style dead entries: any entry whose id ends in 404 answers "not found"
-//   * the panel allows one connection, like the real account
+//   * dead entries: any entry whose id ends in 404 answers "not found" (the demo has a few)
+//   * the panel allows one connection, as many accounts do
 //   * POST http://localhost:<port+1>/stall?ms=6000   freezes the live feed for 6 s (buffering test)
 //   * POST http://localhost:<port+1>/drop            cuts the provider connection (reconnect test)
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { join, resolve } from 'node:path'
 import { startBam } from '../src/server.ts'
-import { type FakeCatalog, startFakeProvider } from '../test/helpers/fake-provider.ts'
+import { startFakeProvider } from '../test/helpers/fake-provider.ts'
+import { demoCatalog } from './demo-catalog.ts'
 
 const here = import.meta.dirname
 const cache = join(here, '.cache')
 const port = Number(process.env.PORT ?? 8790)
 const ffmpeg = process.env.FFMPEG ?? 'ffmpeg'
 mkdirSync(cache, { recursive: true })
-
-/** A private copy of a real catalog when there is one, else one made from the list of channel names. */
-function demoCatalog(): FakeCatalog {
-  const saved = join(cache, 'catalog.json')
-  if (existsSync(saved)) return JSON.parse(readFileSync(saved, 'utf8')) as FakeCatalog
-  const names = JSON.parse(readFileSync(join(here, '..', 'test', 'fixtures', 'channels.json'), 'utf8')) as Array<{ id: number; name: string; group: string }>
-  const groupIds = new Map<string, string>()
-  for (const n of names) if (!groupIds.has(n.group)) groupIds.set(n.group, String(groupIds.size + 1))
-  const films = ['Kış Uykusu', 'Bir Zamanlar Anadolu’da', 'Ahlat Ağacı', 'Babam ve Oğlum', 'Eşkıya', 'Vizontele', 'Uzak', 'Masumiyet', 'Kader', 'Sivas', 'Kelebeğin Rüyası', 'Organize İşler']
-  const shows = ['Leyla ile Mecnun', 'Ezel', 'Behzat Ç.', 'Şahsiyet', 'Gibi', 'Bir Başkadır', 'Kulüp', 'Fi']
-  return {
-    groups: [
-      ...[...groupIds].map(([name, id]) => ({ id, kind: 'live', name })),
-      { id: 'f1', kind: 'movie', name: 'YERLİ FİLMLER' }, { id: 'f2', kind: 'movie', name: 'YENİ EKLENENLER' },
-      { id: 's1', kind: 'series', name: 'YERLİ DİZİLER' },
-    ],
-    live: names.map((n) => ({ id: n.id, name: n.name, groupId: groupIds.get(n.group)!, logo: '', epgId: n.group === 'ULUSAL' ? n.name : null })),
-    movies: Array.from({ length: 96 }, (_, i) => ({
-      id: 9000 + i, name: i < films.length ? films[i] : `${films[i % films.length]} ${Math.floor(i / films.length) + 1}`, year: String(1996 + (i % 28)), poster: '',
-      groupId: i % 3 ? 'f1' : 'f2', ext: i % 2 ? 'mkv' : 'mp4', rating: 6 + (i % 30) / 10, plot: 'Deneme filmi: görüntü yerine sayaçlı bir test deseni oynar.', genre: 'Dram', added: 1_700_000_000 + i * 86400,
-    })),
-    series: Array.from({ length: 40 }, (_, i) => ({
-      id: 700 + i, name: i < shows.length ? shows[i] : `${shows[i % shows.length]} ${Math.floor(i / shows.length) + 1}`, year: String(2008 + (i % 16)), poster: '', backdrop: '',
-      groupId: 's1', rating: 7 + (i % 20) / 10, plot: 'Deneme dizisi.', genre: 'Dram', added: 1_700_000_000 + i * 86400,
-    })),
-  }
-}
 
 /** Two minutes of test picture with a running clock, made once. */
 function demoFilm(): string {
@@ -87,7 +63,8 @@ const bam = await startBam({
   port,
   dataDir,
   imgDir: join(cache, 'img'),
-  // The catalogue copy holds real picture addresses: a test server must never fetch them (PICTURES=1 to allow it).
+  // A catalogue of your own (DEMO_CATALOG) may hold real picture addresses: a test server never fetches
+  // them (PICTURES=1 to allow it).
   picturesFromCacheOnly: process.env.PICTURES !== '1',
   webDir: resolve(process.env.WEB_DIR ?? join(here, '..', '..', 'web', 'dist')),
   hlsDir: join(dataDir, 'hls'),
