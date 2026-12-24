@@ -9,6 +9,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { Relay, TakenError } from '../src/relay/manager.ts'
 import { type Bam, type BamOptions, startBam } from '../src/server.ts'
 import { type FakeCatalog, type FakeProvider, startFakeProvider } from './helpers/fake-provider.ts'
 
@@ -357,5 +358,108 @@ test('a television whose stream ended on one version is refused that version\'s 
     await phone.stop()
   } finally {
     await t.done()
+  }
+})
+
+// --- a phone whose HLS start is still being prepared ---------------------------------------------
+//
+// Between a phone's playlist request and its packager being registered, the server opens the stream
+// and looks once at its picture (up to 5 s for a version it has not seen). The phone is watching all
+// that time. Here the relay is driven directly, and that look waits until the test lets it go.
+
+interface Held {
+  relay: Relay
+  /** How many looks at the picture wait now. */
+  looking: () => number
+  /** Ends every look that waits now ("could not tell"). */
+  release: () => void
+  done: () => Promise<void>
+}
+
+async function relayWithHeldLook(): Promise<Held> {
+  const provider = await startFakeProvider()
+  const dir = mkdtempSync(join(tmpdir(), 'bam-walk-hls-'))
+  const waiting: Array<(interlaced: boolean | null) => void> = []
+  const relay = new Relay({
+    liveUrl: (id) => `${provider.base}/live/u/p/${id}.ts`,
+    vodUrl: () => undefined,
+    userAgent: 'test',
+    selfBase: () => 'http://127.0.0.1:1',
+    hlsDir: join(dir, 'hls'),
+    // No packager runs here (this program refuses its options and exits): only what comes before it matters.
+    ffmpeg: process.execPath,
+    fieldProbe: () => new Promise((resolve) => waiting.push(resolve)),
+    live: { lingerMs: 60_000 },
+  })
+  // Entries 41 and 42 are two versions of one channel, 51 another channel.
+  relay.describeKey = (key) => ({ kind: 'live', id: key === 'live:51' ? 'calikusu' : 'ispinoz' })
+  return {
+    relay,
+    looking: () => waiting.length,
+    release: () => {
+      for (const resolve of waiting.splice(0)) resolve(null)
+    },
+    done: async () => {
+      for (const resolve of waiting.splice(0)) resolve(null)
+      await relay.closeAll()
+      await provider.close()
+      rmSync(dir, { recursive: true, force: true })
+    },
+  }
+}
+
+const refusedBy = (by: string) => (e: unknown) => e instanceof TakenError && e.by === by
+
+test('a phone whose HLS start is still being prepared is somebody watching: the walk is refused, and allowed once that is over', async () => {
+  const h = await relayWithHeldLook()
+  try {
+    const tv = await h.relay.openFirst([41, 42], { token: 'tv-h1' })
+    assert.equal(tv.entryId, 41)
+    // The phone deliberately starts the same channel over HLS; the server looks at the picture first.
+    const starting = h.relay.ensureHls(41, { token: 'phone-h1' })
+    await until('the look at the picture', () => h.looking() === 1)
+    await assert.rejects(h.relay.openFirst([42], { token: 'tv-h1' }), refusedBy('live:41'))
+    assert.equal(h.relay.taken('phone-h1').taken, false, 'the phone was not pushed out')
+    assert.deepEqual(h.relay.gate.holding(), ['live:41'])
+    // The look ends; the packager cannot run here and is gone at once. Nothing is left behind.
+    h.release()
+    await starting
+    await until('no packager', () => h.relay.status().hls.length === 0)
+    const walk = await h.relay.openFirst([42], { token: 'tv-h1' })
+    assert.equal(walk.entryId, 42)
+  } finally {
+    await h.done()
+  }
+})
+
+test('two HLS starts prepared at once leave nothing behind when both are over', async () => {
+  const h = await relayWithHeldLook()
+  try {
+    await h.relay.openFirst([41, 42], { token: 'tv-h2' })
+    // Two players start at the same moment: one registers the packager, the other finds it there.
+    const first = h.relay.ensureHls(41, { token: 'phone-h2' })
+    const second = h.relay.ensureHls(41, {})
+    await until('both looks at the picture', () => h.looking() === 2)
+    await assert.rejects(h.relay.openFirst([42], { token: 'tv-h2' }), refusedBy('live:41'))
+    h.release()
+    await Promise.all([first, second])
+    await until('no packager', () => h.relay.status().hls.length === 0)
+    assert.equal((await h.relay.openFirst([42], { token: 'tv-h2' })).entryId, 42)
+  } finally {
+    await h.done()
+  }
+})
+
+test('the walking screen\'s own HLS start being prepared does not hold its walk back', async () => {
+  const h = await relayWithHeldLook()
+  try {
+    await h.relay.openFirst([41, 42], { token: 'tv-h3' })
+    const own = h.relay.ensureHls(41, { token: 'tv-h3' })
+    await until('the look at the picture', () => h.looking() === 1)
+    assert.equal((await h.relay.openFirst([42], { token: 'tv-h3' })).entryId, 42)
+    h.release()
+    await own.catch(() => {})
+  } finally {
+    await h.done()
   }
 })

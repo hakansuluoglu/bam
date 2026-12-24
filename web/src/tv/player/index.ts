@@ -65,6 +65,8 @@ const VERSION_COLD_LIMIT = 2
 const LIVE_COLD_LIMIT = 4
 /** A packager nobody fetched from this long has no phone behind it (a phone asks every 2 s). */
 const HLS_IDLE_S = 6
+/** A version's own address refused (409) before any picture is asked once more after this: past a phone that stopped just now. */
+const REFUSED_AGAIN_MS = (HLS_IDLE_S + 1) * 1000
 /** Two native failures this soon after the first picture move the channel to mpegts.js (where it may run). */
 const NATIVE_EARLY_MS = 10000
 /** Starts closer together than RAPID_MS (stepping through channels) wait ZAP_SETTLE_MS before asking for the stream. */
@@ -101,6 +103,10 @@ interface Play {
   skip: Record<number, boolean>
   /** Live: whether the server delivered what this start asks for at the last check; null before the first check of an address. */
   delivered: boolean | null
+  /** Live: the version asked for by its own address was refused (409) once before any picture; the next refusal is the answer. */
+  refusedOnce: boolean
+  /** Live: joined the version another screen runs and shown no picture since: versions are judged as at a start. */
+  joined: boolean
   /** Failures without a picture since the last picture, on this version and engine (films: attempts and refused requests). */
   coldFails: number
   /** Films: attempts the server served while the element said it cannot decode them. */
@@ -313,7 +319,8 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     if (!live) rememberFile(item)
     const choice = live ? chooseEngine(item) : { engine: 'native' as LiveEngine, reason: 'auto' as Play['reason'] }
     const p: Play = {
-      item, asked: item, entry: null, prefer: null, skip: {}, delivered: null, coldFails: 0, undecodable: 0, unanswered: 0, elementError: 0,
+      item, asked: item, entry: null, prefer: null, skip: {}, delivered: null, refusedOnce: false, joined: false,
+      coldFails: 0, undecodable: 0, unanswered: 0, elementError: 0,
       token: newPlayToken(), origin, groupId, live, channel,
       engine: choice.engine, reason: choice.reason, retries: 0, reloads: 0, everPlayed: false, shownOnce: false, firstFrameAt: 0,
       earlyNativeFails: 0, coldNativeFails: 0, failing: false, streamEnded: false,
@@ -501,6 +508,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     p.undecodable = 0
     p.unanswered = 0
     p.shownOnce = true
+    p.joined = false
     const engine = attachment.kind
     if (!p.everPlayed) {
       p.everPlayed = true
@@ -626,7 +634,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     const mine = epoch
     const again = () => {
       if (!p.live && cold) retryFilm(p, mine)
-      else if (p.live && !p.everPlayed) retryLiveStart(p, status, mine)
+      else if (p.live && (!p.everPlayed || p.joined)) retryLiveStart(p, status, mine)
       else attach(p)
     }
     if (p.live && p.shownOnce && p.entry !== null) {
@@ -668,10 +676,15 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
           enterTaken(p, other)
           return
         }
-        // The failure was the old address's: the next one starts from here.
+        // The failure was the old address's: the next one starts from here. This set has shown no
+        // picture of that version: until it does, it is judged as at a start (retryLiveStart), so one it
+        // cannot play either is left for the next, which ends here while the other screen watches.
         p.entry = null
         p.prefer = running
         p.delivered = null
+        p.joined = true
+        p.coldFails = 0
+        p.retries = 0
         attach(p)
       },
       // The server cannot be reached: keep trying until it is back.
@@ -737,9 +750,21 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
   const retryLiveStart = (p: Play, status: number, mine: number) => {
     // On one version's own address a 409 the check before did not explain (this start was not taken)
     // is the server keeping the channel on the version another screen watches, of which this set showed
-    // no picture: moving it would push that screen out (docs/api.md, rule 2). A <video> cannot read the
-    // status; there each version left is refused twice before the same sentence.
+    // no picture: moving it would push that screen out (docs/api.md, rule 2). A phone counts for a few
+    // seconds after its last request (one that handed the channel over and stopped, too), so the same
+    // address is asked once more after those; refused again, that is the answer. A <video> cannot read
+    // the status; there each version left is refused twice before the same sentence.
     if (status === 409 && p.entry !== null && !p.shownOnce) {
+      if (!p.refusedOnce) {
+        p.refusedOnce = true
+        // A refusal says nothing about the version: its count starts with the next answer.
+        p.coldFails = 0
+        retryTimer = setTimeout(() => {
+          retryTimer = null
+          if (play === p && epoch === mine) attach(p)
+        }, REFUSED_AGAIN_MS)
+        return
+      }
       // Tamam tries every version again.
       if (p.channel) for (const v of p.channel.variants) delete badVersions[v.id]
       enterFailed(p, UNPLAYABLE)
@@ -769,12 +794,14 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
         if (delivering && p.delivered === false) p.coldFails = 0
         p.delivered = delivering
         const cold = !p.shownOnce
+        // Versions are judged before the first picture, and again after joining another screen's version until one shows.
+        const judged = cold || p.joined
         // The version asked for by its own address failed at the server: refused, put to rest, or (a
         // start that never showed a picture) twice nothing delivered.
         const entryFailed = p.entry !== null &&
-          (refused || channel.variants.some((v) => v.id === p.entry && v.resting) || (cold && !delivering && p.coldFails >= VERSION_COLD_LIMIT))
+          (refused || channel.variants.some((v) => v.id === p.entry && v.resting) || (judged && !delivering && p.coldFails >= VERSION_COLD_LIMIT))
         // The server delivers it and this set shows no picture: twice, or once for a version already known.
-        const unplayable = cold && delivering && held !== null && (p.coldFails >= VERSION_COLD_LIMIT || !!badVersions[held])
+        const unplayable = judged && delivering && held !== null && (p.coldFails >= VERSION_COLD_LIMIT || !!badVersions[held])
         if (entryFailed || unplayable) {
           if (entryFailed && p.entry !== null) p.skip[p.entry] = true
           else if (held !== null) badVersions[held] = true
@@ -788,6 +815,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
           }
           p.entry = next.id
           p.delivered = null
+          p.refusedOnce = false
           p.coldFails = 0
           p.retries = 0
         } else if (cold && held === null && p.entry === null && p.coldFails >= LIVE_COLD_LIMIT) {
@@ -1038,6 +1066,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
       p.undecodable = 0
       p.unanswered = 0
       p.delivered = null
+      p.refusedOnce = false
       restore({ state: 'starting', startedAt: Date.now() })
       attach(p)
     }
@@ -1056,7 +1085,8 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     // screen, on whatever version, is no reason to stay away: the server lets this token join the
     // version that runs (docs/api.md, rule 5). The channel's address then asks for that version first,
     // so that even a token the server no longer knows joins it instead of moving the channel. Only a
-    // version this set showed no picture of keeps it away: joining that would reload for ever.
+    // version this set showed no picture of keeps it away: joining that would reload for ever. One it
+    // never tried is judged as at a start until it shows a picture.
     Promise.all([api.streamCheck(p.token), api.relayStatus().then((status) => status, () => null)]).then(
       ([check, status]) => {
         if (suspended !== p || play) return
@@ -1088,6 +1118,8 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
           if (joined !== null) {
             p.entry = null
             p.prefer = joined
+            // The version on screen before the hide played here already.
+            p.joined = joined !== p.item.variantId
           }
           go()
           return

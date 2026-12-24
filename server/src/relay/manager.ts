@@ -162,6 +162,8 @@ export class Relay {
   describeKey?: (key: string) => unknown
   /** Marks the addresses this server reads its own streams from, so that they never count as somebody watching. */
   private readonly readerKey = randomBytes(8).toString('hex')
+  /** HLS starts of an entry whose packager is not registered yet (the stream opening, the look at its picture): their tokens. */
+  private hlsStarting = new Map<number, Array<string | undefined>>()
 
   constructor(deps: RelayDeps) {
     this.deps = deps
@@ -522,15 +524,15 @@ export class Relay {
    * that somebody else watches too: a request for another version of it (one version's own address,
    * after this screen could not play the one it got) would move the channel and push them out. That is
    * for a deliberate start (a new token) to do. Somebody else is a viewer attached now with another
-   * token or none, or a phone fetching from the packager; a token that once watched is nobody, nor are
-   * this server's own readers.
+   * token or none, or a phone fetching from the packager or waiting for it to start; a token that once
+   * watched is nobody, nor are this server's own readers.
    */
   private refuseMove(entryIds: number[], token: string): void {
     for (const [id, session] of this.sessions) {
       if (!session.active || !this.watching.get(`live:${id}`)?.has(token)) continue
       if (!entryIds.some((x) => this.sameItem(`live:${x}`, `live:${id}`))) continue
       const packager = this.hls.get(id)
-      const phone = !!packager && Date.now() - packager.lastHit < HLS_IDLE_MS
+      const phone = (!!packager && Date.now() - packager.lastHit < HLS_IDLE_MS) || !!this.hlsStarting.get(id)?.some((t) => t !== token)
       if (phone || session.viewersBesides(token) > 0) throw new TakenError(`live:${id}`)
     }
   }
@@ -598,6 +600,19 @@ export class Relay {
       this.note(`live:${entryId}`, who)
       return running.dir
     }
+    // Until its packager is registered (up to seconds), the player asking is watching all the same.
+    const starting = this.hlsStarting.get(entryId) ?? []
+    starting.push(who.token)
+    this.hlsStarting.set(entryId, starting)
+    try {
+      return await this.startHls(entryId, who)
+    } finally {
+      starting.splice(starting.indexOf(who.token), 1)
+      if (!starting.length && this.hlsStarting.get(entryId) === starting) this.hlsStarting.delete(entryId)
+    }
+  }
+
+  private async startHls(entryId: number, who: Who): Promise<string> {
     // Start (or join) the relayed stream first: its codec decides how the segments are tagged.
     const session = await this.open(entryId, who)
     await session.ready()

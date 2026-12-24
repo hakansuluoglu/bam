@@ -29,6 +29,8 @@ const GATES = [
   { id: 'film-reload', file: 'g-film-reload.mjs', what: 'a film reloaded automatically keeps its place and resume entry' },
   { id: 'cannot-open', file: 'g-cannot-open.mjs', what: 'a film or channel that cannot open ends in a message' },
   { id: 'version-walk', file: 'g-version-walk.mjs', what: 'the TV cannot play the version a phone watches: the phone keeps it, the TV says so' },
+  { id: 'version-handoff', file: 'g-version-handoff.mjs', what: 'the phone hands over a version the TV cannot play and stops: the TV plays another' },
+  { id: 'version-join', file: 'g-version-join.mjs', what: 'the TV joins another screen\'s version it cannot play either: it says so, no reloads' },
   { id: 'g10', file: 'g10-budgets.mjs', what: 'budgets on every screen; no console errors in the other gates' },
 ]
 

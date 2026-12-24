@@ -185,8 +185,9 @@ person wins, and an automatic retry never does.** The server enforces it; a scre
    the version that runs instead of moving the channel to the version it asks for. Through a
    version's own address, `/live/e/<version>.ts`, it cannot join: it is refused with the 409 of rule 3
    (`by` names the version that runs) while anybody else watches that version, a phone fetching its
-   HLS playlist or a media player included. `stream/check` still says `taken: false`: nothing was taken
-   from this screen. A screen alone moves its channel.)
+   HLS playlist or a media player included (a phone counts from its first request until 6 s after its
+   last). `stream/check` still says `taken: false`: nothing was taken from this screen. A screen alone
+   moves its channel.)
 3. When another screen takes the connection:
    * every screen receives the event `taken` (see below) at once;
    * the stream of the screen that lost simply ends;

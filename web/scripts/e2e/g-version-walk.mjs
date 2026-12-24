@@ -126,6 +126,7 @@ run('Version walk: the television cannot play the version a phone watches; the p
   expect(copies.length > 0 && copies.every((c) => c.status === 200 && c.entry === String(phoneVersion)), `the television's requests joined the phone's version ${phoneVersion}`)
   expect(walks.length > 0, `it asked for another version by its own address (${walks.map((w) => w.path).join(', ')})`)
   expect(walks.every((w) => w.status === 409), `and the server refused it (${walks.map((w) => w.status).join(', ')})`)
+  expect(walks.length <= 2, `at most twice (${walks.length})`)
   expect(end.value.state === 'failed' && end.value.row === 'Bu yayın bu ekranda açılamıyor', `the television says "${end.value.row}" (${Math.round((Date.now() - sentAt) / 1000)} s after the command)`)
   const hint = await tv.page.evaluate(() => (document.querySelector('.hint') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim())
   expect(/^Tamam\s*yeniden dene$/.test(hint), `with what Tamam does: "${hint}"`)
