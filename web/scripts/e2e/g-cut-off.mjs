@@ -9,16 +9,24 @@
 //   3. after the start gave up, a phone plays another channel and goes quiet (as a locked iPhone does:
 //      page hidden, video paused, its stream requests held back, so nobody seems to watch it); the
 //      television is back: while the phone's channel is still held the television waits instead of
-//      taking it, and the phone plays on when it wakes.
+//      taking it, and the phone plays on when it wakes;
+//   4. the television plays a channel, its requests stop getting answers and a command starts another
+//      one: the channel it let go of, still held by the server, is its own, so the new one plays as
+//      soon as the requests go through again; but when a phone started that very channel meanwhile
+//      and went quiet, the television leaves it alone.
 //
 //   node scripts/e2e/g-cut-off.mjs --url http://localhost:8880
 //
-// Only the television page loses the network (the browser is put offline); the server stays up. The
-// outage lengths are the scenario's own times. Console lines for the requests that fail while the page
-// is offline are left out of the check; any other console error still fails it.
+// In 1 to 3 only the television page loses the network (the browser is put offline); in 4 its
+// requests to the server are aborted while its event stream stays up, so a command can still reach
+// it. The server stays up. The outage lengths are the scenario's own times. Console lines for the
+// requests this gate makes fail are left out of the check; any other console error still fails it.
 import { api, expect, launch, openTv, press, run, waitFor } from './lib.mjs'
 import { idleRelay, noConsoleErrors, openPhonePlayer, otherChannel, setHidden } from './gate-lib.mjs'
-import { playerState, until } from './tv-player-lib.mjs'
+import { playerState, playOn, until } from './tv-player-lib.mjs'
+
+/** The television's requests that a cut leaves unanswered (its event stream, reports and acks go through). */
+const CUT = /\/(live|hls)\/|\/api\/(stream\/check|relay\/status|channels)|\/ping\.png/
 
 const plateKind = (page) => page.evaluate(() => {
   const p = document.querySelector('[data-plate][data-shown="1"]:not([data-plate="row"])')
@@ -26,7 +34,8 @@ const plateKind = (page) => page.evaluate(() => {
 })
 
 function forgetOffline(opened) {
-  const kept = opened.unexpected.filter((line) => line.indexOf('ERR_INTERNET_DISCONNECTED') < 0)
+  const made = (line) => line.indexOf('ERR_INTERNET_DISCONNECTED') >= 0 || (line.indexOf('ERR_FAILED') >= 0 && CUT.test(line))
+  const kept = opened.unexpected.filter((line) => !made(line))
   opened.unexpected.splice(0, opened.unexpected.length, ...kept)
 }
 
@@ -51,17 +60,59 @@ async function pressCutOff(browser, base, name) {
   return { tv, pressedAt, token: started.value.token, item: started.value.item }
 }
 
-/** A phone plays `channel` of `group` through its own player and waits for the picture. */
+/** A phone plays `channel` of `group` through its own player (asked first when the television plays it) and waits for the picture. */
 async function phonePlays(browser, base, group, channel) {
   const phone = await openPhonePlayer(browser, base, `/kanallar?group=${encodeURIComponent(group.id)}`)
   const row = `.ui-row[data-key="live:${channel.id}"] .ui-row-main`
   await phone.page.waitForSelector(row, { timeout: 15000 })
   await phone.page.locator(row).first().click()
+  const opened = await waitFor(() => phone.page.evaluate(() => {
+    const p = document.querySelector('[data-player]')
+    return p ? p.getAttribute('data-player') : null
+  }), (s) => s === 'hold' || s === 'playing', { timeout: 30000, every: 200, what: 'the hold screen or the phone playing' })
+  if (opened === 'hold') await phone.page.getByRole('button', { name: 'Telefonda aç' }).click()
   await phone.page.waitForFunction(() => { const v = document.getElementById('video'); return v && v.readyState >= 2 && !v.paused && v.currentTime > 1 }, null, { timeout: 30000 })
   return phone
 }
 
 const phonePlaying = (phone) => phone.page.evaluate(() => { const v = document.getElementById('video'); return !!v && !v.paused && v.readyState >= 2 })
+
+/** The phone as a locked iPhone leaves it: hidden, video paused, its stream requests held back until `wake()`. */
+async function goQuiet(phone) {
+  let wake = null
+  const woken = new Promise((resolve) => { wake = resolve })
+  await phone.page.route(/\/hls\//, async (route) => {
+    await woken
+    await route.continue().catch(() => {})
+  })
+  await setHidden(phone.page, true)
+  await phone.page.evaluate(() => document.getElementById('video').pause())
+  return async () => {
+    wake()
+    await setHidden(phone.page, false)
+    await phone.page.waitForFunction(() => { const v = document.getElementById('video'); return v && !v.paused && v.readyState >= 2 }, null, { timeout: 30000 })
+  }
+}
+
+/**
+ * The television plays `a`; then its requests are cut and a command starts `c` (not warmed by the
+ * server, so `a` stays held). `during(tv)` runs while the cut lasts. Resolves the page and the start.
+ */
+async function cutAfter(browser, base, name, a, c, during) {
+  const tv = await openTv(browser, base, { name })
+  const id = await waitFor(() => deviceIdOf(tv.page, 'tv'), (x) => !!x, { what: 'the television id' })
+  await playOn(base, id, { channelId: a.id })
+  await until(() => playerState(tv.page), (s) => !!s && s.state === 'playing' && s.item === a.id, { what: 'the first channel playing', timeout: 40000, every: 200 })
+  let cut = true
+  await tv.page.route(CUT, (route) => (cut ? route.abort() : route.continue()))
+  await playOn(base, id, { channelId: c.id, warm: false })
+  const started = await until(() => playerState(tv.page), (s) => !!s && s.item === c.id && !!s.token, { what: 'the second start', timeout: 10000, every: 100 })
+  const cutAt = Date.now()
+  await during(tv)
+  await tv.page.waitForTimeout(Math.max(0, cutAt + 8000 - Date.now()))
+  cut = false
+  return { tv, id, token: started.value.token }
+}
 
 /** For `ms`, whether the relay ever held a channel other than the ones in `allowed`. */
 async function heldOther(base, allowed, ms) {
@@ -148,6 +199,41 @@ run('cut-off: a start that never reached the server comes back only into a free 
   expect(tvAfter.state !== 'playing', `the phone woke up and plays on; the television is ${tvAfter.state} ("${tvAfter.row}")`)
   await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: await deviceIdOf(quiet.page, 'phone') } })
   forgetOffline(three.tv)
+  await quiet.context.close()
+  await three.tv.context.close()
+  await idleRelay(base)
+
+  // 4. What the television let go of itself is its own, unless another screen came to it meanwhile.
+  const first = (await otherChannel(base, null)).channel
+  const second = (await otherChannel(base, first.id)).channel
+  const four = await cutAfter(browser, base, 'tv 4', first, second, async () => {})
+  // At the next try of the back-off (at most 8 s here), not once the server lets that channel go.
+  const own = await until(() => playerState(four.tv.page), (s) => !!s && s.state !== 'starting', { what: 'the second channel', timeout: 10000, every: 200 })
+  expect(own.value.state === 'playing' && own.value.item === second.id && own.value.token === four.token,
+    `its requests go through again: the new channel plays ${(own.ms / 1000).toFixed(1)} s later with the same token, though the server still held the one the television had left`)
+  await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: four.id } })
+  forgetOffline(four.tv)
+  await four.tv.context.close()
+  await idleRelay(base)
+
+  let onIt = null
+  let wakeUp = null
+  let firstHolds = []
+  const five = await cutAfter(browser, base, 'tv 5', first, second, async () => {
+    onIt = await phonePlays(browser, base, (await otherChannel(base, null)).group, first)
+    wakeUp = await goQuiet(onIt)
+    firstHolds = (await api(base, '/api/relay/status')).body.holding
+  })
+  expect(true, `a phone started the channel the television had left (${firstHolds.join(', ')}) and went quiet`)
+  const pushed = await heldOther(base, firstHolds, 12000)
+  const tvFive = await playerState(five.tv.page)
+  expect(!pushed && tvFive.state !== 'playing', `its requests go through again: for 12 s the television left the phone's channel alone (state ${tvFive.state}${pushed ? `; the relay held ${pushed}` : ''})`)
+  await wakeUp()
+  const tvLater = await playerState(five.tv.page)
+  expect(tvLater.state !== 'playing', `the phone woke up and plays on; the television is ${tvLater.state}`)
+  await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: await deviceIdOf(onIt.page, 'phone') } })
+  await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: five.id } })
+  forgetOffline(five.tv)
   noConsoleErrors()
   await browser.close()
 })
