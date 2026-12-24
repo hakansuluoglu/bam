@@ -35,6 +35,7 @@ const GATES = [
   { id: 'phone-words', file: 'g-phone-words.mjs', what: 'an iPad is called "iPad", also on the television; setup without LG tools goes to the channels' },
   { id: 'server-back', file: 'g-server-back.mjs', what: 'a start cut off from the server comes back by itself, never taking the connection back' },
   { id: 'cut-off', file: 'g-cut-off.mjs', what: 'a start that never reached the server comes back only into a free connection' },
+  { id: 'cut-version', file: 'g-cut-version.mjs', what: 'a start cut off on a channel the server still holds: a version counts only while another screen is on it' },
   { id: 'take-words', file: 'g-take-words.mjs', what: 'the television names who took its channel; a plain Durdur stays silent' },
   { id: 'g10', file: 'g10-budgets.mjs', what: 'budgets on every screen; no console errors in the other gates' },
 ]
