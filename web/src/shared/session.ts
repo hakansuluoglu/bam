@@ -66,7 +66,7 @@ export interface Session {
   report(state: PlaybackState): void
 }
 
-const EVENT_NAMES: Array<keyof ServerEvents> = ['hello', 'command', 'devices', 'favorites', 'catalog', 'taken']
+const EVENT_NAMES: Array<keyof ServerEvents> = ['hello', 'command', 'devices', 'favorites', 'catalog', 'taken', 'today']
 
 /** How long one report may take before the next one goes out; on the home network it takes milliseconds. */
 const REPORT_TIMEOUT_MS = 4000

@@ -1,7 +1,8 @@
 // The phone and desktop shell (DESIGN.md 8): the header (wordmark, Ayarlar), the screen, the on-air
 // strip, the tab bar of four tabs, and the toast at the bottom. Screens fill the space between.
-// Kanallar's search field belongs to two routes, `/kanallar` and `/ara`: the shell draws it itself and
-// keeps it mounted between the two, so it keeps its focus while the address follows the text.
+// Kanallar's search field belongs to two routes, `/kanallar` and `/ara` (Kanallar searching): the shell
+// draws it itself and keeps it, and the Kanallar screen under it, mounted between the two, so the
+// field keeps its focus while the address follows the text and nothing under it reloads.
 // The shell also owns the page's one <video>: `VideoPlace` sets the body class that places it (in the
 // player, or in the strip), whatever route is open.
 import { useEffect, useLayoutEffect, useRef, type ComponentType } from 'react'
@@ -138,8 +139,10 @@ export function App() {
         {/* Ayarlar draws its own top: "Geri" and its title. */}
         {name === 'settings' ? null : <Header />}
         {search ? <SearchTop /> : null}
-        <main className={name === 'search' ? 'app-main app-main--search' : 'app-main'}>
-          <Screen key={name} params={route.params} />
+        <main className="app-main">
+          {/* Kanallar, its groups and its search are one screen under one key: typing does not rebuild
+              the page, and a group opens and closes over the groups and favourites already loaded. */}
+          <Screen key={name === 'search' ? 'live' : name} params={route.params} />
         </main>
         <OnAirStrip />
         <TabBar current={ownTab ?? lastTab.current} />

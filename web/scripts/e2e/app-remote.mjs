@@ -44,7 +44,7 @@ run('phone sends a search result to the television', async ({ base }) => {
   await page.keyboard.type('trt 1', { delay: 40 })
   // Results follow every keystroke: wait for the answer to the whole text before reading them.
   await page.waitForFunction(
-    () => new URLSearchParams(location.search).get('q') === 'trt 1' && !!document.querySelector('.search:not([aria-busy]) .ui-row[data-key^="live:"]'),
+    () => new URLSearchParams(location.search).get('q') === 'trt 1' && !!document.querySelector('.live-search:not([aria-busy]) .ui-row[data-key^="live:"]'),
     null,
     { timeout: 10000 },
   )
@@ -133,7 +133,7 @@ run('phone sends a search result to the television', async ({ base }) => {
     await page.fill('.ui-search-input', '')
     await page.keyboard.type('trt 1 raw', { delay: 40 })
     await page.waitForFunction(
-      (k) => new URLSearchParams(location.search).get('q') === 'trt 1 raw' && !!document.querySelector(`.search:not([aria-busy]) .ui-row[data-key="${k}"]`),
+      (k) => new URLSearchParams(location.search).get('q') === 'trt 1 raw' && !!document.querySelector(`.live-search:not([aria-busy]) .ui-row[data-key="${k}"]`),
       key,
       { timeout: 10000 },
     )

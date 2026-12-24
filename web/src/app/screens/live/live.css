@@ -1,6 +1,12 @@
-/* Kanallar. Text at x 28, buttons 12 from the edge, as on the other list screens. */
+/* Kanallar (SPEC 5). Text at x 28, buttons 12 from the edge, as on the other list screens. */
 .live { padding: 0 12px 0 28px; }
-.live--root { padding-top: 10px; }
 .live-head { display: flex; align-items: center; height: 56px; margin: 8px 0 4px -20px; }
 .live-back { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin-right: 4px; color: var(--fildisi); }
 .live-title { flex: 1 1 auto; min-width: 0; font-size: 24px; line-height: 30px; font-weight: 800; font-stretch: semi-expanded; letter-spacing: -.012em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* "Ada dokunursan bu telefonda açılır." (15 / 21, sis): 2 under the favourites; 14 under the search results. */
+.live-hint { margin-top: 2px; font-size: 15px; line-height: 21px; font-weight: 500; color: var(--sis); }
+.live-hint--results { margin: 14px 12px 0 28px; }
+
+/* Search results: a match runs the full width with its own padding; the other sections keep x 28. */
+.live-pad { padding: 0 12px 0 28px; }

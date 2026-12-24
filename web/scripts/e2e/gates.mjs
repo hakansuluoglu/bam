@@ -40,6 +40,7 @@ const GATES = [
   { id: 'kumanda', file: 'g-kumanda.mjs', what: 'the strip and the Kumanda layer drive the television: zap, versions, Yenile, a film\'s keys, Durdur' },
   { id: 'dock', file: 'g-dock.mjs', what: 'one media element: the picture docks in the strip and comes back, same stream; × frees the connection' },
   { id: 'phone-shell', file: 'g-phone-shell.mjs', what: 'the phone opens on Bugün; four tabs at the bottom; Ayarlar and its buffer; toasts above the tabs' },
+  { id: 'kanallar', file: 'g-kanallar.mjs', what: 'Kanallar: the search field on top, favourites, groups; search finds a team\'s match, channels, films' },
   { id: 'g10', file: 'g10-budgets.mjs', what: 'budgets on every screen; no console errors in the other gates' },
 ]
 

@@ -50,7 +50,9 @@ export function SearchTop() {
         onBlur={onBlur}
         onClear={onClear}
         inputRef={input}
-        autoFocus={route.name === 'search'}
+        // An empty search is the field being typed into; back from the player on a found result
+        // ("Küçült") the person watches, and the field waits for a tap (SPEC 5, mock-up 21).
+        autoFocus={route.name === 'search' && !fromAddress}
       />
     </div>
   )

@@ -33,8 +33,8 @@
 .ui-socket { position: relative; display: inline-block; flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--murekkep); margin-right: 8px; }
 .ui-socket::after { content: ""; position: absolute; left: 5px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--kehribar); }
 
-/* Where the TV button would be, on the row that is on the television. */
-.ui-ontv { display: inline-flex; flex: none; align-items: center; height: 44px; padding-right: 8px; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--fildisi); white-space: nowrap; }
+/* Where the TV button would be, on the row that is on the television or plays on this device. */
+.ui-ontv, .ui-onhere { display: inline-flex; flex: none; align-items: center; height: 44px; padding-right: 8px; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--fildisi); white-space: nowrap; }
 
 /* --- the plate on its band (SPEC 6.4): the plate 12 from each side, the band 20 inside its top and
    bottom, running the full width ------------------------------------------------------------------ */
@@ -113,11 +113,14 @@
 .ui-mark-logo { position: absolute; left: 12px; top: 12px; width: 48px; height: 48px; object-fit: contain; }
 .ui-mark-logo--loading { opacity: 0; }
 
-/* --- the search field (6.12) ----------------------------------------------------------------- */
-/* It sticks under the status area once the list scrolls, so search is always one tap away. */
-.ui-searchbar { position: sticky; top: calc(var(--status) - 6px); z-index: 10; padding: 14px 12px 6px; background: var(--kadran); }
+/* --- the search field (6.12, SPEC 5) ----------------------------------------------------------- */
+/* Straight under the header (field top 112); it sticks under the status area once Kanallar scrolls
+   (field top 60), so search is always one tap away. */
+.ui-searchbar { position: sticky; top: var(--status); z-index: 10; padding: 6px 12px 8px; background: var(--kadran); }
 .ui-search { display: flex; align-items: center; height: 52px; padding: 0 4px 0 16px; border-radius: 4px; background: var(--bant); }
-.ui-search-glyph { flex: none; color: var(--sis); }
+/* Focused: a 2 px fildisi edge inside the field. */
+.ui-search:focus-within { box-shadow: inset 0 0 0 2px var(--fildisi); }
+.ui-search-glyph { flex: none; color: var(--fildisi); }
 .ui-search-input {
   flex: 1 1 auto;
   min-width: 0;
@@ -137,8 +140,10 @@
   -webkit-appearance: none;
   appearance: none;
 }
-/* On bant the placeholder may not be sis (5.9 : 1): satir, and lighter than typed text. */
-.ui-search-input::placeholder { color: var(--satir); font-weight: 500; opacity: 1; }
+/* On bant the placeholder may not be sis (5.9 : 1): satir, in the typed text's weight. */
+.ui-search-input::placeholder { color: var(--satir); font-weight: 600; opacity: 1; }
+/* A phone 320 wide: the placeholder narrows rather than being cut. */
+@media (max-width: 359px) { .ui-search-input::placeholder { font-stretch: condensed; } }
 .ui-search-input::-webkit-search-decoration,
 .ui-search-input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 .ui-search-input:focus-visible { outline: 0; }
@@ -147,6 +152,7 @@
 /* --- list rows (6.14): at least 64 high ------------------------------------------------------- */
 /* A section head (19 / 24, 800): 22 above, 8 below. */
 .ui-head { margin: 22px 0 8px; font-size: 19px; line-height: 24px; font-weight: 800; color: var(--fildisi); }
+.ui-head--first { margin-top: 4px; }
 .ui-note { padding: 14px 0; font-size: 15px; line-height: 22px; font-weight: 500; color: var(--sis); }
 
 .ui-row { border-bottom: 1px solid var(--bant); }
@@ -184,10 +190,21 @@
 .ui-fav svg { margin-right: 10px; flex: none; }
 
 /* Groups and countries: the way into a list. */
-.ui-group { display: flex; align-items: center; width: 100%; min-height: 56px; text-align: left; }
+.ui-group { display: flex; align-items: center; width: 100%; min-height: 58px; text-align: left; }
 .ui-group-name { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; font-size: 18px; line-height: 23px; font-weight: 600; color: var(--satir); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ui-group-count { flex: none; margin-left: 12px; font-size: 15px; line-height: 20px; font-weight: 500; color: var(--sis); }
 .ui-group-go { flex: none; margin: 0 13px 0 8px; color: var(--sis); }
+
+/* --- an event of the day (SPEC 4.3, 5) ---------------------------------------------------------- */
+/* Its actions: outline buttons 8 apart, or the lamp and where it is on. */
+.ui-event-acts { display: flex; flex-wrap: wrap; align-items: center; }
+.ui-event-acts .ui-btn { margin-right: 8px; }
+.ui-event-acts .ui-btn:last-child { margin-right: 0; }
+/* Found by search: full width, text at x 28; the name, the sub-line, then the actions 10 below. */
+.ui-found { padding: 12px 12px 12px 28px; border-bottom: 1px solid var(--bant); }
+.ui-found-name { font-size: 18px; line-height: 24px; font-weight: 700; color: var(--fildisi); }
+.ui-found-sub { margin-top: 2px; font-size: 15px; line-height: 20px; font-weight: 500; color: var(--sis); }
+.ui-found-acts { margin-top: 10px; }
 
 /* --- transport keys (SPEC 6.1, 6.4): fixed at the bottom of the player and the Kumanda layer, 103
    + home high (top 707 on the 844 phone): padding 14 10 (home + 8), faces 70 x 56 on bant, the label

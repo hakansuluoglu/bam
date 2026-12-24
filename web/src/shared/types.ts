@@ -219,6 +219,65 @@ export interface SearchResult {
   series: Series[]
 }
 
+// --- Bugün: the day's sports events (GET /api/today, docs/api.md) ---------------------------
+
+export type TodayState = 'live' | 'soon' | 'later' | 'tomorrow' | 'done'
+
+export interface TodayChannel {
+  channelId: string
+  name: string
+  /** 'guide': the provider's guide names the event on this channel. 'likely': the rights table does. */
+  certainty: 'guide' | 'likely'
+}
+
+export interface TodayEvent {
+  id: string
+  kind: 'match' | 'race' | 'tennis' | 'other'
+  competition: { key: string; name: string } | null
+  /** A race, a tennis match without a pair, or an event of a multi-sport channel. */
+  title: string | null
+  sides: { home: string; away: string } | null
+  round: string | null
+  /** ms */
+  start: number
+  stop: number
+  state: TodayState
+  /** Starts between 00:00 and 06:00: "gece" goes with the time. */
+  night: boolean
+  liveMark: 'live' | 'replay' | 'none'
+  channels: TodayChannel[]
+  /** Rights holders that are not channels in the household's list. */
+  notInList: string[]
+  /** The channel someone in the house picked for this event. */
+  chosen: { channelId: string; name: string } | null
+  replay: { start: number; channelId: string; name: string } | null
+  /** Always null until a score service is chosen. */
+  score: null
+}
+
+export interface TodayView {
+  /** The Bugün day (06:00 to 06:00 Istanbul time), named by the date it starts on. */
+  day: string
+  now: number
+  tomorrowDate: string
+  events: TodayEvent[]
+  guide: {
+    available: boolean
+    fetchedAt: number | null
+    error: string | null
+    from: number | null
+    to: number | null
+    holes: Array<{ channelId: string; name: string; from: string; to: string }>
+  }
+  scores: null
+}
+
+/** Someone picked a channel for an event (POST /api/today/<id>/channel). */
+export interface TodayChoiceEvent {
+  id: string
+  chosen: { channelId: string; name: string } | null
+}
+
 export interface ContinueItem {
   kind: 'movie' | 'episode'
   id: string
@@ -431,6 +490,7 @@ export interface ServerEvents {
   favorites: FavoriteEvent
   catalog: Counts
   taken: TakenEvent
+  today: TodayChoiceEvent
 }
 
 // --- the television app -----------------------------------------------------------------

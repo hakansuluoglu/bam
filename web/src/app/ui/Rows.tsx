@@ -1,11 +1,12 @@
-// Rows of the phone and desktop lists (DESIGN.md 6.14): 60 high, a 1 px bant rule under each, the
-// name and a sub-line at the left, the action at the right. Tapping a name plays it here (a series
-// opens, since an episode has to be chosen first); "TV'de aç" plays on the television. Rows carry
+// Rows of the phone and desktop lists (DESIGN.md 6.14): at least 64 high, a 1 px bant rule under
+// each, the name and a sub-line at the left, the action at the right. Tapping a name plays it here (a
+// series opens, since an episode has to be chosen first); "TV'de aç" plays on the television. The row
+// of what is on air says so where the button would be: "Telefonda açık" or "TV'de açık". Rows carry
 // no mark (6.3: the mark is for the plate).
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { versionCountOrSingle, versionFacts } from '../../shared/format'
 import type { Channel, Group, Movie, Series } from '../../shared/types'
-import { nav, playChannelHere, playMovieHere, selfPlace, session, toggleFavorite, useFavorite } from '../core'
+import { nav, playChannelHere, playMovieHere, selfPlace, session, toggleFavorite, useFavorite, useNowNext } from '../core'
 import { TvButton } from './Button'
 import { useFitStep } from './fit'
 import { ChevronDownGlyph, ChevronRightGlyph, StarGlyph } from './glyphs'
@@ -13,10 +14,10 @@ import './ui.css'
 
 const join = (parts: Array<string | null | undefined | false>) => parts.filter(Boolean).join(', ')
 
-/** A section of a list: "Favoriler", "Son izlenenler", "Gruplar". */
-export function ListHead({ children, id }: { children: ReactNode; id?: string }) {
+/** A section of a list: "Favoriler", "Son izlenenler", "Gruplar". `first`: the first on its page, 4 under what is above it. */
+export function ListHead({ children, id, first = false }: { children: ReactNode; id?: string; first?: boolean }) {
   return (
-    <h2 className="ui-head" id={id}>
+    <h2 className={first ? 'ui-head ui-head--first' : 'ui-head'} id={id}>
       {children}
     </h2>
   )
@@ -43,13 +44,19 @@ export interface ChannelRowProps {
   groupId?: string
   /** A version the person named (search for "trt 1 4k"): both actions open that one. */
   variantId?: number
+  /**
+   * The sub-line says what is on now (Kanallar's favourites): `onNow`, the day's event on this
+   * channel, else what the guide has, else the usual line.
+   */
+  guide?: boolean
+  onNow?: string
 }
 
 /**
  * A channel: tap the name to play it here, "TV'de aç" for the television, the chevron for its
  * versions with their measured figures and the favourite switch.
  */
-export function ChannelRow({ channel, groupId, variantId }: ChannelRowProps) {
+export function ChannelRow({ channel, groupId, variantId, guide = false, onNow }: ChannelRowProps) {
   const [open, setOpen] = useState(false)
   const named = variantId === undefined ? null : channel.variants.filter((v) => v.id === variantId)[0] ?? null
   // Inside a country's own list its name would only repeat on every row.
@@ -66,7 +73,7 @@ export function ChannelRow({ channel, groupId, variantId }: ChannelRowProps) {
           onClick={() => playChannelHere(channel, named ? { variantId: named.id, groupId } : { groupId })}
         >
           <RowName text={channel.name} />
-          <span className="ui-row-sub">{sub}</span>
+          {guide && !onNow ? <GuideSub variantId={channel.preferred} otherwise={sub} /> : <span className="ui-row-sub">{onNow || sub}</span>}
         </button>
         <button
           type="button"
@@ -78,11 +85,17 @@ export function ChannelRow({ channel, groupId, variantId }: ChannelRowProps) {
           <ChevronDownGlyph className={open ? 'ui-row-chev ui-row-chev--open' : 'ui-row-chev'} />
         </button>
         {/* A named version is only "on the television" when that very version is. */}
-        <TvButton target={named ? { channel, variantId: named.id } : { channel }} exact={!!named} />
+        <TvButton target={named ? { channel, variantId: named.id } : { channel }} exact={!!named} here />
       </div>
       {open ? <ChannelPanel channel={channel} groupId={groupId} /> : null}
     </div>
   )
+}
+
+/** The sub-line from the guide: what is on now, else `otherwise` (most channels have no guide). */
+function GuideSub({ variantId, otherwise }: { variantId: number; otherwise: string }) {
+  const { now } = useNowNext(variantId)
+  return <span className="ui-row-sub">{now ? now.title : otherwise}</span>
 }
 
 /** Under an opened row, on bant: every version with what it really is, then the favourite switch. */
@@ -111,7 +124,7 @@ function ChannelPanel({ channel, groupId }: { channel: Channel; groupId?: string
             <span className="ui-ver-label">{variant.label}</span>
             <VersionFacts variant={variant} />
           </button>
-          <TvButton target={{ channel, variantId: variant.id, remember: true }} exact />
+          <TvButton target={{ channel, variantId: variant.id, remember: true }} exact here />
         </div>
       ))}
       <button type="button" className="ui-fav" aria-pressed={favorite} onClick={() => void toggleFavorite(channel)}>
@@ -147,7 +160,7 @@ export function MovieRow({ movie }: { movie: Movie }) {
           <RowName text={movie.name} />
           <span className="ui-row-sub">{join(['Film', movie.year])}</span>
         </button>
-        <TvButton target={{ movie }} />
+        <TvButton target={{ movie }} here />
       </div>
     </div>
   )
@@ -188,25 +201,28 @@ export function GroupRow({ name, meta, onClick, onAir = false }: { name: string;
 
 export interface GroupListProps {
   groups: Group[]
-  /** Called with a group id, or "favorites", "recent", "abroad". */
+  /** Called with a group id, or "recent", "abroad". */
   onPick: (groupId: string) => void
-  /** Favoriler and Son izlenenler first (the Kanallar list). */
+  /** Son izlenenler first (Kanallar, whose favourites are drawn above the groups). */
   pinned?: boolean
   /** The countries behind "Yurt dışı" instead of the groups. */
   abroad?: boolean
+  /** Groups holding the channel on air in the house: they carry the lamp. */
+  onAir?: string[]
 }
 
 /**
  * The live groups in the server's order (docs/api.md): home groups, then every country folded into
  * one "Yurt dışı" entry, then the adult group when the household shows it.
  */
-export function GroupList({ groups, onPick, pinned = false, abroad = false }: GroupListProps) {
+export function GroupList({ groups, onPick, pinned = false, abroad = false, onAir = [] }: GroupListProps) {
   const channels = (n: number) => `${n} kanal`
+  const lit = (g: Group) => onAir.indexOf(g.id) >= 0
   if (abroad) {
     return (
       <>
         {groups.filter((g) => g.abroad).map((g) => (
-          <GroupRow key={g.id} name={g.name} meta={channels(g.count)} onClick={() => onPick(g.id)} />
+          <GroupRow key={g.id} name={g.name} meta={channels(g.count)} onClick={() => onPick(g.id)} onAir={lit(g)} />
         ))}
       </>
     )
@@ -216,14 +232,13 @@ export function GroupList({ groups, onPick, pinned = false, abroad = false }: Gr
   const hidden = groups.filter((g) => g.hidden && !g.abroad)
   return (
     <>
-      {pinned ? <GroupRow name="Favoriler" onClick={() => onPick('favorites')} /> : null}
       {pinned ? <GroupRow name="Son izlenenler" onClick={() => onPick('recent')} /> : null}
       {home.map((g) => (
-        <GroupRow key={g.id} name={g.name} meta={channels(g.count)} onClick={() => onPick(g.id)} />
+        <GroupRow key={g.id} name={g.name} meta={channels(g.count)} onClick={() => onPick(g.id)} onAir={lit(g)} />
       ))}
-      {countries.length ? <GroupRow name="Yurt dışı" meta={`${countries.length} ülke`} onClick={() => onPick('abroad')} /> : null}
+      {countries.length ? <GroupRow name="Yurt dışı" meta={`${countries.length} ülke`} onClick={() => onPick('abroad')} onAir={countries.some(lit)} /> : null}
       {hidden.map((g) => (
-        <GroupRow key={g.id} name={g.name} meta={channels(g.count)} onClick={() => onPick(g.id)} />
+        <GroupRow key={g.id} name={g.name} meta={channels(g.count)} onClick={() => onPick(g.id)} onAir={lit(g)} />
       ))}
     </>
   )

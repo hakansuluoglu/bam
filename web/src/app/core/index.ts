@@ -37,6 +37,9 @@ export { toast, toastStore, type ToastState } from './toast'
 export { words, placeOf, selfPlace, itemTitle, capitalised } from './words'
 export { useFontsReady } from './fonts'
 export { useNowNext, nowNextOf, type NowNext } from './guide'
+export {
+  useToday, todayStore, findEvents, foldText, eventName, eventLine, eventChannel, eventOn, eventChannelWords, eventSub, useChannelOf, type TodayState,
+} from './today'
 
 export function useRoute(): AppRoute {
   useSyncExternalStore(router.subscribe, router.entry)

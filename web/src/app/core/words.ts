@@ -42,11 +42,14 @@ export const words = {
   sendToTv: "TV'ye gönder",
   /** The TV button while the television is being asked. */
   opening: 'Açılıyor',
-  searchPlaceholder: 'Kanal, film ya da dizi ara',
+  /** Kanallar's search field (SPEC 5): teams too, from the day's events. */
+  searchPlaceholder: 'Takım, kanal, film ya da dizi ara',
   clearSearch: 'Aramayı temizle',
   retry: 'Yeniden dene',
   version: (label: string) => `Sürüm: ${label}`,
   takeHere: (kind: DeviceKind) => (kind === 'phone' ? 'Telefona al' : env.ipad ? "iPad'e al" : 'Bilgisayara al'),
+  /** Plays it on this screen: "Telefonda aç", "iPad'de aç", "Bilgisayarda aç". */
+  openHere: (kind: DeviceKind) => (kind === 'phone' ? 'Telefonda aç' : env.ipad ? "iPad'de aç" : 'Bilgisayarda aç'),
   /** The plate's where line: "Televizyonda açık", "Bu telefonda açık". */
   whereOnAir: (device: Pick<Device, 'name' | 'kind'>, here: boolean, selfKind: DeviceKind, status: string) => {
     const place = here ? selfPlace(selfKind) : placeOf(device)
@@ -124,7 +127,10 @@ export const words = {
   /** A control key whose command found nobody listening. */
   controlLost: (device: Pick<Device, 'name' | 'kind'> | null) =>
     device && device.kind !== 'tv' ? 'Komut o ekrana ulaşmadı' : 'Televizyona ulaşılamadı',
+  /** Under the search results. */
   searchHint: (selfKind: DeviceKind) =>
     `Ada dokunursan ${selfPlace(selfKind)} açılır. "TV'de aç" televizyona yollar.`,
+  /** Under Kanallar's favourites. */
+  channelsHint: (selfKind: DeviceKind) => `Ada dokunursan ${selfPlace(selfKind)} açılır.`,
   noResults: (query: string) => `"${query}" için sonuç yok`,
 }

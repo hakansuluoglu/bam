@@ -231,7 +231,7 @@ run('dock: one media element moves between the player and the strip, same stream
   await toSearch(page)
   await page.click('.ui-search-input')
   await page.keyboard.type(film.name, { delay: 30 })
-  const filmRow = `.search:not([aria-busy]) .ui-row[data-key="movie:${film.id}"] .ui-row-main`
+  const filmRow = `.live-search:not([aria-busy]) .ui-row[data-key="movie:${film.id}"] .ui-row-main`
   await page.waitForSelector(filmRow, { timeout: 15000 })
   await page.locator(filmRow).first().click()
   await page.waitForSelector('.player--stack', { timeout: 20000 })

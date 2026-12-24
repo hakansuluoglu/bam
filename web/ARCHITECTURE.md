@@ -71,7 +71,7 @@ web/
   src/app/main.tsx           phone and desktop entry
   src/app/core/              phone/desktop shell: runtime, router, boot, contracts, App, install
   src/app/player/            phone/desktop player (native HLS on Apple, hls.js elsewhere)
-  src/app/screens/<screen>/  today, live, remote, search, films, series, player, setup, settings
+  src/app/screens/<screen>/  today, live (Kanallar and its search), remote, films, series, player, setup, settings
 ```
 
 Import rules: a screen imports only from its shell
@@ -297,16 +297,32 @@ Single instances and hooks: `session`, `player`, `nav`, `video` (the page's one
   `today`, `live`, `search`, `films`, `series`, `player`, `setup`, `settings`, `remote` with
   `AppScreenParams` (strings, kept in the address). The app opens on `today` (Bugün, `/`); a path the
   router does not know, an old link included, opens Bugün too. Tabs: Bugün, Kanallar, Filmler,
-  Diziler; a screen with no tab of its own (Ayarlar, search) keeps the tab it was opened from
-  marked. `player`, `setup` and `remote` (the Kumanda layer) get no shell frame. The header is the wordmark and a 48 x 48 Ayarlar
+  Diziler; search is Kanallar's (its tab stays marked), and a screen with no tab of its own
+  (Ayarlar) keeps the tab it was opened from marked. `player`, `setup` and `remote` (the Kumanda layer) get no shell frame. The header is the wordmark and a 48 x 48 Ayarlar
   button; Ayarlar draws its own top (Geri and the title) instead. `setup` takes `adim` (`baglanti` |
   `televizyon`) to open on one step from settings.
 - **Bugün** (`TodayScreen`): the place of the day's events (`[data-slot="today-events"]`, empty
   until the events are drawn) and the first four favourite channels.
-- **Search sits on top of Kanallar**: `/kanallar` without a group and `/ara?q=` (SearchScreen:
-  results) share the field (`SearchTop`), which the shell draws itself and keeps mounted across
-  both, so it keeps its focus (an iPhone its keyboard). Focusing the field pushes `/ara`, typing
-  replaces `q`, leaving it empty and unfocused goes back up to `/kanallar`.
+- **Kanallar and its search** (`LiveScreen`, `screens/live/`, SPEC 5): `/kanallar` without a group
+  and `/ara?q=` are one screen. The shell draws the field (`SearchTop`) and keeps it mounted across
+  both, and the screen under it too (one React key, `live`, shared with the group pages), so the
+  field keeps its focus (an iPhone its keyboard) and nothing under it reloads. Focusing the field pushes `/ara`, typing replaces
+  `q`, leaving it empty and unfocused goes back up to `/kanallar`. Under two characters: Favoriler
+  (the household's order; the sub-line is the live event on that channel, else the guide's now,
+  `ChannelRow guide onNow`), the hint, then Gruplar (`GroupList pinned onAir`: "Son izlenenler"
+  first, the lamp on the group of the channel on air). From two on, `SearchResults`
+  (`screens/live/search.tsx`): Maçlar (`findEvents` over `useToday()`, drawn as `FoundEvent`), then
+  Kanallar, Filmler, Diziler from `/api/search` (asked 90 ms after the last keystroke), then the
+  hint; `.live-search` carries `aria-busy` until both have answered. A group's page
+  (`?group=`) is the plain list with its back arrow.
+- **The day's events** (`core/today.ts`): `useToday()` keeps one `/api/today` answer for the app,
+  asks again when it is a minute old or the catalogue changed, and patches `chosen` from the `today`
+  server event. `findEvents(events, text)` matches folded word prefixes (two letters at least) of
+  the sides and the title; there is no table of short club names. `eventName`, `eventLine`,
+  `eventSub` ("{lig}, canlı|20:00|gece 02:30|yarın 13:00, {kanal}"; a finished one "{lig}, bitti.
+  Tekrarı 23:00, {kanal}."), `eventChannelWords`, `eventChannel` (the household's pick, else the
+  guide's channel; none for a guess), `eventOn`. `useChannelOf(id)` reads a channel ahead of the tap
+  (kept 5 minutes), so a start on an iPhone happens inside the tap.
 - **The on-air strip** (`OnAirStrip`, `screens/player/strip.tsx`, SPEC 2): above the tab bar on
   every page with tabs whenever something is on air, nothing otherwise. `stripKindOf(snapshot,
   onAir)` picks it: this device's own run first (starting, playing, buffering or failed here), else
@@ -345,9 +361,11 @@ Single instances and hooks: `session`, `player`, `nav`, `video` (the page's one
   television (all three false) "Bam televizyondan silinmiş; yeniden kur." (outcome `failed`, nothing
   waits), failed the server's sentence. A second tap on the same thing returns the same promise. Resolves to
   `{ outcome: 'delivered'|'launched'|'needsLaunch'|'failed', message, response, error }`.
-  Draw it with `<TvButton target={...} exact?>`: "TV'de aç", "Açılıyor" while asked, lamp + "TV'de
+  Draw it with `<TvButton target={...} exact? here?>`: "TV'de aç", "Açılıyor" while asked, lamp + "TV'de
   açık" once the television reports it, or, in a hand-over from this device, once the hand-over
-  ends (`exact`: only for that version). `useTvSend()` is the last
+  ends (`exact`: only for that version). `here` (every list row): while this device plays the
+  target, lamp + "Telefonda açık" (`OnHere`, class `ui-onhere`) stands in its place; the player's
+  "TV'ye gönder" sends it on. `useTvSend()` is the last
   send's phase; `useTv()`, `useTvItem()`, `useTvItemKey()` say what the television has on.
 - **Playing here**: `playChannelHere(channel, options?)`, `playMovieHere(movie, position?)`,
   `playEpisodeHere(episode, series, season, position?)` start on this device and open the player.
@@ -369,6 +387,7 @@ Single instances and hooks: `session`, `player`, `nav`, `video` (the page's one
   shows that state itself.
 - **Copy**: `words` (phone sentences more than one screen says: `placeOf(device)` "televizyonda" /
   "Salon TV ekranında", the plate's lines, `takeHere(kind)` "Telefona al" / "Bilgisayara al",
+  `openHere(kind)` "Telefonda aç" / "Bilgisayarda aç", `searchPlaceholder`, `channelsHint`,
   `searchHint`, `noResults`), `itemTitle(item)` ("BeIN Spor 1 RAW").
 - **Player** (`AppPlayerApi` = the same `PlayerApi`, in `src/app/player/index.ts`):
   plays on this device only. The shell reports its state on every change and at every `hello`.
@@ -386,11 +405,16 @@ Single instances and hooks: `session`, `player`, `nav`, `video` (the page's one
   assets), the manifest is made at start by `core/install.ts`.
 
 Kit (`src/app/ui`, class prefix `ui-`): `Button { kind: solid|outline|line, busy?, disabled? }`,
-`TvButton`, `OnTv`, `Lamp { socket? }`, `ChannelMark { name, logo? }` (72 x 72),
-`SearchField`, `ChannelRow { channel, groupId?, variantId? }` (name plays here, chevron opens the
-versions with their measured figures and the favourite switch), `MovieRow { movie }` (name plays
+`TvButton`, `OnTv`, `OnHere`, `Lamp { socket? }`, `ChannelMark { name, logo? }` (72 x 72),
+`SearchField`, `ChannelRow { channel, groupId?, variantId?, guide?, onNow? }` (name plays here, chevron opens the
+versions with their measured figures and the favourite switch; `guide`: the guide's now as the
+sub-line, `onNow`: that line given), `EventActions { event }` (an event's buttons, SPEC 4.3:
+"Telefonda aç" and "TV'de aç" for a live one on a sure channel, "TV'de aç" for one starting soon,
+lamp + "Telefonda açık" / "TV'de açık" when on air, none for a guessed channel or a later one),
+`FoundEvent { event }` (a match in the search results: name, sub-line, actions), `MovieRow { movie }` (name plays
 here, DESIGN 6.14; the Filmler tab's own rows open the film page), `SeriesRow { series }`, `GroupRow { name, meta?, onClick }`, `GroupList { groups, onPick, pinned?,
-abroad? }` (countries folded behind "Yurt dışı"), `ListHead`, `ListNote`, `VersionFacts { variant }`,
+abroad?, onAir? }` (countries folded behind "Yurt dışı"; `pinned`: "Son izlenenler" first; `onAir`: group ids
+that carry the lamp), `ListHead { first? }`, `ListNote`, `VersionFacts { variant }`,
 `Sheet { open, onClose, title, close? }`, `BandSentence { text, action? }`, `SearchTop`,
 `Keys { label, idle? }` with `Key { label, onPress, enabled? }` and `KeyPair` (the key row under the
 thumb), `Minimize` ("Küçült"), `VersionSheet` ("Yenile" first, then the versions), `NowNext {
@@ -405,7 +429,7 @@ class starts with the prefix of the part that owns it:
 | Build | Prefixes |
 |---|---|
 | TV | shell `tv-`; kit `band`, `plate`, `drum`, `hdr`, `hint`, `cap`, `mark`, `lamp`, `toast` (new kit parts `ui-`); screens `live-`, `player-`, `films-`, `series-`, `search-`, `settings-`, `setup-` |
-| Phone/desktop | shell `app-`; kit `ui-`; screens `home-`, `live-`, `search-`, `films-`, `series-`, `player-`, `setup-`, `settings-` |
+| Phone/desktop | shell `app-`; kit `ui-`; screens `today-`, `live-` (Kanallar and its search: `live-search`, `live-hint`, `live-pad`), `remote-` (the Kumanda layer), `film-` and `lib-` (Filmler and the shared library lists), `series-`, `player-` (the on-air strip: `strip-`), `setup-`, `settings-` |
 
 Tokens: `var(--kadran)` ... `var(--kehribar)`, `var(--ease-out)`, `var(--ease-in)`. TV type widths
 are families: `var(--font)`, `--font-semiexpanded`, `--font-expanded`, `--font-condensed`,

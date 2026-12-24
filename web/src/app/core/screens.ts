@@ -5,7 +5,6 @@ import { FilmsScreen } from '../screens/films'
 import { LiveScreen } from '../screens/live'
 import { PlayerScreen } from '../screens/player'
 import { RemoteScreen } from '../screens/remote'
-import { SearchScreen } from '../screens/search'
 import { SeriesScreen } from '../screens/series'
 import { SettingsScreen } from '../screens/settings'
 import { SetupScreen } from '../screens/setup'
@@ -15,7 +14,8 @@ import type { AppScreen, AppScreenProps } from './contracts'
 export const SCREENS: { [N in AppScreen]: ComponentType<AppScreenProps<N>> } = {
   today: TodayScreen,
   live: LiveScreen,
-  search: SearchScreen,
+  // Kanallar searching: the same screen, the results in place of its lists.
+  search: LiveScreen,
   films: FilmsScreen,
   series: SeriesScreen,
   player: PlayerScreen,

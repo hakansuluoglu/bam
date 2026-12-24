@@ -12,6 +12,7 @@ export type AppTab = 'today' | 'live' | 'films' | 'series'
 export interface AppScreenParams {
   today: Record<string, never>
   live: { group?: string }
+  /** Kanallar searching (`/ara`): the same screen as `live` without a group, the text in `q`. */
   search: { q?: string }
   films: { group?: string; film?: string }
   series: { group?: string; series?: string; season?: string }

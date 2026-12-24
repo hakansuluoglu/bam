@@ -14,7 +14,7 @@ async function search(page, text) {
   await page.fill('.ui-search-input', '')
   await page.keyboard.type(text, { delay: 40 })
   await page.waitForFunction(
-    (q) => new URLSearchParams(location.search).get('q') === q && !!document.querySelector('.search:not([aria-busy]) .ui-row[data-key^="live:"]'),
+    (q) => new URLSearchParams(location.search).get('q') === q && !!document.querySelector('.live-search:not([aria-busy]) .ui-row[data-key^="live:"]'),
     text,
     { timeout: 10000 },
   )
@@ -33,6 +33,12 @@ run('G4 the phone sends a search result to the television, switches its version 
 
   // --- search, "TV'de aç" ---
   await search(page, 'trt 1')
+  const place = await page.evaluate(() => ({
+    path: location.pathname,
+    tab: ((document.querySelector('.app-tab[aria-current="page"]') || {}).textContent || '').trim(),
+    placeholder: document.querySelector('.ui-searchbar .ui-search-input').placeholder,
+  }))
+  expect(place.path === '/ara' && place.tab === 'Kanallar' && place.placeholder === 'Takım, kanal, film ya da dizi ara', `the search is Kanallar's own field: /ara under the Kanallar tab, "${place.placeholder}" (${place.path}, ${place.tab})`)
   const first = page.locator('.ui-row[data-key^="live:"]').first()
   const key = await first.getAttribute('data-key')
   const channelId = key.slice('live:'.length)

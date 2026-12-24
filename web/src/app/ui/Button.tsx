@@ -1,6 +1,8 @@
 // Buttons of the phone and desktop app (DESIGN.md 6.11) and the lamp (5.2).
 import { useEffect, useState, type ReactNode } from 'react'
-import { handoverStore, itemKey, openOnTv, targetKey, targetVariant, useOffline, useStore, useTvItem, useTvSend, words, type TvTarget } from '../core'
+import {
+  handoverStore, itemKey, openOnTv, session, targetKey, targetVariant, useOffline, usePlayer, useStore, useTvItem, useTvSend, words, type TvTarget,
+} from '../core'
 import './ui.css'
 
 export interface ButtonProps {
@@ -46,6 +48,22 @@ export function OnTv() {
   )
 }
 
+/**
+ * Lamp + "Telefonda açık" ("Bilgisayarda açık", "iPad'de açık"): stands where the TV button would be,
+ * on the row of what this device plays (SPEC 5, DESIGN.md 6.14).
+ */
+export function OnHere() {
+  return (
+    <span className="ui-onhere">
+      <Lamp />
+      {words.stripHere(session.kind)}
+    </span>
+  )
+}
+
+/** This device's player states in which a row reads "Telefonda açık". */
+const PLAYING_HERE = ['starting', 'playing', 'buffering']
+
 /** Re-renders at `until` (ms), so a phase that ends with time is drawn as ended. */
 function useUntil(until: number): void {
   const [, tick] = useState(0)
@@ -65,16 +83,21 @@ function useUntil(until: number): void {
  * `exact`: a button for one version of a channel; it is "TV'de açık" only when the television has
  * that very version on. Without it a channel counts as on the television in any version.
  *
+ * `here`: a row of a list. While this device plays the target, the button gives way to lamp +
+ * "Telefonda açık" (the player's "TV'ye gönder" sends it on); while it is being handed to the
+ * television, "Açılıyor".
+ *
  * While the server is out of reach nobody knows what the television shows: no lamp (it means "on
  * air now" only), and a plain "TV'de aç" that does nothing until the server answers again.
  */
-export function TvButton({ target, exact = false, className }: { target: TvTarget; exact?: boolean; className?: string }) {
+export function TvButton({ target, exact = false, here = false, className }: { target: TvTarget; exact?: boolean; here?: boolean; className?: string }) {
   const key = targetKey(target)
   const variant = targetVariant(target)
   const tvItem = useTvItem()
   const sent = useTvSend()
   const handover = useStore(handoverStore)
   const offline = useOffline()
+  const snap = usePlayer()
   const mine = sent.key === key && (!exact || sent.variantId === variant)
   useUntil(mine && sent.phase === 'sent' ? sent.until : 0)
   if (offline) {
@@ -89,6 +112,9 @@ export function TvButton({ target, exact = false, className }: { target: TvTarge
   const handing = mine && handover.to === key
   if (!handing && tvItem && itemKey(tvItem) === key && (!exact || tvItem.variantId === variant)) return <OnTv />
   const opening = mine && (handing || sent.phase === 'sending' || (sent.phase === 'sent' && Date.now() < sent.until))
+  const playing =
+    here && !!snap.item && itemKey(snap.item) === key && (!exact || snap.item.variantId === variant) && PLAYING_HERE.indexOf(snap.state) >= 0 && !snap.paused
+  if (playing && !opening) return <OnHere />
   return (
     <button
       type="button"

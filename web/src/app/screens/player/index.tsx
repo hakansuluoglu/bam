@@ -34,7 +34,6 @@ const HIDE_AFTER_MS = 3000
 /** This screen as a device in a sentence ("Bu telefonda açık"). */
 const self = () => ({ name: '', kind: session.kind })
 const selfWord = () => (session.kind === 'phone' ? 'Telefon' : env.ipad ? 'iPad' : 'Bilgisayar')
-const openHere = () => (session.kind === 'phone' ? 'Telefonda aç' : env.ipad ? "iPad'de aç" : 'Bilgisayarda aç')
 
 /** The version that really plays: the relay names the entry it holds, which may be a fallback of the asked one. */
 function playingVariant(detail: ChannelDetail | null, asked: number | undefined): Variant | null {
@@ -583,7 +582,7 @@ function Hold({ item }: { item: PlayItem }) {
       sentence={other ? words.rule(other.device, false, session.kind) : undefined}
     >
       <Button kind="line" onClick={() => player.restart()}>
-        {openHere()}
+        {words.openHere(session.kind)}
       </Button>
       <Button kind="line" busy={busy} onClick={send}>
         {busy ? words.opening : words.tvOpen}

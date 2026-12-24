@@ -12,10 +12,12 @@ export function SearchGlyph({ size = 22, className }: GlyphProps) {
   )
 }
 
-export function ClearGlyph({ size = 20, className }: GlyphProps) {
+/** The search field's clear glyph (DESIGN.md 6.12): a disc in the text colour with a bant ×, on the bant field. */
+export function ClearGlyph({ size = 22, className }: GlyphProps) {
   return (
-    <svg className={className} width={size} height={size} viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M4 4l12 12M16 4L4 16" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+    <svg className={className} width={size} height={size} viewBox="0 0 22 22" aria-hidden="true">
+      <circle cx="11" cy="11" r="9" fill="currentColor" />
+      <path d="M7.5 7.5l7 7M14.5 7.5l-7 7" style={{ stroke: 'var(--bant)' }} strokeWidth="2.2" strokeLinecap="round" />
     </svg>
   )
 }

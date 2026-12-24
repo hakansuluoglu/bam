@@ -1,8 +1,9 @@
 // Gate "kumanda": the phone drives the television through the strip and the Kumanda layer (SPEC 2,
 // 6.4), every remote function the old Kumanda screen had.
-//   0. The phone plays a channel, leaves the player and taps the channel's "TV'de aç": a hand-over
-//      (SPEC 3.1). The strip says "TV'ye geçiyor" and the row "Açılıyor" until the television plays
-//      it; then the phone stops and the row reads "TV'de açık".
+//   0. The phone plays a channel and leaves the player: the channel's row reads "Telefonda açık" where
+//      its "TV'de aç" stood (SPEC 5). A tap on the strip opens the player again and its "TV'ye
+//      gönder" hands it over (SPEC 3.1): back in Kanallar the strip says "TV'ye geçiyor" and the row
+//      "Açılıyor" until the television plays it; then the phone stops and the row reads "TV'de açık".
 //   1. A channel on the television: the strip shows it with the television's mark and the zap pair;
 //      "Sonraki kanal" and "Önceki kanal" change the television's channel and back.
 //   2. A tap on the strip opens the layer: its plate names the channel on the television; the keys
@@ -65,14 +66,25 @@ run('kumanda: the strip and the Kumanda layer drive the television', async ({ ba
   await page.waitForFunction(() => document.getElementById('video').currentTime > 1.5, null, { timeout: 30000 })
   await page.locator('.ui-min').click()
   await page.waitForSelector('.strip.strip--here', { timeout: 5000 })
-  // Every frame from the tap on: what the strip says and what the row's button reads.
+  await page.waitForSelector(`${row} .ui-onhere`, { timeout: 5000 })
+  const hereRow = await page.$eval(row, (r) => ({ text: (r.querySelector('.ui-onhere') || {}).textContent || '', buttons: r.querySelectorAll('.ui-tvbtn').length }))
+  expect(hereRow.text === 'Telefonda açık' && hereRow.buttons === 0, `while the phone plays it, the channel's row reads "Telefonda açık" where "TV'de aç" stood (${JSON.stringify(hereRow)})`)
+  // Every frame from the tap on: what the strip says and what the row reads.
   await page.evaluate((selector) => {
     const seen = []
     window.__handover = seen
     const look = () => {
       const where = (document.querySelector('.strip--here .strip-where-text') || {}).textContent || null
       const r = document.querySelector(selector)
-      const button = !r ? 'none' : r.querySelector('.ui-ontv') ? 'on' : r.querySelector('.ui-tvbtn--opening') ? 'opening' : 'button'
+      const button = !r
+        ? 'none'
+        : r.querySelector('.ui-ontv')
+          ? 'on'
+          : r.querySelector('.ui-onhere')
+            ? 'here'
+            : r.querySelector('.ui-tvbtn--opening')
+              ? 'opening'
+              : 'button'
       const v = document.getElementById('video')
       const last = seen[seen.length - 1]
       const now = { where, button, playing: !!v.getAttribute('src') }
@@ -81,15 +93,18 @@ run('kumanda: the strip and the Kumanda layer drive the television', async ({ ba
     }
     requestAnimationFrame(look)
   }, row)
-  await page.locator(`${row} .ui-tvbtn`).click()
+  await page.locator('.strip--here .strip-body').click()
+  await page.waitForSelector('.player--stack', { timeout: 8000 })
+  await page.locator('.player-acts button', { hasText: "TV'ye gönder" }).click()
+  await page.waitForFunction(() => location.pathname === '/kanallar', null, { timeout: 15000 })
   await tvOn(tv, base, tvId, { id: channel.id, timeout: 40000, what: `the television playing ${channel.name}` })
   await page.waitForSelector('.strip.strip--tv', { timeout: 15000 })
   await page.waitForSelector(`${row} .ui-ontv`, { timeout: 8000 })
   const seen = await page.evaluate(() => window.__handover.slice())
   const sending = seen.filter((x) => x.where === "TV'ye geçiyor")
-  const early = sending.filter((x) => x.button === 'on')
+  const wrong = sending.filter((x) => x.button === 'on' || x.button === 'here')
   expect(sending.length > 0 && sending.every((x) => x.playing), `while it is handed over the strip says "TV'ye geçiyor" and the phone plays on (${sending.length} states)`)
-  expect(early.length === 0 && sending.some((x) => x.button === 'opening'), `and the row reads "Açılıyor", never "TV'de açık" before the hand-over ends (${JSON.stringify(seen.slice(0, 6))})`)
+  expect(wrong.length === 0 && sending.some((x) => x.button === 'opening'), `and the row reads "Açılıyor", never "TV'de açık" nor "Telefonda açık" before the hand-over ends (${JSON.stringify(seen.slice(0, 6))})`)
   const after = await page.evaluate(() => ({ src: document.getElementById('video').getAttribute('src'), body: document.body.className }))
   expect(after.src === null && after.body.indexOf('video-dock') < 0, 'once the television plays, the phone stops: the strip turns to the television, the row reads "TV\'de açık"')
 

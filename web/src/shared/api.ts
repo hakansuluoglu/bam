@@ -3,7 +3,7 @@ import { get, post, type RequestOptions } from './http'
 import type {
   CatalogKind, Channel, ChannelDetail, ControlRequest, ControlResponse, Device, Group, Home, ListQuery, Movie, Page,
   PlaybackState, PlayRequest, PlayResponse, Programme, RegisterResult, RelayStatus, SearchResult, Series, SeriesDetail,
-  ServerSettings, SourceResult, Status, StreamCheck, SyncResult, TvInfo, TvJob, TvScanResult, VodListQuery, DeviceKind,
+  ServerSettings, SourceResult, Status, StreamCheck, SyncResult, TodayView, TvInfo, TvJob, TvScanResult, VodListQuery, DeviceKind,
 } from './types'
 
 export const api = {
@@ -37,6 +37,10 @@ export const api = {
     post('/api/favorites', on === undefined ? { kind, id } : { kind, id, on }),
   setPreferred: (channelId: string, variantId: number): Promise<{ ok: true; channel: Channel }> =>
     post('/api/preferred', { channelId, variantId }),
+
+  // --- Bugün ---
+  /** Today's and tomorrow's sports events. The first request of a run waits for the provider's guide: allow a few seconds. */
+  today: (): Promise<TodayView> => get('/api/today', undefined, { timeout: 30000 }),
 
   // --- playing on a screen ---
   /** "Play this on that screen." Screens pass their device id as `from` (Session.play does it for you). */
