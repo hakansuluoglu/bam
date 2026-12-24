@@ -913,10 +913,20 @@ export function createApp(deps: AppDeps): Server {
     send(res, 200, { ...deps.tv.view(), addresses: addressesFor(req) })
   })
 
-  // "Was my stream taken over by another screen?" A screen asks this before any automatic retry.
+  // "Was my stream taken over by another screen?" A screen asks this before any automatic retry. Each live
+  // stream held says how many viewers it has besides the requests of `s` and of `also` (an earlier token of
+  // the same screen, whose request may still be open here after a cut) and this server's own readers.
   on('GET', /^\/api\/stream\/check$/, (_req, res, url) => {
-    const state = relay.taken((url.searchParams.get('s') ?? '').slice(0, 64))
-    send(res, 200, { taken: state.taken, holding: state.holding.map(describeKey).filter(Boolean) })
+    const token = (url.searchParams.get('s') ?? '').slice(0, 64)
+    const mine = [token, (url.searchParams.get('also') ?? '').slice(0, 64)]
+    const state = relay.taken(token)
+    const holding = state.holding.map((key) => {
+      const described = describeKey(key)
+      if (!described) return null
+      const others = relay.viewersOf(key, mine)
+      return others === null ? described : { ...described, others }
+    }).filter(Boolean)
+    send(res, 200, { taken: state.taken, holding })
   })
 
   on('GET', /^\/api\/relay\/status$/, (_req, res) => {

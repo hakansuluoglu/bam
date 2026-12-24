@@ -463,3 +463,33 @@ test('the walking screen\'s own HLS start being prepared does not hold its walk 
     await h.done()
   }
 })
+
+test('stream/check counts the viewers of a held version besides the asking screen\'s own tokens', async () => {
+  const t = await setup()
+  try {
+    // A television's request from before a cut, still open here (its earlier token), another screen, and a
+    // player without a token, all on version 41.
+    const old = request(`${t.bam.base}/live/c/${t.channel}.ts?prefer=41&s=tv-c1`)
+    await until('the earlier request to watch', () => old.s.bytes > 0)
+    const other = request(`${t.bam.base}/live/c/${t.channel}.ts?prefer=41&s=phone-c1`)
+    await until('the other screen to watch', () => other.s.bytes > 0)
+    const vlc = request(`${t.bam.base}/live/c/${t.channel}.ts?prefer=41`)
+    await until('the player without a token to watch', () => vlc.s.bytes > 0)
+    const held = async (query: string) => {
+      const body = (await fetch(`${t.bam.base}/api/stream/check?${query}`).then((r) => r.json())) as { holding: Array<{ entryId?: number; others?: number }> }
+      return body.holding.find((h) => h.entryId === 41)
+    }
+    // The television asks with its new token and the earlier one: only the other two count.
+    assert.equal((await held('s=tv-c2&also=tv-c1'))?.others, 2)
+    assert.equal((await held('s=tv-c2'))?.others, 3)
+    assert.equal((await held('s=phone-c1&also=tv-c1'))?.others, 1)
+    await other.stop()
+    await vlc.stop()
+    await until('only the earlier request on 41', () => viewersOf(t.bam, 41) === 1)
+    assert.equal((await held('s=tv-c2&also=tv-c1'))?.others, 0, 'the screen\'s own request still open here is nobody else')
+    assert.equal((await held('s=tv-c2'))?.others, 1)
+    await old.stop()
+  } finally {
+    await t.done()
+  }
+})

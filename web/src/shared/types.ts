@@ -280,7 +280,16 @@ export interface StreamRef {
 export interface StreamCheck {
   /** true: another screen took the connection; do not retry. */
   taken: boolean
-  holding: StreamRef[]
+  holding: HeldStream[]
+}
+
+/** What holds the connection, as `stream/check` names it. */
+export interface HeldStream extends StreamRef {
+  /**
+   * A live stream that runs: its viewers attached now other than the requests of the tokens asked about
+   * (`s` and `also`) and the server's own readers (the packager); absent when the server does not say.
+   */
+  others?: number
 }
 
 export interface PlayRequest {

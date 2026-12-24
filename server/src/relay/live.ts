@@ -267,10 +267,11 @@ export class LiveSession extends EventEmitter {
     }
   }
 
-  /** Viewers attached now other than the requests of `token` and this server's own readers. */
-  viewersBesides(token: string): number {
+  /** Viewers attached now other than the requests of `tokens` (one or more) and this server's own readers. */
+  viewersBesides(tokens: string | string[]): number {
+    const mine = typeof tokens === 'string' ? [tokens] : tokens
     let count = 0
-    for (const viewer of this.viewers) if (!viewer.reader && viewer.token !== token) count++
+    for (const viewer of this.viewers) if (!viewer.reader && (viewer.token === null || mine.indexOf(viewer.token) < 0)) count++
     return count
   }
 

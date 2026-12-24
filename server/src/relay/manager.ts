@@ -537,6 +537,17 @@ export class Relay {
     }
   }
 
+  /**
+   * Viewers of the live stream `key` ("live:<entry>") attached now other than the requests of `tokens` and
+   * this server's own readers (the packager): another screen's player, VLC and the like. null when that
+   * stream does not run. A screen asks with its tokens, so its own requests still open here are left out.
+   */
+  viewersOf(key: string, tokens: string[]): number | null {
+    if (!key.startsWith('live:')) return null
+    const session = this.sessions.get(Number(key.slice(5)))
+    return session && session.active ? session.viewersBesides(tokens.filter((t) => t !== '')) : null
+  }
+
   /** The address this server reads entry `entryId` from itself (packager, probes): a viewer that is nobody watching. */
   readerUrl(entryId: number): string {
     return `${this.deps.selfBase()}/live/e/${entryId}.ts?reader=${this.readerKey}`

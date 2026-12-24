@@ -200,7 +200,10 @@ person wins, and an automatic retry never does.** The server enforces it; a scre
 4. Before any automatic retry a player can ask `GET /api/stream/check?s=<token>` →
    `{ "taken": false, "holding": [ { "kind": "live", "id": "trt-1", "entryId": 100001, "name": "TRT 1" } ] }`.
    `taken: true` means: do not retry, show the state above. (A `<video>` element cannot read the
-   409 of its own request, so use this or the `taken` event.)
+   409 of its own request, so use this or the `taken` event.) A live stream in `holding` that runs
+   also carries `others`: how many viewers it has now besides the requests made with `s` and the
+   server's own packager (`"others": 1`). Add `&also=<token>`, an earlier token of the same screen
+   whose request may still be open at the server after a cut, to leave that one's requests out too.
 5. A stream can also end without any screen taking it: the provider stopped sending (a channel is
    given up after about 45 s without data), or nobody watched any more and the connection was closed
    (about 20 s after the last viewer; a film after 30 minutes unused). Its token then counts like a
@@ -234,15 +237,18 @@ person wins, and an automatic retry never does.** The server enforces it; a scre
    behind it (show the state of rule 3), an idle one is nobody. A packager unused for longer, the last
    report of a screen that is offline (a closed page and a locked phone look the same), or a report
    naming another version while no packager runs on this one is nobody, and never keeps the start
-   away. `GET /api/relay/status` counts viewers without saying whose they are, and this screen's own
-   request may still be open at the server after the cut: so on the very version this screen let go
-   of, and on a version this start was given and walked away from (it showed no picture of it), a
-   viewer does not count; a packager or a report there still does. Where the start walked away, the
-   server knows its token and refuses the next version's own address while anybody else watches
-   (rule 2): another screen there ends the start as it would without a cut, refused twice, the
-   television says it cannot play the channel, and that screen keeps it. On the version let go of, a
-   player with neither a packager nor a report (VLC and the like) cannot be told from this screen and
-   is pushed out by the start's own request. A play the server has seen, shown again after the
+   away. This screen's own request may still be open at the server after the cut, on what it let go
+   of and on a version this start was given and walked away from (it showed no picture of it). So
+   the start asks `stream/check` with its token and `also` set to the token of what it let go of,
+   and takes the viewers of a running version from `others` (rule 4): its own requests never count,
+   any other player does, VLC and the like included. A player on the version let go of is joined
+   like any other screen; one on a version this start walked away from keeps it away (the state of
+   rule 3), and so does one on the other channel it let go of, which keeps its stream. A server that
+   does not send `others` leaves only `GET /api/relay/status`, which counts viewers without saying
+   whose they are: then a viewer on what this screen let go of, or on a version this start walked
+   away from, does not count (a packager or a report there still does), and where the start walked
+   away the server, which knows its token, still refuses the next version's own address while
+   anybody else watches (rule 2). A play the server has seen, shown again after the
    television was hidden, joins whichever version of its channel runs when it can play it; a version
    it cannot play keeps it away (the state of rule 3) only while another screen is surely on it, and
    otherwise it asks for its own version and the server answers as in rule 2 (refused while a phone

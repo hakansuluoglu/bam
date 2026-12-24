@@ -42,7 +42,8 @@ export const api = {
   /** "Play this on that screen." Screens pass their device id as `from` (Session.play does it for you). */
   play: (body: PlayRequest): Promise<PlayResponse> => post('/api/play', body, { timeout: 20000 }),
   control: (body: ControlRequest): Promise<ControlResponse> => post('/api/control', body),
-  streamCheck: (token: string): Promise<StreamCheck> => get('/api/stream/check', { s: token }),
+  /** `also`: an earlier token of this screen whose request may still be open at the server; `others` leaves it out too. */
+  streamCheck: (token: string, also?: string): Promise<StreamCheck> => get('/api/stream/check', also ? { s: token, also } : { s: token }),
 
   // --- screens (devices) ---
   registerDevice: (body: { id?: string; kind: DeviceKind; name?: string }): Promise<RegisterResult> =>
