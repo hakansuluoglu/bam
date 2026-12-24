@@ -47,14 +47,18 @@
 //      receiving;
 //  13. as 1, while the server's side of the television's own request for the version let go of is still
 //      open after the cut (its token of the play it let go of): that is nobody else, and the version
-//      asked for plays, with the same token.
+//      asked for plays, with the same token;
+//  14. as 12 on another channel: the television plays another channel, which another screen's player (no
+//      packager, no report) watches too, and, cut off, is told to play this one: the server counts that
+//      player, so the television says "<other channel> başka ekranda açıldı" without asking for a stream,
+//      and the other screen keeps receiving.
 //
 //   node scripts/e2e/g-cut-version.mjs --url http://localhost:8880
 //
 // The cut aborts the television's stream requests and checks for 8 s while its event stream stays up
 // (as in gate cut-off, leg 4), so a command still reaches it. "Cannot play" is made in its browser as in
 // gate version-join: the server sees the very request from Node, the browser gets bytes that are no
-// video. The other screen of legs 3, 9 and 12 is a request from here with a token of this server's key, read from
+// video. The other screen of legs 3, 9, 12 and 14 is a request from here with a token of this server's key, read from
 // the television's token (leg 13's uses the television's own token); the screens of legs 6, 7 and 11 are records registered from here with a report,
 // those of legs 7 and 11 with their event stream held open; leg 11's phone fetches its playlist from here. The channel (three or more working versions, near the top of its group) is
 // picked at run time. Chrome plays MPEG-TS only through mpegts.js, which never runs on Chromium 53: no
@@ -601,6 +605,64 @@ async function mirrorLetGo(base, browser, pages, channel, versions, own) {
   await tv.context.close()
 }
 
+/**
+ * Leg 14: as 12 for another channel: the television plays `other` with another screen's player (no packager,
+ * no report) on it too, and, cut off, is told to play `channel`.
+ */
+async function mirrorOtherChannel(base, browser, pages, channel) {
+  await idleRelay(base)
+  const other = (await otherChannel(base, channel.id)).channel
+  const tv = await openTv(browser, base, { floor: false, name: 'tv let go other channel' })
+  pages.push(tv)
+  const c = await control(tv)
+  const id = await tvOnline(base, tv.page)
+  await playOn(base, id, { channelId: other.id })
+  const before = await until(() => playerState(tv.page), (s) => !!s && s.state === 'playing' && s.item === other.id, { what: `${other.id} playing`, timeout: 40000, every: 200 })
+  const key = String(before.value.token || '').split('.')[0]
+  const stays = new AbortController()
+  const res = await fetch(`${base}/live/c/${encodeURIComponent(other.id)}.ts?s=${key}.gate${Date.now().toString(36)}`, { signal: stays.signal })
+  const entry = res.headers.get('x-bam-entry')
+  let bytes = 0
+  const reading = (async () => {
+    try {
+      for await (const chunk of res.body) bytes += chunk.length
+    } catch {
+      // stopped
+    }
+  })()
+  try {
+    await waitFor(async () => bytes, (n) => n > 0, { what: 'the other screen to receive', timeout: 15000, every: 100 })
+    c.cut = true
+    const commandAt = Date.now()
+    await playOn(base, id, { channelId: channel.id, warm: false })
+    await until(() => playerState(tv.page), (s) => !!s && !!s.token && s.token !== before.value.token && s.item === channel.id, { what: 'the new start', timeout: 10000, every: 100 })
+    await tv.page.waitForTimeout(Math.max(0, commandAt + CUT_MS - Date.now()))
+    c.cut = false
+    const st = await relay(base)
+    expect(c.unanswered > 0 && res.status === 200 && !!entry && st.holding.length === 1 && st.holding[0] === `live:${entry}` && st.hls.length === 0,
+      `cut off, told to play ${channel.id} instead of ${other.id}: ${c.unanswered} checks unanswered; another screen with no packager and no report still watches ${other.id} (${res.status}, version ${entry}; held ${st.holding.join(', ') || 'nothing'})`)
+    const watch = watchRelay(base)
+    const from = c.asked.length
+    const end = await settle(tv.page, 'the television after the cut')
+    const since = c.asked.slice(from)
+    console.log(`  ..  television: ${end.seen}; its stream requests since: ${since.join(', ') || 'none'}`)
+    expect(end.s.state === 'taken' && end.s.row === `${other.name} başka ekranda açıldı` && since.length === 0,
+      `the server counts the other screen on ${other.id} besides this screen's requests: the television says "${end.s.row}" without asking for a stream (${end.s.state})`)
+    const bytesAtEnd = bytes
+    await tv.page.waitForTimeout(5000)
+    const watched = await watch.stop()
+    const moved = watched.samples.filter((x) => x.holding.length !== 1 || x.holding[0] !== `live:${entry}`)
+    expect(c.asked.length === from && bytes > bytesAtEnd && moved.length === 0,
+      `no stream request in 5 s more, the other screen keeps receiving (${bytes - bytesAtEnd} bytes) and the relay held its channel all along (other: ${moved.slice(0, 3).map((x) => x.holding.join('+') || 'none').join(', ') || 'none'})`)
+  } finally {
+    stays.abort()
+    await reading
+  }
+  await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: id } })
+  forgetCut(tv)
+  await tv.context.close()
+}
+
 async function legs(base, browser, pages) {
   const { group, channel } = await channelWithVersions(base)
   expect(!!channel, `a channel with ${channel && channel.variants.length} working versions (group "${group && group.name}")`)
@@ -794,6 +856,8 @@ async function legs(base, browser, pages) {
   // 12. and 13. A viewer on the version let go of: another screen's is joined, this screen's own is nobody.
   await mirrorLetGo(base, browser, pages, channel, versions, false)
   await mirrorLetGo(base, browser, pages, channel, versions, true)
+  // 14. Another screen's player on the other channel let go of keeps it.
+  await mirrorOtherChannel(base, browser, pages, channel)
   noConsoleErrors()
 }
 
