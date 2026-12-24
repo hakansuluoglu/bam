@@ -1257,10 +1257,14 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
         }))
         const ownKeys = reached ? [] : releasedKeys
         const own = (kind: string, id: string) => !reached && !!released && p.cutOff && released.kind === kind && String(released.id) === String(id)
+        // The very version of this channel this screen let go of, while no other screen came to it.
+        const ownVersion = !reached && !!released && p.cutOff && same(released.kind, released.id) && released.variantId !== undefined
+          ? String(released.variantId)
+          : null
         // Another screen is on this version of the channel: a packager on it, a viewer that is not what
         // this screen let go of itself, or another screen's report naming the channel in a state that may hold it.
         const someoneOn = (key: string) => packagers.some((h) => String(h.entryId) === key) ||
-          (!!status && status.live.some((s) => s.key === key && s.viewers > 0 && s.state !== 'closed' && ownKeys.indexOf(key) < 0)) ||
+          (!!status && status.live.some((s) => s.key === key && s.viewers > 0 && s.state !== 'closed' && key !== ownVersion)) ||
           state.devices.some((d) => {
             const item = d.state ? d.state.item : null
             return d.id !== me && !!item && !!d.state && d.state.status !== 'idle' && d.state.status !== 'error' && same(item.kind, item.id)
