@@ -29,8 +29,12 @@ async function ruleOn(browser, base, { name, agent, viewport, touch }) {
   const page = await context.newPage()
   watchPage(page, name)
   await page.goto(`${base}/`)
-  await page.waitForSelector('.ui-plate .ui-rule', { timeout: 20000 })
-  await page.waitForTimeout(1000)
+  // The plate names the film's rule once the television's report has reached the page; another
+  // line by then is read as it is, for the check to name it.
+  await page.waitForFunction(() => {
+    const r = document.querySelector('.ui-plate .ui-rule')
+    return !!r && / açılmıyor; televizyonda izleniyor\.$/.test((r.textContent || '').trim())
+  }, null, { timeout: 10000 }).catch(() => {})
   const rule = (await page.locator('.ui-plate .ui-rule').first().textContent()).trim()
   await context.close()
   return rule
