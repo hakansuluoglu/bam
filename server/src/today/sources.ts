@@ -5,7 +5,7 @@
 // the score to an event the guide already has and keeps a fixture the guide does not have as an
 // event of its own (its channel then likely, from the rights table, or unknown).
 import { type EventKind, words } from './competitions.ts'
-import { type Sides, sameSide, sideMayBe } from './events.ts'
+import { type Sides, sameSide, sideMayBe, sidesShareWord } from './events.ts'
 import { MINUTE } from './time.ts'
 
 /**
@@ -75,12 +75,15 @@ export interface Pair<G> {
 
 const anySame = (side: string, spellings: string[]) => spellings.some((name) => sameSide(side, name))
 const anyMayBe = (side: string, spellings: string[]) => spellings.some((name) => sideMayBe(side, name))
+const anyShared = (side: string, spellings: string[]) => spellings.some((name) => sidesShareWord(side, name))
 
 /**
- * How a guide's pair and a fixture agree: 2 when both sides are the same teams, 1 when one side is
- * and the other's name says nothing against it ("M. City" beside "Manchester City"), 0 otherwise: a
- * side that is clearly another team makes it another match, such as an old match of the same club
- * shown again while it plays. `swapped` says the guide has home and away the other way round.
+ * How a guide's pair and a fixture agree: 2 when both sides are the same teams; 1 when one side is
+ * and the other's name says nothing against it ("M. City" beside "Manchester City"), or when each
+ * side shares a word of its own with the fixture's ("Mavi Kuzeyspor – Güney FK" beside "Kuzey
+ * Belediye – Güneyspor": a sponsor, a town's full name); 0 otherwise. A side that is clearly another
+ * team makes it another match, such as an old match of the same club shown again while it plays.
+ * `swapped` says the guide has home and away the other way round.
  */
 function agree(guide: Sides, o: OutsideEvent): { sides: number; swapped: boolean } {
   const names = o.names ?? (o.sides ? { home: [o.sides.home], away: [o.sides.away] } : null)
@@ -89,6 +92,9 @@ function agree(guide: Sides, o: OutsideEvent): { sides: number; swapped: boolean
     const h = anySame(guide.home, home)
     const a = anySame(guide.away, away)
     if (h && a) return 2
+    const hNear = h || anyShared(guide.home, home)
+    const aNear = a || anyShared(guide.away, away)
+    if (hNear && aNear) return 1
     if (h) return anyMayBe(guide.away, away) ? 1 : 0
     if (a) return anyMayBe(guide.home, home) ? 1 : 0
     return 0
@@ -100,22 +106,24 @@ function agree(guide: Sides, o: OutsideEvent): { sides: number; swapped: boolean
 
 /**
  * A guide event that may be this fixture although the two could not be paired for certain: one side
- * is the same team (the other is written as some other name), or each side's name says nothing
- * against the fixture's ("M. United – M. City").
+ * is the same team or shares a word of its own with one of the fixture's sides (the other is
+ * written as some other name), or each side's name says nothing against the fixture's ("M. United –
+ * M. City").
  */
 function mayBeSame(guide: Sides, o: OutsideEvent): boolean {
   const names = o.names ?? (o.sides ? { home: [o.sides.home], away: [o.sides.away] } : null)
   if (!names) return false
   const all = [...names.home, ...names.away]
-  if (anySame(guide.home, all) || anySame(guide.away, all)) return true
+  if (anySame(guide.home, all) || anySame(guide.away, all) || anyShared(guide.home, all) || anyShared(guide.away, all)) return true
   return (anyMayBe(guide.home, names.home) && anyMayBe(guide.away, names.away)) || (anyMayBe(guide.home, names.away) && anyMayBe(guide.away, names.home))
 }
 
 /**
  * Pairs each outside event with the guide event it is. They start at most 15 minutes apart, and:
- *   - the guide names the same competition, one side is the same team and the other's name says
- *     nothing against it (a team plays one match of a competition at a time, so "M. City" need not
- *     be read as Manchester City); or
+ *   - the guide names the same competition, and either one side is the same team and the other's
+ *     name says nothing against it (a team plays one match of a competition at a time, so "M. City"
+ *     need not be read as Manchester City), or each side shares a word of its own with the
+ *     fixture's (a sponsor before the name, a town's full name); or
  *   - the guide names no competition and both sides are the same teams.
  * A guide that names another competition, or another season of it (`seasonOf` gives the fixture's),
  * never pairs. Sides may be written the other way round. An event without sides pairs by its title,

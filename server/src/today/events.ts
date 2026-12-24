@@ -486,6 +486,22 @@ export function sideMayBe(a: string, b: string): boolean {
   return short.every((w) => long.includes(w))
 }
 
+/**
+ * The two names share a word that tells a team from others ("Mavi Kuzeyspor" and "Kuzey Belediye":
+ * a sponsor before the name in one source, the town's full name in the other), "-spor" written or
+ * not, and the same women's, age-group and sport words. Two clubs of one town share such a word too
+ * ("Kuzey United", "Kuzey City" share none; "Real Kuzey", "Atletik Kuzey" do), so alone it proves
+ * nothing: for a caller that has the other side as well.
+ */
+export function sidesShareWord(a: string, b: string): boolean {
+  const x = identity(a)
+  const y = identity(b)
+  if (x.markers !== y.markers) return false
+  const own = (id: Identity) => id.core.filter((w) => !GENERIC_WORDS.has(w)).map((w) => (w.length >= 8 && w.endsWith('spor') ? w.slice(0, -4) : w)).filter((w) => w.length >= 4)
+  const other = own(y)
+  return own(x).some((w) => other.includes(w))
+}
+
 function sameTeam(x: Identity, y: Identity): boolean {
   if (x.markers !== y.markers || !x.joined || !y.joined) return false
   if (x.joined === y.joined) return true

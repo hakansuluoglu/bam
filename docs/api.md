@@ -348,8 +348,10 @@ Off unless the server is started with `SCORES` set (`SCORES=espn`, see below). T
   * a channel picked for it (`POST /api/today/<id>/channel`) is kept under that id, and is still
     the pick when a later guide lists the match.
 * A fixture is the guide's event when they start within 15 minutes of each other and
-  * the guide names the same competition, one side is the same team and the other's name says
-    nothing against it ("M. City" beside "Manchester City"); or
+  * the guide names the same competition, and either one side is the same team and the other's
+    name says nothing against it ("M. City" beside "Manchester City"), or each side shares a word
+    of its own with the fixture's (a sponsor before the name, a town's full name, "-spor" written
+    or not); or
   * the guide names no competition and both sides are the same teams.
 
   A guide that names another competition, or another season of it, never pairs, nor does an old
@@ -357,10 +359,12 @@ Off unless the server is started with `SCORES` set (`SCORES=espn`, see below). T
   service has (long, short, nickname).
 * A pairing that fails costs the score, never a second row: a fixture without a pair gets no row of
   its own when a guide event without a pair starts within the same 15 minutes, names no other
-  competition or season, and may be the same match by its names (one side is the same team, or
-  neither side's name says anything against it; a club's "-spor" written by one and left out by the
-  other says nothing against it). Known limit: when the guide and the service share no word for
-  either side (a nickname on one, the city on the other), the match is listed twice, once from each.
+  competition or season, and may be the same match by its names (one side is the same team or
+  shares a word of its own with one of the fixture's, or neither side's name says anything against
+  it). Known limits: when the guide and the service share no word for either side (a nickname on
+  one, the city on the other), the match is listed twice, once from each; and a fixture the guide
+  lacks is left out when a guide event without a fixture of its own names another club of the same
+  town at that hour.
 * A likely channel is a guess, offered in "Kanal seç" and never said to show the match: what is on
   air in the house moves a match first, and the screens name the match on a playing channel, only
   for a channel the guide names or the household picked.

@@ -237,6 +237,27 @@ test('a pairing that fails costs the score, never a second row: a fixture that m
   assert.deepEqual(alone.map((o) => o.ref).sort(), ['o4', 'o5'])
 })
 
+test('pairing: a sponsor before the name and a town\'s full name pair when each side shares a word of its own; one such side alone only casts doubt', () => {
+  const guide = [
+    guideEvent('g1', 'super-lig', 'MAVI KUZEYKENT', 'DERESPOR FK', START),
+    // Two clubs of one town: each has its own fixture.
+    guideEvent('g2', 'la-liga', 'Real Ormanköy', 'Batıspor', START),
+    // Shares the town's word with a fixture whose other side is another team, and has no fixture of its own.
+    guideEvent('g3', 'super-lig', 'Atletik Yaylakent', 'Kumsal FK', START),
+  ]
+  const { pairs, alone, doubtful } = joinOutside(guide, [
+    outside('o1', 'super-lig', ['Büyük Kuzeykent', 'Büyük KK'], ['Dere BB', 'Dere'], START + 5 * MINUTE),
+    outside('o2', 'la-liga', ['Real Ormanköy'], ['Batıspor'], START),
+    outside('o3', 'la-liga', ['Atletik Ormanköy'], ['Doğu FK'], START),
+    outside('o4', 'super-lig', ['Real Yaylakent'], ['Zenit Köy'], START),
+  ])
+  assert.deepEqual(pairs.map((p) => [p.outside.ref, p.guide.id, p.swapped]).sort(), [['o1', 'g1', false], ['o2', 'g2', false]])
+  // The other club of the town is listed on its own: the guide's event of that town has its fixture.
+  assert.deepEqual(alone.map((o) => o.ref), ['o3'])
+  // A guide event without a fixture that shares a town with one: maybe the same match, so no second row.
+  assert.deepEqual(doubtful.map((o) => o.ref), ['o4'])
+})
+
 // --- the day with scores ---------------------------------------------------------------------------
 
 function list(): Catalog {
@@ -398,7 +419,7 @@ test('one match is one row: a guide event the service\'s fixture cannot be paire
   d.done()
 })
 
-test('a club written with and without "-spor": paired when the other side is sure, one row without a score when neither is', async () => {
+test('a club written with and without "-spor" is the same club for a pairing: with the other side sure, and with both sides written so', async () => {
   const guide = guideOf([
     ...hourly('k1', D1, 8, 18), ['k1', at(D1, 18), 120, 'SUPER LIG (26-27) 17. HAFTA KUZEYSPOR - GUNEY FK / Canlı', 'Kuzeyspor - Güney FK'],
     ['k1', at(D1, 20), 120, 'SUPER LIG (26-27) 17. HAFTA DERESPOR - ORMANSPOR / Canlı', 'Derespor - Ormanspor'], ...hourly('k1', D1, 22, 24), ...hourly('k2', D1, 8, 24),
@@ -409,7 +430,7 @@ test('a club written with and without "-spor": paired when the other side is sur
   ])
   const d = day(guide, s.source, at(D1, 20, 10))
   const view = await d.view()
-  assert.deepEqual(view.events.map((e) => [e.id.startsWith('espn-'), ...row(e)]), [[false, 'Derespor - Ormanspor', 'live', null], [false, 'Kuzeyspor - Güney FK', 'done', '2-2 Bitti']])
+  assert.deepEqual(view.events.map((e) => [e.id.startsWith('espn-'), ...row(e)]), [[false, 'Derespor - Ormanspor', 'live', "1-0 10'"], [false, 'Kuzeyspor - Güney FK', 'done', '2-2 Bitti']])
   d.done()
 })
 
