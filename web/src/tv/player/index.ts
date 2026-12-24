@@ -18,7 +18,8 @@
 //   * Taken: a `taken` event about this channel, or a check before a retry, that says this token
 //     lost the connection stops everything; nothing retries until the viewer asks (`restart`).
 //   * A start that got no answer from the server may never have reached it, and the server cannot
-//     tell its token from a new one: it comes back only into a free connection (`rejoin`).
+//     tell its token from a new one: it comes back only into a free connection, or joins its channel
+//     on the version another screen is on (`rejoin`).
 //
 // Nothing in this directory may import from '../app': the player is created while the shell is
 // still loading. It gets the element and the session as arguments and the rest from web/src/shared.
@@ -160,7 +161,8 @@ interface Play {
 export interface TvPlayer extends PlayerApi {
   /**
    * The server answers again after the shell said it could not be reached: a start that got no
-   * answer asks at once whether it may come back (same token, only into a free connection).
+   * answer asks at once whether it may come back (same token, only into a free connection or onto
+   * the version of its channel another screen is on).
    */
   serverBack(): void
 }
@@ -699,12 +701,26 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
   let rejoinId = 0
 
   /**
+   * From the next attach `p` asks for `version` first, the version of its channel another screen runs,
+   * through the channel's address: it joins that one instead of moving the channel (docs/api.md, rule 2).
+   */
+  const joinVersion = (p: Play, version: number) => {
+    p.entry = null
+    p.prefer = version
+    // The version on screen before a hide played here already; any other, and every version for a
+    // start that never showed a picture, is judged as at a start until it shows one.
+    p.joined = version !== p.item.variantId
+  }
+
+  /**
    * The way back for a start the server may never have seen (`cutOff`), the way the server lets back
-   * the token of a stream that ended by itself (docs/api.md, rule 5): only into a free connection.
-   * Another screen on air means taken. Another channel still held with nobody watching (kept open
-   * after its last viewer, a phone gone quiet, warmed by the voice assistant) is waited out, since
-   * its viewer may be coming back to it; the screen keeps what it shows meanwhile. No answer is one
-   * more unanswered try.
+   * the token of a stream that ended by itself (docs/api.md, rules 5 and 6): only into a free
+   * connection, or onto its channel on the version another screen is on, which it joins. Another
+   * screen on air with something else, or on a version of this channel this set cannot play, means
+   * taken. Another channel still held with nobody watching (kept open after its last viewer, a phone
+   * gone quiet, warmed by the voice assistant) is waited out, since its viewer may be coming back to
+   * it; the screen keeps what it shows meanwhile. A version of this channel nobody is on is not: the
+   * start asks for its own. No answer is one more unanswered try.
    */
   const rejoin = (p: Play) => {
     if (play !== p) return
@@ -714,7 +730,7 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
     rejoinId += 1
     const ask = rejoinId
     const current = () => play === p && epoch === mine && ask === rejoinId
-    comeback(p, current, (lingering) => {
+    comeback(p, current, (lingering, join) => {
       if (lingering) {
         retryTimer = setTimeout(() => {
           retryTimer = null
@@ -736,6 +752,12 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
       p.unanswered = 0
       p.delivered = null
       p.refusedOnce = false
+      // What this check found: the version another screen is on, or (none) what the start asked for.
+      if (join !== null) joinVersion(p, join)
+      else {
+        p.prefer = null
+        p.joined = false
+      }
       epoch += 1
       if (snapshot.state !== 'starting') {
         set({ state: 'starting', startedAt: Date.now(), paused: false, openedInMs: null, video: null, fallback: null, takenBy: null, error: null })
@@ -1152,7 +1174,7 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
         openedInMs: null, video: null, fallback: null, takenBy: null, error: null,
       }, part))
     }
-    const go = () => {
+    const go = (join: number | null) => {
       if (suspended !== p || play) return
       // "Opened in X s" is measured again; `shownOnce` stays, so a play that had a picture before
       // the hide keeps trying however long the server or the network takes to come back.
@@ -1163,11 +1185,12 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
       p.unanswered = 0
       p.delivered = null
       p.refusedOnce = false
+      if (join !== null) joinVersion(p, join)
       restore({ state: 'starting', startedAt: Date.now() })
       attach(p)
     }
     if (p.deliberate) {
-      go()
+      go(null)
       return
     }
     if (p.cutOff) {
@@ -1176,16 +1199,18 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
       rejoin(p)
       return
     }
-    comeback(p, () => suspended === p && !play, go, (by) => restore({ state: 'taken', takenBy: by }),
+    comeback(p, () => suspended === p && !play, (_lingering, join) => go(join), (by) => restore({ state: 'taken', takenBy: by }),
       // The server cannot be reached: start anyway; the watchdog keeps trying until it is back.
-      go)
+      () => go(null))
   }
 
   /**
-   * Whether `p` may come back by itself (shown again, the server back): `free(lingering)` when nobody
-   * else has the connection, `held(by)` when someone does, `unreachable()` when the server does not
-   * say; nothing once `current()` is false. `lingering`: another channel is still held although
+   * Whether `p` may come back by itself (shown again, the server back): `free(lingering, join)` when
+   * nobody else has the connection, `held(by)` when someone does, `unreachable()` when the server does
+   * not say; nothing once `current()` is false. `lingering`: another channel is still held although
    * nobody watches it; the server decides about a token it knows, one it may not know waits it out.
+   * `join`: the version of this channel another screen runs, which the caller asks for first when it
+   * attaches; null: the one this play asks for.
    * The relay's `holding` alone cannot tell: it also lists channels the server keeps warm with
    * nobody watching (90 s after a voice request, 20 s after the last viewer). Someone else has the
    * connection when this token was taken, when a live stream of something else has a viewer (ours
@@ -1198,16 +1223,17 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
    * runs (docs/api.md, rule 5). The channel's address then asks for that version first, so that even
    * a token the server no longer knows, or never saw, joins it instead of moving the channel. Only a
    * version this set showed no picture of keeps it away: joining that would reload for ever. One it
-   * never tried is judged as at a start until it shows a picture.
+   * never tried is judged as at a start until it shows a picture. For a start the server may not have
+   * seen, a version of this channel counts only while another screen is on it: one nobody is on (what
+   * this screen let go of or walked away from, or what another screen left) is neither joined nor a
+   * reason to stay away, and the start asks for what it asked for.
    */
-  const comeback = (p: Play, current: () => boolean, free: (lingering: boolean) => void, held: (by: StreamRef | null) => void, unreachable: () => void) => {
+  const comeback = (p: Play, current: () => boolean, free: (lingering: boolean, join: number | null) => void, held: (by: StreamRef | null) => void, unreachable: () => void) => {
     Promise.all([api.streamCheck(p.token), api.relayStatus().then((status) => status, () => null)]).then(
       ([check, status]) => {
         if (!current()) return
         // This very item; for a channel, any of its versions.
         const same = (kind: string, id: string) => kind === p.item.kind && String(id) === String(p.item.id)
-        // The version of this channel the server runs now, when it runs one.
-        const running = p.live ? check.holding.filter((h) => same(h.kind, h.id) && typeof h.entryId === 'number')[0] || null : null
         const ofThisChannel = (key: string) =>
           check.holding.some((h) => same(h.kind, h.id) && String(h.entryId) === key) || (!!p.channel && p.channel.variants.some((v) => String(v.id) === key))
         // A packager nobody fetched from lately has no phone behind it; it lingers for 30 s.
@@ -1231,6 +1257,20 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
         }))
         const ownKeys = reached ? [] : releasedKeys
         const own = (kind: string, id: string) => !reached && !!released && p.cutOff && released.kind === kind && String(released.id) === String(id)
+        // Another screen is on this version of the channel: a packager on it, a viewer that is not what
+        // this screen let go of itself, or another screen's report naming the channel in a state that may hold it.
+        const someoneOn = (key: string) => packagers.some((h) => String(h.entryId) === key) ||
+          (!!status && status.live.some((s) => s.key === key && s.viewers > 0 && s.state !== 'closed' && ownKeys.indexOf(key) < 0)) ||
+          state.devices.some((d) => {
+            const item = d.state ? d.state.item : null
+            return d.id !== me && !!item && !!d.state && d.state.status !== 'idle' && d.state.status !== 'error' && same(item.kind, item.id)
+          })
+        // The version of this channel the server runs now, when it runs one. For a start the server may not
+        // have seen, only one another screen is on: a version nobody is on (the one this screen let go of or
+        // walked away from, one another screen left) is no reason to join it or to stay away from it.
+        const running = p.live
+          ? check.holding.filter((h) => same(h.kind, h.id) && typeof h.entryId === 'number' && (!p.cutOff || someoneOn(String(h.entryId))))[0] || null
+          : null
         const others = check.holding.filter((h) => !same(h.kind, h.id) && !own(h.kind, h.id))
         const watched = status
           ? status.live.filter((s) => s.viewers > 0 && s.state !== 'closed' && !(p.live && ofThisChannel(s.key)) && !(s.viewers === 1 && idlePackager(s.key)) &&
@@ -1241,18 +1281,15 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
           return d.id !== me && d.online && !!item && !!d.state && onAirStatus(d.state.status) && !same(item.kind, item.id)
         })[0]
         const film = others.filter((h) => h.kind !== 'live')[0]
-        // The version this screen's address asks for first, and the other one it joins instead.
-        const entry = p.entry !== null ? p.entry : p.prefer !== null ? p.prefer : p.asked.variantId
+        // The version this screen's address asks for first, and the other one it joins instead. A start
+        // the server may not have seen decides from what it asked for at every check: a version it
+        // joined at an earlier one may be gone.
+        const entry = p.entry !== null ? p.entry : p.prefer !== null && !p.cutOff ? p.prefer : p.asked.variantId
         const joined = running && running.entryId !== undefined && running.entryId !== entry ? running.entryId : null
         const cannot = joined !== null && (!!badVersions[joined] || !!p.skip[joined])
         if (!check.taken && !watched.length && !elsewhere && !film && !cannot) {
-          if (joined !== null) {
-            p.entry = null
-            p.prefer = joined
-            // The version on screen before the hide played here already.
-            p.joined = joined !== p.item.variantId
-          }
-          free(others.length > 0)
+          // The caller joins it right before it attaches, not when it waits instead.
+          free(others.length > 0, joined)
           return
         }
         let by: StreamRef | null = null

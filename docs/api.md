@@ -216,10 +216,14 @@ person wins, and an automatic retry never does.** The server enforces it; a scre
    after their last use, across restarts.
 6. A start whose requests got no answer (the screen or the server was cut off) may never have
    reached the server, and a token the server has not seen counts as a new decision. Such a start
-   must come back like the token of rule 5: with the same token and only into a free connection.
-   While another screen plays, show the state of rule 3; while another stream is still held with
-   nobody watching it, wait and ask again (what this screen let go of itself does not count). The
-   server cannot tell; the television's player does this.
+   must come back like the token of rule 5: with the same token, and only into a free connection or
+   onto its channel on the version another screen is on (through the channel's address, asking for
+   that version first, so that the server joins it instead of moving the channel). While another
+   screen plays something else, or a version of this channel this screen cannot play, show the state
+   of rule 3; while another stream is still held with nobody watching it, wait and ask again. What
+   this screen let go of itself does not count, and neither does a version of its channel nobody is
+   on: the start then asks for what it asked for. The server cannot tell; the television's player
+   does this.
 
 A stream address without `s` works (for VLC and the like) while the connection is free or the
 same stream is already running, and never pushes another stream out (409 instead). A player that
