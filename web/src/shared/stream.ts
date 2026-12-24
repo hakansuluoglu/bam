@@ -103,6 +103,17 @@ export function versionStreamUrl(variantId: number, token: string, form: 'ts-nat
   return serverUrl(addQuery(`/live/e/${variantId}.ts`, pairs))
 }
 
+/**
+ * The channel's own address (`/live/c/`, `/hls/c/`) asking for `variantId` first instead of the version
+ * the item names, with the same fallback to the channel's other versions: for a player that joins the
+ * version another screen keeps running rather than move the channel to its own. Same token rules as `streamUrl`.
+ */
+export function channelStreamUrl(item: PlayItem, variantId: number, token: string, form: 'ts-native' | 'ts' | 'hls'): string {
+  const id = encodeURIComponent(item.id)
+  const asking = Object.assign({}, item, { src: `/live/c/${id}.ts?prefer=${variantId}`, hls: `/hls/c/${id}/index.m3u8?prefer=${variantId}` })
+  return streamUrl(asking, token, form)
+}
+
 // --- play items from catalog objects (the same shapes POST /api/play answers with) -----------
 
 /** A channel as something to play. `variantId` defaults to the household's choice. */

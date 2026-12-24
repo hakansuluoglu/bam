@@ -183,7 +183,12 @@ person wins, and an automatic retry never does.** The server enforces it; a scre
 2. Use the **same** token for everything automatic that follows from that start: watchdog reloads,
    reconnects, playlist polls, byte-range requests, a change of version after a failure. (While
    another screen watches the same channel too, such a request through the channel's address joins
-   the version that runs instead of moving the channel to the version it asks for.)
+   the version that runs instead of moving the channel to the version it asks for. Through a
+   version's own address, `/live/e/<version>.ts`, it cannot join: it is refused with the 409 of rule 3
+   (`by` names the version that runs) while anybody else watches that version, a phone fetching its
+   HLS playlist or a media player included (a phone counts from its first request until 6 s after its
+   last). `stream/check` still says `taken: false`: nothing was taken from this screen. A screen alone
+   moves its channel.)
 3. When another screen takes the connection:
    * every screen receives the event `taken` (see below) at once;
    * the stream of the screen that lost simply ends;

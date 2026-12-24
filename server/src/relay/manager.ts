@@ -1,6 +1,7 @@
 // Everything that touches the provider's streams goes through here, so that the
 // single allowed connection is used by exactly one thing at a time.
 import { type ChildProcess, spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -79,6 +80,8 @@ export interface RelayDeps {
 export interface Who {
   token?: string
   force?: boolean
+  /** One of this server's own readers of a stream (the HLS packager, a probe; see Relay.readerUrl): nobody watching. */
+  reader?: boolean
 }
 
 /** The connection is in use by another screen and this request may not take it. */
@@ -110,6 +113,8 @@ const FILM_IN_USE_MS = 3 * 60_000
  */
 const LIMIT_STATUS = new Set([403, 429, 423])
 const LIMIT_REST_MS = 25_000
+/** A packager nobody fetched from this long has no player behind it (a player asks every 2 s). */
+const HLS_IDLE_MS = 6_000
 /**
  * How long the token of a stream that ended is remembered after it was last used, and how many are. A
  * television left on another input for an evening comes back with the token it had; a day covers that.
@@ -155,6 +160,10 @@ export class Relay {
   onLive?: (entryId: number, session: LiveSession) => void
   /** What a stream key is, for the `by` of a film's refusal (docs/api.md); the bare key when not set. */
   describeKey?: (key: string) => unknown
+  /** Marks the addresses this server reads its own streams from, so that they never count as somebody watching. */
+  private readonly readerKey = randomBytes(8).toString('hex')
+  /** HLS starts of an entry whose packager is not registered yet (the stream opening, the look at its picture): their tokens. */
+  private hlsStarting = new Map<number, Array<string | undefined>>()
 
   constructor(deps: RelayDeps) {
     this.deps = deps
@@ -478,7 +487,8 @@ export class Relay {
     // An automatic request never moves a channel to another version while somebody else watches it:
     // that would push them out. The retry of a stream that ended by itself joins a version of the
     // channel that runs now, and so does the retry of a token watching a version another screen watches
-    // too (another token on it, which may be reconnecting just now, or a player attached).
+    // too (another token on it, which may be reconnecting just now, or a player attached). A request
+    // that cannot join (one version's own address) is refused instead while somebody watches.
     const token = who.force ? undefined : who.token
     if (token) {
       const e = this.endedOf(token)
@@ -490,6 +500,7 @@ export class Relay {
       }
       const first = e && !e.taken ? running : entryIds.some(shared) ? shared : null
       if (first) order = [...order.filter(first), ...order.filter((id) => !first(id))]
+      if (!e && !entryIds.some(running)) this.refuseMove(entryIds, token)
     }
     const tried: Array<{ entryId: number; error: string }> = []
     for (const entryId of order) {
@@ -506,6 +517,34 @@ export class Relay {
       }
     }
     throw new LiveError(tried.length ? tried[tried.length - 1].error : 'This channel has no versions', 502)
+  }
+
+  /**
+   * Throws TakenError when `token` watches a version of the same channel as `entryIds` that runs now and
+   * that somebody else watches too: a request for another version of it (one version's own address,
+   * after this screen could not play the one it got) would move the channel and push them out. That is
+   * for a deliberate start (a new token) to do. Somebody else is a viewer attached now with another
+   * token or none, or a phone fetching from the packager or waiting for it to start; a token that once
+   * watched is nobody, nor are this server's own readers.
+   */
+  private refuseMove(entryIds: number[], token: string): void {
+    for (const [id, session] of this.sessions) {
+      if (!session.active || !this.watching.get(`live:${id}`)?.has(token)) continue
+      if (!entryIds.some((x) => this.sameItem(`live:${x}`, `live:${id}`))) continue
+      const packager = this.hls.get(id)
+      const phone = (!!packager && Date.now() - packager.lastHit < HLS_IDLE_MS) || !!this.hlsStarting.get(id)?.some((t) => t !== token)
+      if (phone || session.viewersBesides(token) > 0) throw new TakenError(`live:${id}`)
+    }
+  }
+
+  /** The address this server reads entry `entryId` from itself (packager, probes): a viewer that is nobody watching. */
+  readerUrl(entryId: number): string {
+    return `${this.deps.selfBase()}/live/e/${entryId}.ts?reader=${this.readerKey}`
+  }
+
+  /** Whether a stream address's `reader` value marks one of this server's own readers (see readerUrl). */
+  isReader(value: string | null): boolean {
+    return value === this.readerKey
   }
 
   /** Starts fetching a channel before any screen asks for it, and keeps it for `holdMs`. */
@@ -561,6 +600,19 @@ export class Relay {
       this.note(`live:${entryId}`, who)
       return running.dir
     }
+    // Until its packager is registered (up to seconds), the player asking is watching all the same.
+    const starting = this.hlsStarting.get(entryId) ?? []
+    starting.push(who.token)
+    this.hlsStarting.set(entryId, starting)
+    try {
+      return await this.startHls(entryId, who)
+    } finally {
+      starting.splice(starting.indexOf(who.token), 1)
+      if (!starting.length && this.hlsStarting.get(entryId) === starting) this.hlsStarting.delete(entryId)
+    }
+  }
+
+  private async startHls(entryId: number, who: Who): Promise<string> {
     // Start (or join) the relayed stream first: its codec decides how the segments are tagged.
     const session = await this.open(entryId, who)
     await session.ready()
@@ -571,7 +623,7 @@ export class Relay {
     rmSync(dir, { recursive: true, force: true })
     mkdirSync(dir, { recursive: true })
     // The packager is one more viewer of the relayed stream, so it costs no provider connection.
-    const input = `${this.deps.selfBase()}/live/e/${entryId}.ts`
+    const input = this.readerUrl(entryId)
     const interlaced = await this.isInterlaced(entryId, input)
     const late = this.hls.get(entryId)
     if (late) return late.dir

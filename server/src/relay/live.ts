@@ -84,6 +84,10 @@ interface Viewer {
   /** End this viewer's response at a clock jump instead of sending across it, so its player starts afresh. */
   endOnJump: boolean
   started: boolean
+  /** The play token the request carried, if any. */
+  token: string | null
+  /** One of this server's own readers (the HLS packager, a probe): nobody watching. */
+  reader: boolean
 }
 
 const DEFAULTS = {
@@ -236,13 +240,14 @@ export class LiveSession extends EventEmitter {
    * seconds back, so it receives a burst first and plays with data in hand.
    * Returns a function that detaches it.
    */
-  attach(out: Writable, joinBehindMs = this.opt.joinBehindMs, options: { endOnJump?: boolean } = {}): () => void {
+  attach(out: Writable, joinBehindMs = this.opt.joinBehindMs, options: { endOnJump?: boolean; token?: string; reader?: boolean } = {}): () => void {
     if (this.lingerTimer) {
       clearTimeout(this.lingerTimer)
       this.lingerTimer = null
     }
     const viewer: Viewer = {
       out, cursor: this.joinPoint(joinBehindMs), waiting: false, skips: 0, onDrain: () => {}, endOnJump: options.endOnJump === true, started: false,
+      token: options.token ?? null, reader: options.reader === true,
     }
     viewer.onDrain = () => {
       viewer.waiting = false
@@ -260,6 +265,13 @@ export class LiveSession extends EventEmitter {
       detached = true
       this.dropViewer(viewer, false)
     }
+  }
+
+  /** Viewers attached now other than the requests of `token` and this server's own readers. */
+  viewersBesides(token: string): number {
+    let count = 0
+    for (const viewer of this.viewers) if (!viewer.reader && viewer.token !== token) count++
+    return count
   }
 
   stats(): LiveStats {

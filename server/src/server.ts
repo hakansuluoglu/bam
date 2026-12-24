@@ -121,7 +121,7 @@ export async function startBam(options: BamOptions): Promise<Bam> {
     setTimeout(async () => {
       try {
         if (!session.active) return
-        const seen = await probeStream(`http://127.0.0.1:${port}/live/e/${entryId}.ts`, ffprobe)
+        const seen = await probeStream(relay.readerUrl(entryId), ffprobe)
         if (!seen) return
         // The bit rate settles after the opening burst.
         await new Promise((r) => setTimeout(r, 6000))

@@ -31,7 +31,7 @@ import {
 import { nativeTransport, playbackDiagnostics, type PlaybackDiagnostics } from '../../shared/playback-diagnostics'
 import { rememberFile } from '../../shared/played-files'
 import type { Session } from '../../shared/session'
-import { episodeItem, isSameStream, liveItem, mayRetry, movieItem, newPlayToken, streamUrl, versionStreamUrl } from '../../shared/stream'
+import { channelStreamUrl, episodeItem, isSameStream, liveItem, mayRetry, movieItem, newPlayToken, streamUrl, versionStreamUrl } from '../../shared/stream'
 import type { Channel, Command, DeviceStatus, PlayItem, StreamRef } from '../../shared/types'
 import { engineRequest, mseAllowed, nativeLiveType, plexApplies, type LiveEngine } from './caps'
 import { attachFile, attachMse, attachNativeLive, loadMpegts, preloadMpegts, probeFile, type Attachment } from './engines'
@@ -65,6 +65,8 @@ const VERSION_COLD_LIMIT = 2
 const LIVE_COLD_LIMIT = 4
 /** A packager nobody fetched from this long has no phone behind it (a phone asks every 2 s). */
 const HLS_IDLE_S = 6
+/** A version's own address refused (409) before any picture is asked once more after this: past a phone that stopped just now. */
+const REFUSED_AGAIN_MS = (HLS_IDLE_S + 1) * 1000
 /** Two native failures this soon after the first picture move the channel to mpegts.js (where it may run). */
 const NATIVE_EARLY_MS = 10000
 /** Starts closer together than RAPID_MS (stepping through channels) wait ZAP_SETTLE_MS before asking for the stream. */
@@ -95,10 +97,16 @@ interface Play {
   asked: PlayItem
   /** Live: one version asked for by its own address (/live/e) after this set could not play another; null: the channel's address. */
   entry: number | null
+  /** Live: the version the channel's address asks for first instead of the asked one (another screen's, joined); null: the asked one. */
+  prefer: number | null
   /** Live: versions asked for by their own address that failed at the server; this start does not ask them again. */
   skip: Record<number, boolean>
   /** Live: whether the server delivered what this start asks for at the last check; null before the first check of an address. */
   delivered: boolean | null
+  /** Live: the version asked for by its own address was refused (409) once before any picture; the next refusal is the answer. */
+  refusedOnce: boolean
+  /** Live: joined the version another screen runs and shown no picture since: versions are judged as at a start. */
+  joined: boolean
   /** Failures without a picture since the last picture, on this version and engine (films: attempts and refused requests). */
   coldFails: number
   /** Films: attempts the server served while the element said it cannot decode them. */
@@ -311,7 +319,8 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     if (!live) rememberFile(item)
     const choice = live ? chooseEngine(item) : { engine: 'native' as LiveEngine, reason: 'auto' as Play['reason'] }
     const p: Play = {
-      item, asked: item, entry: null, skip: {}, delivered: null, coldFails: 0, undecodable: 0, unanswered: 0, elementError: 0,
+      item, asked: item, entry: null, prefer: null, skip: {}, delivered: null, refusedOnce: false, joined: false,
+      coldFails: 0, undecodable: 0, unanswered: 0, elementError: 0,
       token: newPlayToken(), origin, groupId, live, channel,
       engine: choice.engine, reason: choice.reason, retries: 0, reloads: 0, everPlayed: false, shownOnce: false, firstFrameAt: 0,
       earlyNativeFails: 0, coldNativeFails: 0, failing: false, streamEnded: false,
@@ -395,10 +404,12 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
       return
     }
     // The channel's address lets the server fall back to another version; after this set failed on
-    // the versions it delivered, one version by its own address (same token: a change of version after a failure).
-    const liveUrl = (form: 'ts-native' | 'ts') => (p.entry !== null ? versionStreamUrl(p.entry, p.token, form) : streamUrl(p.item, p.token, form))
+    // the versions it delivered, one version by its own address (same token: a change of version after a
+    // failure). Joining the version another screen keeps running, the channel's address asks for that one.
+    const channelUrl = (form: 'ts-native' | 'ts' | 'hls') => (p.prefer !== null ? channelStreamUrl(p.item, p.prefer, p.token, form) : streamUrl(p.item, p.token, form))
+    const liveUrl = (form: 'ts-native' | 'ts') => (p.entry !== null ? versionStreamUrl(p.entry, p.token, form) : channelUrl(form))
     if (onStage && p.reason === 'auto') {
-      const stage = attachStageLive(video, streamUrl(p.item, p.token, 'hls'), {
+      const stage = attachStageLive(video, channelUrl('hls'), {
         play: () => playVideo(id),
         fail: (reason, status) => failure(id, reason, status),
       })
@@ -497,6 +508,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     p.undecodable = 0
     p.unanswered = 0
     p.shownOnce = true
+    p.joined = false
     const engine = attachment.kind
     if (!p.everPlayed) {
       p.everPlayed = true
@@ -620,16 +632,66 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
   const retry = (p: Play, status: number, cold: boolean) => {
     if (play !== p) return
     const mine = epoch
+    const again = () => {
+      if (!p.live && cold) retryFilm(p, mine)
+      else if (p.live && (!p.everPlayed || p.joined)) retryLiveStart(p, status, mine)
+      else attach(p)
+    }
+    if (p.live && p.shownOnce && p.entry !== null) {
+      retryVersion(p, mine, again)
+      return
+    }
     mayRetry(p.token).then((check) => {
       if (play !== p || epoch !== mine) return
       if (!check.retry) {
         enterTaken(p, check.by)
         return
       }
-      if (!p.live && cold) retryFilm(p, mine)
-      else if (p.live && !p.everPlayed) retryLiveStart(p, status, mine)
-      else attach(p)
+      again()
     })
+  }
+
+  /**
+   * A live play that showed a picture on one version's own address (after the walk) failed. When its
+   * stream ended by itself meanwhile (an outage) and another screen opened the channel on another
+   * version, the server refuses this address to its token while the check says not taken: the version
+   * that runs decides. This set joins it through the channel's address when it can play it; when it
+   * cannot (it walked away from it), the other screen has the channel.
+   */
+  const retryVersion = (p: Play, mine: number, again: () => void) => {
+    api.streamCheck(p.token).then(
+      (check) => {
+        if (play !== p || epoch !== mine) return
+        if (check.taken) {
+          enterTaken(p, check.holding[0] || null)
+          return
+        }
+        const other = check.holding.filter((h) => h.kind === 'live' && String(h.id) === String(p.item.id) && typeof h.entryId === 'number' && h.entryId !== p.entry)[0]
+        const running = other ? other.entryId : undefined
+        if (running === undefined) {
+          again()
+          return
+        }
+        if (badVersions[running] || p.skip[running]) {
+          enterTaken(p, other)
+          return
+        }
+        // The failure was the old address's: the next one starts from here. This set has shown no
+        // picture of that version: until it does, it is judged as at a start (retryLiveStart), so one it
+        // cannot play either is left for the next, which ends here while the other screen watches.
+        p.entry = null
+        p.prefer = running
+        p.delivered = null
+        p.joined = true
+        p.coldFails = 0
+        p.retries = 0
+        attach(p)
+      },
+      // The server cannot be reached: keep trying until it is back.
+      () => {
+        if (play === p && epoch === mine) again()
+      },
+    )
   }
 
   /**
@@ -686,6 +748,28 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
    * once stops only on the server's answer: dead, or every version resting.
    */
   const retryLiveStart = (p: Play, status: number, mine: number) => {
+    // On one version's own address a 409 the check before did not explain (this start was not taken)
+    // is the server keeping the channel on the version another screen watches, of which this set showed
+    // no picture: moving it would push that screen out (docs/api.md, rule 2). A phone counts for a few
+    // seconds after its last request (one that handed the channel over and stopped, too), so the same
+    // address is asked once more after those; refused again, that is the answer. A <video> cannot read
+    // the status; there each version left is refused twice before the same sentence.
+    if (status === 409 && p.entry !== null && !p.shownOnce) {
+      if (!p.refusedOnce) {
+        p.refusedOnce = true
+        // A refusal says nothing about the version: its count starts with the next answer.
+        p.coldFails = 0
+        retryTimer = setTimeout(() => {
+          retryTimer = null
+          if (play === p && epoch === mine) attach(p)
+        }, REFUSED_AGAIN_MS)
+        return
+      }
+      // Tamam tries every version again.
+      if (p.channel) for (const v of p.channel.variants) delete badVersions[v.id]
+      enterFailed(p, UNPLAYABLE)
+      return
+    }
     // On the channel's address a 502/404 means every version failed; on one version's own address, only that one.
     const refused = status === 502 || status === 404
     if (refused && p.entry === null) {
@@ -710,12 +794,14 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
         if (delivering && p.delivered === false) p.coldFails = 0
         p.delivered = delivering
         const cold = !p.shownOnce
+        // Versions are judged before the first picture, and again after joining another screen's version until one shows.
+        const judged = cold || p.joined
         // The version asked for by its own address failed at the server: refused, put to rest, or (a
         // start that never showed a picture) twice nothing delivered.
         const entryFailed = p.entry !== null &&
-          (refused || channel.variants.some((v) => v.id === p.entry && v.resting) || (cold && !delivering && p.coldFails >= VERSION_COLD_LIMIT))
+          (refused || channel.variants.some((v) => v.id === p.entry && v.resting) || (judged && !delivering && p.coldFails >= VERSION_COLD_LIMIT))
         // The server delivers it and this set shows no picture: twice, or once for a version already known.
-        const unplayable = cold && delivering && held !== null && (p.coldFails >= VERSION_COLD_LIMIT || !!badVersions[held])
+        const unplayable = judged && delivering && held !== null && (p.coldFails >= VERSION_COLD_LIMIT || !!badVersions[held])
         if (entryFailed || unplayable) {
           if (entryFailed && p.entry !== null) p.skip[p.entry] = true
           else if (held !== null) badVersions[held] = true
@@ -729,6 +815,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
           }
           p.entry = next.id
           p.delivered = null
+          p.refusedOnce = false
           p.coldFails = 0
           p.retries = 0
         } else if (cold && held === null && p.entry === null && p.coldFails >= LIVE_COLD_LIMIT) {
@@ -979,6 +1066,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
       p.undecodable = 0
       p.unanswered = 0
       p.delivered = null
+      p.refusedOnce = false
       restore({ state: 'starting', startedAt: Date.now() })
       attach(p)
     }
@@ -988,36 +1076,51 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     }
     // The relay's `holding` alone cannot tell: it also lists channels the server keeps warm with
     // nobody watching (90 s after a voice request, 20 s after the last viewer). Someone else has the
-    // connection when this token was taken, when a live stream has a viewer (ours ended on hiding),
-    // when another screen says it is playing, opening or refilling something, or when another
-    // screen's film is still held. The server counts a film as in use for 3 minutes after its last
-    // request, whether its screen paused or stopped it, and for that long it also refuses this
-    // screen's old token: staying away says what the server would (a paused phone gone to sleep sends
-    // no report, so reports cannot tell the two apart). Coming back to the very version another
-    // screen watches only joins it: that is no reason to stay away.
+    // connection when this token was taken, when a live stream of something else has a viewer (ours
+    // ended on hiding), when another screen says it is playing, opening or refilling something else,
+    // or when another screen's film is still held. The server counts a film as in use for 3 minutes
+    // after its last request, whether its screen paused or stopped it, and for that long it also
+    // refuses this screen's old token: staying away says what the server would (a paused phone gone to
+    // sleep sends no report, so reports cannot tell the two apart). This very channel on another
+    // screen, on whatever version, is no reason to stay away: the server lets this token join the
+    // version that runs (docs/api.md, rule 5). The channel's address then asks for that version first,
+    // so that even a token the server no longer knows joins it instead of moving the channel. Only a
+    // version this set showed no picture of keeps it away: joining that would reload for ever. One it
+    // never tried is judged as at a start until it shows a picture.
     Promise.all([api.streamCheck(p.token), api.relayStatus().then((status) => status, () => null)]).then(
       ([check, status]) => {
         if (suspended !== p || play) return
-        // The version this screen asks for first when it comes back (its address prefers the version
-        // the start asked for): another screen on that very version is only joined.
-        const entry = p.entry !== null ? p.entry : p.asked.variantId
-        const joins = (kind: string, id: string, entryId: number | undefined) =>
-          kind === p.item.kind && String(id) === String(p.item.id) && (!p.live || entryId === undefined || entryId === entry)
-        const others = check.holding.filter((h) => !joins(h.kind, h.id, h.entryId))
+        // This very item; for a channel, any of its versions.
+        const same = (kind: string, id: string) => kind === p.item.kind && String(id) === String(p.item.id)
+        const others = check.holding.filter((h) => !same(h.kind, h.id))
+        // The version of this channel the server runs now, when it runs one.
+        const running = p.live ? check.holding.filter((h) => same(h.kind, h.id) && typeof h.entryId === 'number')[0] || null : null
+        const ofThisChannel = (key: string) =>
+          check.holding.some((h) => same(h.kind, h.id) && String(h.entryId) === key) || (!!p.channel && p.channel.variants.some((v) => String(v.id) === key))
         // A packager nobody fetched from lately has no phone behind it; it lingers for 30 s.
         const packagers = status ? (status.hls as Array<{ entryId?: number; idleSeconds?: number }>) : []
         const idlePackager = (key: string) => packagers.some((h) => String(h.entryId) === key && (h.idleSeconds || 0) >= HLS_IDLE_S)
         const watched = status
-          ? status.live.filter((s) => s.viewers > 0 && s.state !== 'closed' && !(p.live && s.key === String(entry)) && !(s.viewers === 1 && idlePackager(s.key)))
+          ? status.live.filter((s) => s.viewers > 0 && s.state !== 'closed' && !(p.live && ofThisChannel(s.key)) && !(s.viewers === 1 && idlePackager(s.key)))
           : []
         const state = session.state.get()
         const me = state.device ? state.device.id : null
         const elsewhere = state.devices.filter((d) => {
           const item = d.state ? d.state.item : null
-          return d.id !== me && d.online && !!item && !!d.state && onAirStatus(d.state.status) && !joins(item.kind, item.id, item.variantId)
+          return d.id !== me && d.online && !!item && !!d.state && onAirStatus(d.state.status) && !same(item.kind, item.id)
         })[0]
         const film = others.filter((h) => h.kind !== 'live')[0]
-        if (!check.taken && !watched.length && !elsewhere && !film) {
+        // The version this screen's address asks for first, and the other one it joins instead.
+        const entry = p.entry !== null ? p.entry : p.prefer !== null ? p.prefer : p.asked.variantId
+        const joined = running && running.entryId !== undefined && running.entryId !== entry ? running.entryId : null
+        const cannot = joined !== null && (!!badVersions[joined] || !!p.skip[joined])
+        if (!check.taken && !watched.length && !elsewhere && !film && !cannot) {
+          if (joined !== null) {
+            p.entry = null
+            p.prefer = joined
+            // The version on screen before the hide played here already.
+            p.joined = joined !== p.item.variantId
+          }
           go()
           return
         }
@@ -1029,8 +1132,10 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
           by = film
         } else if (watched.length) {
           by = check.holding.filter((h) => String(h.entryId) === String(watched[0].key))[0] || others[0] || null
+        } else if (cannot) {
+          by = running
         } else {
-          by = others[0] || null
+          by = others[0] || running || null
         }
         restore({ state: 'taken', takenBy: by })
       },

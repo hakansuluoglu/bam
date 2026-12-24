@@ -932,6 +932,7 @@ export function createApp(deps: AppDeps): Server {
 
   /** The `s` of a stream address: one deliberate "play" on one screen (see docs/api.md, "Who gets the connection"). */
   const who = (url: URL): Who => {
+    if (relay.isReader(url.searchParams.get('reader'))) return { reader: true }
     const token = (url.searchParams.get('s') ?? '').slice(0, 64)
     // Only this server's own screens know the key (they get it in answers no other website can read). A
     // token without it, from a program or from a page elsewhere that made one up, counts as no token:
@@ -973,7 +974,7 @@ export function createApp(deps: AppDeps): Server {
     if (closed) return
     res.writeHead(200, { ...headers, 'x-bam-entry': String(opened.entryId) })
     req.socket.setNoDelay(true)
-    const detach = opened.session.attach(res, cushionMs(), { endOnJump })
+    const detach = opened.session.attach(res, cushionMs(), { endOnJump, token: by.token, reader: by.reader })
     // A channel started ahead for a screen (POST /api/play) is kept until that screen comes for it.
     // It has: when it leaves again (another input, the app closed), the account is free soon after.
     if (by.token) opened.session.endHold()
