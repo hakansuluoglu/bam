@@ -11,8 +11,9 @@
 //      television is back: while the phone's channel is still held the television waits instead of
 //      taking it, and the phone plays on when it wakes;
 //   4. the television plays a channel, its requests stop getting answers and a command starts another
-//      one: the channel it let go of, still held by the server, is its own, so the new one plays as
-//      soon as the requests go through again; but when a phone started that very channel meanwhile
+//      one: the channel it let go of, still held by the server, is its own, so the new one plays at
+//      the next try once the requests go through again, before the server would have let the old
+//      one go (20 s after its last viewer); but when a phone started that very channel meanwhile
 //      and went quiet, the television leaves it alone.
 //
 //   node scripts/e2e/g-cut-off.mjs --url http://localhost:8880
@@ -46,8 +47,9 @@ async function nothingHeld(base) {
 }
 
 /** The television with a channel under the live screen's focus, then offline, then Tamam: the start never reaches the server. */
-async function pressCutOff(browser, base, name) {
+async function pressCutOff(browser, base, pages, name) {
   const tv = await openTv(browser, base, { name })
+  pages.push(tv)
   const first = await waitFor(() => plateKind(tv.page), (k) => !!k, { what: 'the live screen and its plate', timeout: 20000 })
   if (first !== 'channel') {
     await press(tv.page, 'Enter')
@@ -96,22 +98,30 @@ async function goQuiet(phone) {
 
 /**
  * The television plays `a`; then its requests are cut and a command starts `c` (not warmed by the
- * server, so `a` stays held). `during(tv)` runs while the cut lasts. Resolves the page and the start.
+ * server, so `a` stays held). `during(tv)` runs while the cut lasts. Resolves the page, the start,
+ * when the command was sent and how many of the start's checks got no answer.
  */
-async function cutAfter(browser, base, name, a, c, during) {
+async function cutAfter(browser, base, name, a, c, during, pages) {
   const tv = await openTv(browser, base, { name })
+  pages.push(tv)
   const id = await waitFor(() => deviceIdOf(tv.page, 'tv'), (x) => !!x, { what: 'the television id' })
   await playOn(base, id, { channelId: a.id })
   await until(() => playerState(tv.page), (s) => !!s && s.state === 'playing' && s.item === a.id, { what: 'the first channel playing', timeout: 40000, every: 200 })
   let cut = true
-  await tv.page.route(CUT, (route) => (cut ? route.abort() : route.continue()))
+  let unanswered = 0
+  await tv.page.route(CUT, (route) => {
+    if (!cut) return route.continue()
+    if (route.request().url().indexOf('/api/stream/check') >= 0) unanswered += 1
+    return route.abort()
+  })
+  const commandAt = Date.now()
   await playOn(base, id, { channelId: c.id, warm: false })
   const started = await until(() => playerState(tv.page), (s) => !!s && s.item === c.id && !!s.token, { what: 'the second start', timeout: 10000, every: 100 })
   const cutAt = Date.now()
   await during(tv)
   await tv.page.waitForTimeout(Math.max(0, cutAt + 8000 - Date.now()))
   cut = false
-  return { tv, id, token: started.value.token }
+  return { tv, id, token: started.value.token, commandAt, unanswered }
 }
 
 /** For `ms`, whether the relay ever held a channel other than the ones in `allowed`. */
@@ -129,13 +139,14 @@ async function heldOther(base, allowed, ms) {
 
 const deviceIdOf = (page, kind) => page.evaluate((k) => localStorage.getItem(`bam.device.${k}`), kind)
 
-run('cut-off: a start that never reached the server comes back only into a free connection', async ({ base }) => {
+/** The legs; every television page whose requests a leg cuts goes into `cutPages`. */
+async function legs(base, cutPages) {
   await idleRelay(base)
   await nothingHeld(base)
   const browser = await launch()
 
   // 1. Alone, back before the start gives up.
-  const one = await pressCutOff(browser, base, 'tv 1')
+  const one = await pressCutOff(browser, base, cutPages, 'tv 1')
   await one.tv.page.waitForTimeout(Math.max(0, one.pressedAt + 16000 - Date.now()))
   await one.tv.context.setOffline(false)
   const seen = []
@@ -152,7 +163,7 @@ run('cut-off: a start that never reached the server comes back only into a free 
   await idleRelay(base)
 
   // 2. A phone starts another channel meanwhile; the television is back before its start gives up.
-  const two = await pressCutOff(browser, base, 'tv 2')
+  const two = await pressCutOff(browser, base, cutPages, 'tv 2')
   const other = await otherChannel(base, two.item)
   const phone = await phonePlays(browser, base, other.group, other.channel)
   const phoneHolds = (await api(base, '/api/relay/status')).body.holding
@@ -171,7 +182,7 @@ run('cut-off: a start that never reached the server comes back only into a free 
   await idleRelay(base)
 
   // 3. After the give-up a phone plays another channel and goes quiet; then the television is back.
-  const three = await pressCutOff(browser, base, 'tv 3')
+  const three = await pressCutOff(browser, base, cutPages, 'tv 3')
   const failed = await until(() => playerState(three.tv.page), (s) => !!s && s.state === 'failed', { what: 'the start to give up', timeout: 90000, every: 500 })
   expect(failed.value.row === 'Sunucuya ulaşılamıyor', `the start gave up after ${Math.round(failed.ms / 1000)} s ("${failed.value.row}")`)
   const another = await otherChannel(base, three.item)
@@ -206,11 +217,24 @@ run('cut-off: a start that never reached the server comes back only into a free 
   // 4. What the television let go of itself is its own, unless another screen came to it meanwhile.
   const first = (await otherChannel(base, null)).channel
   const second = (await otherChannel(base, first.id)).channel
-  const four = await cutAfter(browser, base, 'tv 4', first, second, async () => {})
-  // At the next try of the back-off (at most 8 s here), not once the server lets that channel go.
-  const own = await until(() => playerState(four.tv.page), (s) => !!s && s.state !== 'starting', { what: 'the second channel', timeout: 10000, every: 200 })
+  const four = await cutAfter(browser, base, 'tv 4', first, second, async () => {}, cutPages)
+  // The server keeps a channel 20 s after its last viewer, and the television left the first one
+  // when the command came: waiting for it to go would put the new channel on the relay only after
+  // that. The new one comes at the next try of the back-off instead, whatever its timing.
+  const leftHeld = (await api(base, '/api/relay/status')).body.holding || []
+  expect(four.unanswered > 0 && leftHeld.length > 0,
+    `the cut left ${four.unanswered} of the start's checks unanswered; when it ends the server still holds the channel the television left (${leftHeld.join(', ')})`)
+  let newHeldAt = null
+  const own = await until(async () => {
+    const [s, relay] = await Promise.all([playerState(four.tv.page), api(base, '/api/relay/status')])
+    if (newHeldAt === null && (relay.body.holding || []).some((h) => leftHeld.indexOf(h) < 0)) newHeldAt = Date.now()
+    return s
+  }, (s) => !!s && s.state !== 'starting', { what: 'the second channel', timeout: 30000, every: 250 })
   expect(own.value.state === 'playing' && own.value.item === second.id && own.value.token === four.token,
-    `its requests go through again: the new channel plays ${(own.ms / 1000).toFixed(1)} s later with the same token, though the server still held the one the television had left`)
+    `its requests go through again: the new channel plays ${(own.ms / 1000).toFixed(1)} s later with the same token (${own.value.state})`)
+  const after = newHeldAt === null ? null : newHeldAt - four.commandAt
+  expect(after !== null && after < 20000,
+    `the relay held it ${after === null ? 'never' : `${(after / 1000).toFixed(1)} s`} after the command, before the one left could have run out its 20 s: the television did not wait for what it let go of itself`)
   await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: four.id } })
   forgetOffline(four.tv)
   await four.tv.context.close()
@@ -223,7 +247,7 @@ run('cut-off: a start that never reached the server comes back only into a free 
     onIt = await phonePlays(browser, base, (await otherChannel(base, null)).group, first)
     wakeUp = await goQuiet(onIt)
     firstHolds = (await api(base, '/api/relay/status')).body.holding
-  })
+  }, cutPages)
   expect(true, `a phone started the channel the television had left (${firstHolds.join(', ')}) and went quiet`)
   const pushed = await heldOther(base, firstHolds, 12000)
   const tvFive = await playerState(five.tv.page)
@@ -236,4 +260,14 @@ run('cut-off: a start that never reached the server comes back only into a free 
   forgetOffline(five.tv)
   noConsoleErrors()
   await browser.close()
+}
+
+run('cut-off: a start that never reached the server comes back only into a free connection', async ({ base }) => {
+  const cutPages = []
+  try {
+    await legs(base, cutPages)
+  } finally {
+    // A leg that fails leaves out the lines its cut made too: the console check of G10 judges the rest.
+    for (const opened of cutPages) forgetOffline(opened)
+  }
 })
