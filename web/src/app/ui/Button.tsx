@@ -1,6 +1,6 @@
 // Buttons of the phone and desktop app (DESIGN.md 6.11) and the lamp (5.2).
 import { useEffect, useState, type ReactNode } from 'react'
-import { itemKey, openOnTv, targetKey, targetVariant, useOffline, useTvItem, useTvSend, words, type TvTarget } from '../core'
+import { handoverStore, itemKey, openOnTv, targetKey, targetVariant, useOffline, useStore, useTvItem, useTvSend, words, type TvTarget } from '../core'
 import './ui.css'
 
 export interface ButtonProps {
@@ -73,6 +73,7 @@ export function TvButton({ target, exact = false, className }: { target: TvTarge
   const variant = targetVariant(target)
   const tvItem = useTvItem()
   const sent = useTvSend()
+  const handover = useStore(handoverStore)
   const offline = useOffline()
   const mine = sent.key === key && (!exact || sent.variantId === variant)
   useUntil(mine && sent.phase === 'sent' ? sent.until : 0)
@@ -83,8 +84,11 @@ export function TvButton({ target, exact = false, className }: { target: TvTarge
       </button>
     )
   }
-  if (tvItem && itemKey(tvItem) === key && (!exact || tvItem.variantId === variant)) return <OnTv />
-  const opening = mine && (sent.phase === 'sending' || (sent.phase === 'sent' && Date.now() < sent.until))
+  // While this device hands its stream over to this target, it still reads "Açılıyor" (SPEC 3.1):
+  // the television has it only once its picture shows and this device stops.
+  const handing = mine && handover.to === key
+  if (!handing && tvItem && itemKey(tvItem) === key && (!exact || tvItem.variantId === variant)) return <OnTv />
+  const opening = mine && (handing || sent.phase === 'sending' || (sent.phase === 'sent' && Date.now() < sent.until))
   return (
     <button
       type="button"

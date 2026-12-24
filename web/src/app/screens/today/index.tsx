@@ -1,7 +1,7 @@
 // Bugün (/): the page the app opens on (DESIGN.md 8, 10.4). The day's events come first, then the
 // household's first four favourite channels end the page. A section with nothing in it is not drawn.
-import { api, nav, useFavoriteChanges, useLoad, useServerEvent, type AppScreenProps } from '../../core'
-import { ChannelRow, GroupRow, ListHead } from '../../ui'
+import { api, useFavoriteChanges, useLoad, useServerEvent, type AppScreenProps } from '../../core'
+import { ChannelRow, ListHead } from '../../ui'
 import './today.css'
 
 /** Bugün shows the first four favourites; all of them are in Kanallar. */
@@ -9,15 +9,10 @@ const FAVORITES_SHOWN = 4
 
 /**
  * The place of the day's events (GET /api/today: Şimdi canlı, Az sonra, Daha sonra, Yarın,
- * Bitenler), which are not drawn yet. Until the remote becomes a layer over the tabs, the way into
- * it waits here.
+ * Bitenler), which are not drawn yet. The remote is the on-air strip now (SPEC 2), on every tab.
  */
 function Events() {
-  return (
-    <div className="today-events" data-slot="today-events">
-      <GroupRow name="Kumanda" onClick={() => nav.go('remote')} />
-    </div>
-  )
+  return <div className="today-events" data-slot="today-events" />
 }
 
 export function TodayScreen(_props: AppScreenProps<'today'>) {

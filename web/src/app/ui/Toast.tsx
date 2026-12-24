@@ -5,11 +5,11 @@ import { Lamp } from './Button'
 import './ui.css'
 
 /**
- * Where the shell draws it: `tabs` 10 above the tab bar; `remote` 10 above the remote's transport
- * keys; `player` just above the player's keys (home + 150 from the bottom); `bare` on a page with no
- * bar (setup), 12 above the home area.
+ * Where the shell draws it (SPEC 7): `tabs` 10 above the tab bar; `strip` 10 above the on-air strip;
+ * `player` just above the keys of the player and the Kumanda layer (home + 150 from the bottom);
+ * `bare` on a page with no bar (setup), 12 above the home area.
  */
-export type ToastPlace = 'tabs' | 'remote' | 'player' | 'bare'
+export type ToastPlace = 'tabs' | 'strip' | 'player' | 'bare'
 
 export function ToastHost({ place }: { place: ToastPlace }) {
   const state = useStore(toastStore)

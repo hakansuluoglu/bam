@@ -37,6 +37,8 @@ const GATES = [
   { id: 'cut-off', file: 'g-cut-off.mjs', what: 'a start that never reached the server comes back only into a free connection' },
   { id: 'cut-version', file: 'g-cut-version.mjs', what: 'a start cut off on a channel the server still holds: a version counts only while another screen is on it' },
   { id: 'take-words', file: 'g-take-words.mjs', what: 'the television names who took its channel; a plain Durdur stays silent' },
+  { id: 'kumanda', file: 'g-kumanda.mjs', what: 'the strip and the Kumanda layer drive the television: zap, versions, Yenile, a film\'s keys, Durdur' },
+  { id: 'dock', file: 'g-dock.mjs', what: 'one media element: the picture docks in the strip and comes back, same stream; × frees the connection' },
   { id: 'phone-shell', file: 'g-phone-shell.mjs', what: 'the phone opens on Bugün; four tabs at the bottom; Ayarlar and its buffer; toasts above the tabs' },
   { id: 'g10', file: 'g10-budgets.mjs', what: 'budgets on every screen; no console errors in the other gates' },
 ]

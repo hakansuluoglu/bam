@@ -36,9 +36,14 @@
 /* Where the TV button would be, on the row that is on the television. */
 .ui-ontv { display: inline-flex; flex: none; align-items: center; height: 44px; padding-right: 8px; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--fildisi); white-space: nowrap; }
 
-/* --- the plate on its band (6.14): plate top 104, band top 124 ---------------------------------- */
-.ui-remote { position: relative; height: 250px; }
-.ui-band { position: absolute; left: 0; right: 0; top: 20px; height: 210px; background: var(--bant); }
+/* --- the plate on its band (SPEC 6.4): the plate 12 from each side, the band 20 inside its top and
+   bottom, running the full width ------------------------------------------------------------------ */
+.ui-remote { position: relative; padding: 0 12px; }
+.ui-band { position: absolute; left: 0; right: 0; top: 20px; bottom: 20px; background: var(--bant); }
+/* The band alone, with a sentence: as tall as the plate would be. */
+.ui-remote--text { padding: 0; }
+.ui-remote--text .ui-band { position: relative; top: 0; bottom: auto; min-height: 196px; padding-top: 24px; padding-bottom: 24px; }
+@media (min-width: 481px) { .ui-remote--text .ui-band { left: auto; right: auto; margin: 0 calc(50% - 50vw); } }
 /* In a window wider than the column the line still runs edge to edge, as on the television. */
 @media (min-width: 481px) { .ui-band { left: calc(50% - 50vw); right: calc(50% - 50vw); } }
 .ui-band--text { display: flex; flex-direction: column; justify-content: center; padding: 0 28px; }
@@ -47,11 +52,7 @@
 .ui-band-action { align-self: flex-start; margin-top: 16px; }
 
 .ui-plate {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  top: 0;
-  height: 250px;
+  position: relative;
   padding: 16px;
   border-radius: 6px;
   background: var(--fildisi);
@@ -60,8 +61,8 @@
 .ui-where { display: flex; align-items: center; height: 22px; font-size: 15px; line-height: 22px; font-weight: 700; white-space: nowrap; overflow: hidden; }
 .ui-what { display: flex; align-items: center; height: 72px; margin-top: 12px; }
 .ui-what-text { flex: 1 1 auto; min-width: 0; }
-/* Playing on this device: the mark and name open the picture again. */
-.ui-what--back { cursor: pointer; }
+/* A film on the plate shows its poster where a channel shows its mark. */
+.ui-what .lib-poster--row { margin-right: 14px; }
 
 /* The name ladder: the box stays 34 high; each step is narrower, the last one ends in an ellipsis. */
 .ui-plate-name {
@@ -82,19 +83,10 @@
 .ui-info { height: 22px; margin-top: 4px; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--murekkep-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ui-info span { margin-right: 12px; }
 .ui-info span:last-child { margin-right: 0; }
-.ui-rule {
-  height: 42px;
-  margin-top: 12px;
-  font-size: 15px;
-  line-height: 21px;
-  font-weight: 500;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-.ui-acts { display: flex; margin-top: 14px; }
-.ui-acts .ui-btn { margin-right: 10px; }
+/* A film on another screen that this one cannot open (MKV): the sentence stands where "Telefona al" would. */
+.ui-plate-note { margin-top: 14px; font-size: 15px; line-height: 21px; font-weight: 500; }
+.ui-acts { display: flex; flex-wrap: wrap; margin-top: 14px; }
+.ui-acts .ui-btn { margin: 0 10px 0 0; }
 
 /* --- the channel mark on the plate (6.3): 72 x 72 murekkep ------------------------------------ */
 .ui-mark {
@@ -112,8 +104,8 @@
   color: var(--fildisi);
   text-align: center;
 }
-.ui-mark-stem { display: block; margin: 8px 4px 0; font-size: 14px; line-height: 15px; font-weight: 700; font-stretch: condensed; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ui-mark-fig { display: block; font-size: 44px; line-height: 44px; font-weight: 900; font-stretch: expanded; white-space: nowrap; }
+.ui-mark-stem { display: block; margin: 8px 4px 0; font-size: 15px; line-height: 16px; font-weight: 700; font-stretch: condensed; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-mark-fig { display: block; font-size: 42px; line-height: 44px; font-weight: 900; font-stretch: expanded; white-space: nowrap; }
 .ui-mark-fig--2 { font-size: 26px; line-height: 44px; }
 .ui-mark-fig--3 { font-size: 22px; line-height: 44px; font-weight: 800; font-stretch: condensed; }
 .ui-mark-fig--4 { font-size: 17px; line-height: 44px; font-weight: 800; font-stretch: extra-condensed; }
@@ -197,51 +189,63 @@
 .ui-group-count { flex: none; margin-left: 12px; font-size: 15px; line-height: 20px; font-weight: 500; color: var(--sis); }
 .ui-group-go { flex: none; margin: 0 13px 0 8px; color: var(--sis); }
 
-/* --- transport keys (6.11, 6.14): top 676 on the 852 frame, above the tab bar -------------------- */
-.ui-transport {
+/* --- transport keys (SPEC 6.1, 6.4): fixed at the bottom of the player and the Kumanda layer, 103
+   + home high (top 707 on the 844 phone): padding 14 10 (home + 8), faces 70 x 56 on bant, the label
+   15 / 18 semi-condensed 7 under the face. Pairs share an edge 2 apart, inner corners square. ------- */
+.ui-keys {
   position: fixed;
-  left: 50%;
-  bottom: calc(var(--tabs) + var(--home));
-  z-index: 10;
-  width: 100%;
-  max-width: 480px;
-  height: 94px;
-  padding: 10px 12px 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  justify-content: space-between;
+  padding: 14px 10px calc(var(--home) + 8px);
   background: var(--kadran);
-  transform: translateX(-50%);
 }
-/* A short window (a laptop, a phone on its side) has no room for the keys while someone types. */
-@media (max-height: 600px) { .app-shell:has(.ui-search-input:focus) .ui-transport { visibility: hidden; } }
-.ui-keys { display: flex; justify-content: space-between; }
+@media (min-width: 481px) { .ui-keys { left: calc(50% - 240px); right: auto; width: 480px; } }
 .ui-pair { display: flex; }
-.ui-key { display: block; width: 66px; text-align: center; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--satir); }
+.ui-key { display: block; width: 70px; text-align: center; font-size: 15px; line-height: 18px; font-weight: 600; color: var(--satir); }
 .ui-key-face {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 66px;
+  width: 70px;
   height: 56px;
-  margin-bottom: 8px;
+  margin-bottom: 7px;
   border-radius: 4px;
   background: var(--bant);
   color: var(--fildisi);
   transition: transform 90ms var(--ease-out);
 }
-.ui-key-label { display: block; white-space: nowrap; }
+.ui-key-label { display: block; margin: 0 -6px; white-space: nowrap; font-stretch: 87.5%; }
 .ui-pair .ui-key + .ui-key { margin-left: 2px; }
-.ui-pair .ui-key:first-child .ui-key-face { border-radius: 4px 0 0 4px; }
-.ui-pair .ui-key:last-child .ui-key-face { border-radius: 0 4px 4px 0; }
+.ui-pair .ui-key:first-child:not(:last-child) .ui-key-face { border-radius: 4px 0 0 4px; }
+.ui-pair .ui-key:last-child:not(:first-child) .ui-key-face { border-radius: 0 4px 4px 0; }
 .ui-key:active .ui-key-face { transform: scale(.96); }
 .ui-key:disabled { opacity: .4; cursor: default; }
 .ui-key:disabled:active .ui-key-face { transform: none; }
 .ui-key:focus-visible { outline-offset: 0; }
+/* A phone narrower than five keys of 70 (320 wide): the keys share the width, never under 44. */
+@media (max-width: 379px) { .ui-key, .ui-key-face { width: calc((100vw - 32px) / 5); } }
+
+/* Now and next from the guide, only when it has data: 15 / 22, the time in sis, the next in satir. */
+.ui-guide { font-size: 15px; line-height: 22px; font-weight: 500; color: var(--fildisi); }
+.ui-guide-now, .ui-guide-next { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-guide-next { color: var(--satir); }
+.ui-guide-time { margin-right: 10px; color: var(--sis); }
+
+/* "Küçült" (SPEC 6.1): the down chevron and the word, 16 / 20, 700, a 48-high target at x 6. */
+.ui-min { display: flex; align-items: center; height: 48px; margin-right: auto; padding: 0 14px 0 8px; font-size: 16px; line-height: 20px; font-weight: 700; color: var(--fildisi); }
+.ui-min svg { margin-right: 6px; }
+.ui-min:focus-visible { outline-offset: -3px; }
 
 /* --- toast (6.13): left 12, right 12, 10 above the tab bar, at least 48 high, up to two lines ------ */
 .ui-toast-wrap { position: fixed; left: 0; right: 0; bottom: calc(var(--tabs) + var(--home) + 10px); z-index: 35; padding: 0 12px; pointer-events: none; }
 @media (min-width: 481px) { .ui-toast-wrap { left: calc(50% - 240px); right: auto; width: 480px; } }
-/* On the remote page its transport keys (94 high) sit on the tab bar: the toast goes over them. */
-.ui-toast-wrap--remote { bottom: calc(var(--tabs) + var(--home) + 94px + 10px); }
-/* In the player, just above its keys. */
+/* With the on-air strip (88 high, 8 above the tab bar): 10 above the strip, its bottom edge at 640. */
+.ui-toast-wrap--strip { bottom: calc(var(--tabs) + var(--home) + 88px + 18px); }
+/* In the player and the Kumanda layer, just above their keys. */
 .ui-toast-wrap--player { bottom: calc(var(--home) + 150px); }
 .ui-toast-wrap--bare { bottom: calc(var(--home) + 12px); }
 .ui-toast {
@@ -273,11 +277,12 @@
   bottom: 0;
   width: 100%;
   max-width: 480px;
-  max-height: 80vh;
+  max-height: 86vh;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0 12px calc(var(--home) + 8px) 28px;
-  border-top: 1px solid var(--bant);
+  border-top: 1px solid var(--satir);
+  border-radius: 8px 8px 0 0;
   background: var(--kadran);
   transform: translate(-50%, 100%);
   transition: transform 120ms var(--ease-in);
@@ -288,9 +293,17 @@
 .ui-sheet-head { display: flex; align-items: center; height: 64px; border-bottom: 1px solid var(--bant); }
 .ui-sheet-title { flex: 1 1 auto; min-width: 0; font-size: 22px; line-height: 28px; font-weight: 800; font-stretch: semi-expanded; letter-spacing: -.012em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ui-sheet-close { flex: none; height: 44px; padding: 0 4px 0 16px; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--fildisi); }
-.ui-pick { display: flex; align-items: center; width: 100%; min-height: 64px; border-bottom: 1px solid var(--bant); text-align: left; }
+/* A choice row of a sheet (SPEC 6.3): at least 72 high, label 18 / 23 700, sub 15 / 20 sis. */
+.ui-pick { display: flex; align-items: center; width: 100%; min-height: 72px; border-bottom: 1px solid var(--bant); text-align: left; }
 .ui-pick:last-child { border-bottom: 0; }
-.ui-pick-text { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+.ui-pick-text { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; padding-right: 8px; }
 .ui-pick-label { font-size: 18px; line-height: 23px; font-weight: 700; color: var(--fildisi); }
+.ui-pick-sub { font-size: 15px; line-height: 20px; font-weight: 500; color: var(--sis); }
 .ui-pick .ui-ver-facts { color: var(--sis); }
-.ui-pick-on { display: inline-flex; align-items: center; flex: none; padding-right: 8px; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--fildisi); }
+.ui-pick-go { display: flex; flex: none; margin-right: 6px; color: var(--sis); }
+.ui-pick-on { display: inline-flex; align-items: center; flex: none; margin-right: 6px; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--fildisi); }
+/* A sentence in a sheet (15 / 22, satir; the name in it fildisi 700), and its buttons on a line. */
+.ui-sheet-say { padding: 14px 0 8px; font-size: 15px; line-height: 22px; font-weight: 500; color: var(--satir); }
+.ui-sheet-say b { color: var(--fildisi); font-weight: 700; }
+.ui-sheet-acts { display: flex; flex-wrap: wrap; margin: 8px 0 10px; }
+.ui-sheet-acts .ui-btn { margin: 0 10px 8px 0; }

@@ -3,13 +3,10 @@
 import { env } from '../../shared/env'
 import type { Device, DeviceKind, PlayItem, StreamRef } from '../../shared/types'
 
-/** The plate's mark and name while the picture is on this device: a tap shows the picture again. */
-export const showPicture = 'Görüntüyü aç'
-
 /**
- * The plate's rule line for a film or an episode on another screen that this device cannot open
- * (MKV and the like): "Bu film telefonda açılmıyor; televizyonda izleniyor." `there` is where it
- * plays ("televizyonda", "Salon TV ekranında").
+ * The Kumanda plate's note for a film or an episode on another screen that this device cannot open
+ * (MKV and the like), where "Telefona al" would be: "Bu film telefonda açılmıyor; televizyonda
+ * izleniyor." `there` is where it plays ("televizyonda", "Salon TV ekranında").
  */
 export function notHere(kind: PlayItem['kind'], selfKind: DeviceKind, there: string): string {
   const what = kind === 'episode' ? 'Bu bölüm' : 'Bu film'

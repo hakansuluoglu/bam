@@ -1,15 +1,16 @@
 // Gate phone-shell: the phone's frame (DESIGN.md 6.14, 8, 10.4). The app opens on Bugün; four tabs,
 // Bugün, Kanallar, Filmler, Diziler, sit at the bottom and the open one is marked; the header's
 // Ayarlar button opens Ayarlar, whose buffer block changes the buffer and says so in a toast 10 above
-// the tab bar; Geri comes back; Bugün shows at most four favourites and the way into the remote; an
-// old address lands on Bugün. No text under 15 px and no tap target under 44 px on these pages, and
+// the tab bar; Geri comes back; Bugün shows at most four favourites and no remote row (the remote is
+// the strip and its Kumanda layer: with nothing on air there is no strip, and the layer at /kumanda
+// rests with every key inert); an old address lands on Bugün. No text under 15 px and no tap target under 44 px on these pages, and
 // in a window wider than the phone the column is centred.
 //
 //   node scripts/e2e/g-phone-shell.mjs --url http://localhost:8880
 //
 // The favourites it adds and the buffer it changes are put back as they were.
 import { api, expect, launch, openPhone, run, waitFor } from './lib.mjs'
-import { noConsoleErrors, toRemote } from './gate-lib.mjs'
+import { noConsoleErrors } from './gate-lib.mjs'
 
 const TABS = ['Bugün', 'Kanallar', 'Filmler', 'Diziler']
 
@@ -118,9 +119,13 @@ run('phone shell: Bugün first, four tabs at the bottom, Ayarlar with the buffer
       events: !!document.querySelector('[data-slot="today-events"]'),
       head: (document.querySelector('#today-favorites') || {}).textContent || null,
       rows: document.querySelectorAll('[aria-labelledby="today-favorites"] .ui-row').length,
+      remoteRow: /Kumanda/.test(document.querySelector('#app').innerText),
+      strip: document.querySelectorAll('.strip, .strip-bed').length,
     }))
     expect(today.events, 'Bugün keeps the place of the day\'s events')
     expect(today.head === 'Favoriler' && today.rows === 4, `"Favoriler" shows the first four favourites (${today.rows})`)
+    expect(!today.remoteRow, 'Bugün has no "Kumanda" row: the remote is the strip')
+    expect(today.strip === 0, `with nothing on air there is no strip (${today.strip} strip parts)`)
     await noSmallParts(page, 'Bugün')
 
     // --- a tab moves the mark ---
@@ -157,6 +162,8 @@ run('phone shell: Bugün first, four tabs at the bottom, Ayarlar with the buffer
     const said = await waitFor(toastText, (t) => !!t && /^Buffer \d+ saniye oldu$/.test(t), { timeout: 8000, what: 'the buffer toast' })
     const changed = (await api(base, '/api/status')).body.settings.cushionSeconds
     expect(changed !== cushion && said === `Buffer ${changed} saniye oldu`, `the toast says "${said}" and the server keeps ${changed}`)
+    // Measured once its entrance (it rises 12 px in 160 ms) is over.
+    await page.waitForFunction(() => document.querySelector('.ui-toast').getAnimations().length === 0, null, { timeout: 3000 })
     const toast = await page.evaluate(() => {
       const t = document.querySelector('.ui-toast').getBoundingClientRect()
       const b = document.querySelector('.app-tabs').getBoundingClientRect()
@@ -168,12 +175,29 @@ run('phone shell: Bugün first, four tabs at the bottom, Ayarlar with the buffer
     await waitFor(toastText, (t) => t === `Buffer ${cushion} saniye oldu`, { timeout: 8000, what: 'the buffer back where it was' })
     expect((await api(base, '/api/status')).body.settings.cushionSeconds === cushion, `the buffer is back at ${cushion} s`)
 
-    // --- Geri, then the remote from Bugün ---
+    // --- Geri, then the Kumanda layer at rest ---
     await page.click('.settings-back')
     await page.waitForFunction(() => location.pathname === '/' && !!document.querySelector('[data-slot="today-events"]'))
     expect(true, 'Geri goes back to Bugün')
-    await toRemote(page)
-    expect(path(page) === '/kumanda' && (await page.locator('.ui-transport').count()) === 1, `Bugün's "Kumanda" opens the remote at /kumanda (${path(page)})`)
+    await page.evaluate(() => {
+      history.pushState({}, '', '/kumanda')
+      dispatchEvent(new PopStateEvent('popstate'))
+    })
+    await page.waitForSelector('.remote .ui-keys')
+    const layer = await page.evaluate(() => ({
+      idle: document.querySelector('.remote').getAttribute('data-remote'),
+      band: (document.querySelector('.remote .ui-band-text') || {}).textContent || null,
+      keys: document.querySelectorAll('.remote .ui-key').length,
+      live: document.querySelectorAll('.remote .ui-key:not([disabled])').length,
+      resting: !!document.querySelector('.ui-keys--idle'),
+      tabs: document.querySelectorAll('.app-tabs').length,
+    }))
+    expect(layer.idle === 'idle' && layer.band === 'Şu an açık yayın yok', `the layer at /kumanda with nothing on air says "${layer.band}" (${layer.idle})`)
+    expect(layer.resting && layer.keys >= 4 && layer.live === 0 && layer.tabs === 0, `its ${layer.keys} keys rest, none acts, no tab bar (${layer.live} active)`)
+    await noSmallParts(page, 'the Kumanda layer at rest')
+    await page.locator('.ui-min').click()
+    await page.waitForFunction(() => location.pathname === '/' && !!document.querySelector('.app-tabs'))
+    expect(true, '"Küçült" folds the layer back to Bugün')
 
     // --- an old address lands on Bugün ---
     await page.goto(`${base}/eski-adres`, { waitUntil: 'load' })

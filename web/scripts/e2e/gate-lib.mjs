@@ -14,19 +14,36 @@ export function openPhonePlayer(browser, base, path = '/') {
   return openPhone(browser, base, { path: `${path}${glue}engine=hlsjs` })
 }
 
-/**
- * The phone's remote (the plate, the search field, the transport keys) from wherever the page is: a
- * page of its own (the player) is left with the back gesture, then Bugün's "Kumanda" row opens the
- * remote at /kumanda. The one place the scripts know how the remote is reached.
- */
-export async function toRemote(page) {
+/** Leaves a page of its own (the player, the Kumanda layer) the way a person does: "Küçült", else back. */
+export async function toTabs(page) {
+  // A page just loaded may not have drawn yet: going back then would leave the app altogether.
+  await page.waitForSelector('.app-tab, .ui-min', { timeout: 10000 }).catch(() => {})
   for (let i = 0; i < 3 && !(await page.locator('.app-tab').count()); i++) {
-    await page.goBack()
+    const min = page.locator('.ui-min')
+    if (await min.count()) await min.first().click()
+    else await page.goBack()
     await page.locator('.app-tab').first().waitFor({ timeout: 3000 }).catch(() => {})
   }
-  await page.locator('.app-tab', { hasText: 'Bugün' }).first().click()
-  await page.locator('[data-slot="today-events"] .ui-group', { hasText: 'Kumanda' }).first().click()
-  await page.waitForSelector('.ui-searchbar', { timeout: 20000 })
+}
+
+/**
+ * The Kumanda layer (SPEC 6.4: the plate, "Telefona al", the versions, the key row) from wherever the
+ * page is: a page of its own is left first, then a tap on the strip of what another screen plays opens
+ * the layer at /kumanda. The one place the scripts know how the layer is reached.
+ */
+export async function toKumanda(page) {
+  await toTabs(page)
+  const strip = page.locator('.strip-body[aria-label="Kumandayı aç"]')
+  await strip.waitFor({ timeout: 15000 })
+  await strip.click()
+  await page.waitForSelector('.remote .ui-keys', { timeout: 10000 })
+}
+
+/** The search field at the top of Kanallar (SPEC 5), focused. */
+export async function toSearch(page) {
+  await toTabs(page)
+  await page.locator('.app-tab', { hasText: 'Kanallar' }).first().click()
+  await page.waitForSelector('.ui-searchbar .ui-search-input', { timeout: 20000 })
 }
 
 /**

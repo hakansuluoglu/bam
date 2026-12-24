@@ -104,6 +104,28 @@ export function togglePip(video: HTMLVideoElement): void {
   }
 }
 
+/** Whether the picture is in the system's own picture-in-picture window now. */
+export function inPip(video: HTMLVideoElement): boolean {
+  const d = document as Document & { pictureInPictureElement?: Element | null }
+  if (d.pictureInPictureElement === video) return true
+  return (video as AppleVideo).webkitPresentationMode === 'picture-in-picture'
+}
+
+/** Re-renders when the picture enters or leaves the system's picture-in-picture window. */
+export function usePip(video: HTMLVideoElement): boolean {
+  const [on, setOn] = useState(() => inPip(video))
+  useEffect(() => {
+    const changed = () => setOn(inPip(video))
+    const names = ['enterpictureinpicture', 'leavepictureinpicture', 'webkitpresentationmodechanged']
+    for (const name of names) video.addEventListener(name, changed)
+    changed()
+    return () => {
+      for (const name of names) video.removeEventListener(name, changed)
+    }
+  }, [video])
+  return on
+}
+
 /** True once Safari reports an AirPlay receiver nearby; the button then opens the system's picker. */
 export function useAirPlay(video: HTMLVideoElement): boolean {
   const [available, setAvailable] = useState(false)

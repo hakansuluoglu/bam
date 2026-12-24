@@ -1,5 +1,6 @@
-// A sheet from the bottom edge for one short choice (the plate's "Sürüm: RAW"). Opaque kadran over
-// a murekkep scrim; it slides in with a transform and closes on the scrim, "Kapat", Esc or Back.
+// A sheet from the bottom edge for one short choice (the versions, "Televizyon kapalı görünüyor").
+// Opaque kadran over a murekkep scrim; it slides in with a transform and closes on the scrim, its
+// close word, Esc or Back.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import './ui.css'
 
@@ -8,12 +9,14 @@ export interface SheetProps {
   onClose: () => void
   /** The heading: what the choice is about ("BeIN Spor 1"). */
   title: string
+  /** The close word in the head: "Kapat" unless said otherwise; null for a sheet that has none (SPEC 4.9). */
+  close?: string | null
   children: ReactNode
 }
 
 const CLOSE_MS = 120
 
-export function Sheet({ open, onClose, title, children }: SheetProps) {
+export function Sheet({ open, onClose, title, close = 'Kapat', children }: SheetProps) {
   // Kept mounted for the closing motion; `shown` drives the transform.
   const [mounted, setMounted] = useState(open)
   const [shown, setShown] = useState(false)
@@ -44,9 +47,11 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
       <div className="ui-sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel}>
         <div className="ui-sheet-head">
           <h2 className="ui-sheet-title">{title}</h2>
-          <button type="button" className="ui-sheet-close" onClick={onClose}>
-            Kapat
-          </button>
+          {close ? (
+            <button type="button" className="ui-sheet-close" onClick={onClose}>
+              {close}
+            </button>
+          ) : null}
         </div>
         <div className="ui-sheet-body">{children}</div>
       </div>

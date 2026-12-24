@@ -1,10 +1,9 @@
-// The top of the remote, shared by its two routes: the plate, then the search field. The shell
-// keeps this one element mounted while the address moves between `/kumanda` and `/ara`, so the field
-// keeps its focus (and an iPhone its keyboard): focusing the field opens search, typing replaces the
-// address, leaving it empty and unfocused returns to the live list.
+// The search field at the top of Kanallar (SPEC 5), shared by `/kanallar` and `/ara`. The shell
+// keeps this one element mounted while the address moves between the two, so the field keeps its
+// focus (and an iPhone its keyboard): focusing the field opens search, typing replaces the address,
+// leaving it empty and unfocused returns to Kanallar.
 import { useEffect, useRef, useState } from 'react'
 import { nav, useRoute } from '../core'
-import { RemotePlate } from './RemotePlate'
 import { SearchField } from './SearchField'
 import './ui.css'
 
@@ -12,7 +11,7 @@ function queryOf(route: ReturnType<typeof useRoute>): string {
   return route.name === 'search' ? (route.params as { q?: string }).q ?? '' : ''
 }
 
-export function RemoteTop() {
+export function SearchTop() {
   const route = useRoute()
   const [value, setValue] = useState(() => queryOf(route))
   const input = useRef<HTMLInputElement | null>(null)
@@ -35,7 +34,7 @@ export function RemoteTop() {
       const current = nav.current()
       if (current.name !== 'search' || (current.params as { q?: string }).q) return
       if (input.current && document.activeElement === input.current) return
-      nav.up('remote')
+      nav.up('live')
     }, 200)
   }
   const onClear = () => {
@@ -43,19 +42,16 @@ export function RemoteTop() {
     input.current?.focus()
   }
   return (
-    <>
-      <RemotePlate />
-      <div className="ui-searchbar">
-        <SearchField
-          value={value}
-          onChange={write}
-          onFocus={onFocus}
-          onBlur={onBlur}
-          onClear={onClear}
-          inputRef={input}
-          autoFocus={route.name === 'search'}
-        />
-      </div>
-    </>
+    <div className="ui-searchbar">
+      <SearchField
+        value={value}
+        onChange={write}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onClear={onClear}
+        inputRef={input}
+        autoFocus={route.name === 'search'}
+      />
+    </div>
   )
 }

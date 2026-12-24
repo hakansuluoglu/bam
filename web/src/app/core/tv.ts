@@ -1,11 +1,15 @@
 // "TV'de aç": the one way every screen of this app sends something to the television (or, for a
 // version change, to whichever screen it is on air). POST /api/play with this device as `from`,
 // then the answer said as it is: delivered, the app being started, or the television asleep.
+//
+// While this device plays, a start sent to the television is a hand-over (SPEC 3.1): this device
+// plays on until the television reports the new stream's first picture, and only then stops. With
+// the television off, nothing is cut: the question "Televizyon kapalı görünüyor" asks whether to wait.
 import { savedDeviceId } from '../../shared/device'
 import { OfflineError } from '../../shared/http'
 import { createStore, type ReadStore } from '../../shared/store'
 import type { Channel, Device, Episode, Movie, PlayItem, PlayRequest, PlayResponse } from '../../shared/types'
-import { session } from './runtime'
+import { player, session } from './runtime'
 import { toast } from './toast'
 import { itemTitle, words } from './words'
 
@@ -55,8 +59,105 @@ export const tvSendStore: ReadStore<TvSendState> = store
 
 /** How long a command waits on the server for a screen that is not running (docs/api.md). */
 const WAITS_MS = 3 * 60000
+/** How long this device plays on after the television confirmed, waiting for its first picture. */
+const HANDOVER_MS = 30000
+
+/** A hand-over under way: what this device plays (`from`) and what the television is to play (`to`), as item keys. */
+export interface HandoverState {
+  from: string | null
+  to: string | null
+}
+
+const handover = createStore<HandoverState>({ from: null, to: null })
+
+/** The strip reads it: "TV'ye geçiyor" while what plays here is being handed to the television. */
+export const handoverStore: ReadStore<HandoverState> = handover
+
+/** The question of SPEC 4.9: a start for the television that is off, while this device plays on. */
+export interface TvOffState {
+  open: boolean
+  /** "TRT 1", "Oppenheimer": what will open on the television. */
+  what: string
+  from: string | null
+  to: string | null
+  /** When the server drops the waiting command (ms). */
+  until: number
+}
+
+const tvOff = createStore<TvOffState>({ open: false, what: '', from: null, to: null, until: 0 })
+
+export const tvOffStore: ReadStore<TvOffState> = tvOff
 
 const two = (n: number) => (n < 10 ? `0${n}` : String(n))
+
+const ACTIVE = ['starting', 'playing', 'buffering']
+
+/** What this device plays now (starting, playing or buffering), as an item key; null when nothing. */
+function playingHere(): string | null {
+  const now = player.getSnapshot()
+  return now.item && ACTIVE.indexOf(now.state) >= 0 ? itemKey(now.item) : null
+}
+
+/** Whether a connected television reports `key` with its picture there. */
+function tvShows(devices: Device[], key: string): boolean {
+  return devices.some((d) => d.kind === 'tv' && d.online && !!d.state && d.state.status === 'playing' && itemKey(d.state.item) === key)
+}
+
+let endHandover: (() => void) | null = null
+
+/**
+ * This device plays `from` on until the television shows `to`, then stops. When this device stops,
+ * loses the stream or turns to something else first, or `ms` pass, it is left as it is.
+ */
+function watchHandover(from: string, to: string, ms: number): void {
+  if (endHandover) endHandover()
+  handover.set({ from, to })
+  let unsubscribePlayer = () => {}
+  let unsubscribeSession = () => {}
+  const end = () => {
+    clearTimeout(timer)
+    unsubscribePlayer()
+    unsubscribeSession()
+    if (endHandover !== end) return
+    endHandover = null
+    handover.set({ from: null, to: null })
+  }
+  const check = () => {
+    if (playingHere() !== from) return end()
+    if (!tvShows(session.state.get().devices, to)) return
+    end()
+    player.stop()
+  }
+  endHandover = end
+  const timer = setTimeout(end, ms)
+  unsubscribePlayer = player.subscribe(check)
+  unsubscribeSession = session.state.subscribe(check)
+  check()
+}
+
+function clearHandover(from: string): void {
+  if (handover.get().from !== from) return
+  if (endHandover) endHandover()
+  else handover.set({ from: null, to: null })
+}
+
+/**
+ * The answer to "Televizyon kapalı görünüyor". `wait`: the command keeps waiting on the server and
+ * this device hands over once the television plays it. Otherwise "Vazgeç": a stop to the television
+ * drops the waiting command (docs/api.md, POST /api/control), and this device plays on.
+ */
+export function answerTvOff(wait: boolean): void {
+  const state = tvOff.get()
+  if (!state.open) return
+  tvOff.set({ open: false, what: state.what, from: state.from, to: state.to, until: state.until })
+  if (wait) {
+    toast(words.tvWaitToast)
+    if (state.from && state.to && state.until > Date.now()) watchHandover(state.from, state.to, state.until - Date.now())
+    return
+  }
+  session.control('stop', { device: 'tv' }).catch(() => {})
+  settleTvSend()
+}
 
 /** The key a target is known by in TvSendState and in a device's state ("live:trt-1"). */
 export function targetKey(target: TvTarget): string {
@@ -173,6 +274,13 @@ export function openOnTv(target: TvTarget, options: { device?: string; quiet?: b
   const say = (text: string) => {
     if (!options.quiet) toast(text)
   }
+  // A start for the television while this device plays: a hand-over, said as one.
+  const here = options.device === undefined || options.device === 'tv' ? playingHere() : null
+  const hereName = here ? itemTitle(player.getSnapshot().item!) : ''
+  if (here) {
+    if (endHandover) endHandover()
+    handover.set({ from: here, to: key })
+  }
   const promise = senderId()
     .then((from) => {
       const body: PlayRequest = Object.assign(requestOf(target), { device: options.device ?? 'tv' })
@@ -185,11 +293,16 @@ export function openOnTv(target: TvTarget, options: { device?: string; quiet?: b
         const device = response.device as Pick<Device, 'name' | 'kind'> | null
         const now = Date.now()
         if (response.delivered || response.launched) {
-          const message = response.delivered ? words.tvDelivered(said, device) : words.tvLaunched(said)
+          let message = response.delivered ? words.tvDelivered(said, device) : words.tvLaunched(said)
           store.set({ key, variantId, what: said, phase: 'sent', at: now, until: now + (response.delivered ? 10000 : 25000) })
+          if (here) {
+            message = here === key ? words.handoverSame(said, session.kind) : words.handoverOther(said, hereName, session.kind)
+            watchHandover(here, key, HANDOVER_MS + (response.delivered ? 0 : 25000))
+          }
           say(message)
           return { outcome: response.delivered ? 'delivered' : 'launched', message, response, error: null }
         }
+        if (here) clearHandover(here)
         if (!response.needsLaunch) {
           // Neither delivered nor startable: the app is no longer on the set, so nothing waits for it
           // and no button stays "Açılıyor".
@@ -198,11 +311,14 @@ export function openOnTv(target: TvTarget, options: { device?: string; quiet?: b
           return { outcome: 'failed', message: words.tvGone, response, error: null }
         }
         store.set({ key, variantId, what: said, phase: 'waiting', at: now, until: started + WAITS_MS })
-        say(words.tvAsleepShort)
+        // This device plays on meanwhile; whether to wait for the television is asked, not toasted.
+        if (here && playingHere() === here) tvOff.set({ open: true, what: said, from: here, to: key, until: started + WAITS_MS })
+        else say(words.tvAsleepShort)
         return { outcome: 'needsLaunch', message: words.tvAsleep, response, error: null }
       },
       (error: unknown): TvSendResult => {
         const failure = error instanceof Error ? error : new OfflineError()
+        if (here) clearHandover(here)
         store.set({ key, variantId, what, phase: 'failed', at: Date.now(), until: 0 })
         say(failure.message)
         return { outcome: 'failed', message: failure.message, response: null, error: failure }

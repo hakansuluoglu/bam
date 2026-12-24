@@ -511,8 +511,10 @@ id that matches no screen answers 404 (below) before anything is sent or any str
     app itself (the answer then takes 2-4 s): `launched: true`, `needsLaunch: false`.
   * Otherwise `needsLaunch: true`: the television is off or cannot be started from here. The voice
     assistant then switches it on and launches the TV app named in `app`. A phone toasts "TV kapalı.
-    Bam'ı açınca kendiliğinden başlar.", and its Kumanda band says "{X} hazır. Televizyon kapalı
-    görünüyor. Televizyonu açıp Bam'ı başlatınca kendiliğinden açılır." for the 3 minutes the command waits.
+    Bam'ı açınca kendiliğinden başlar.", and its Kumanda layer's band says "{X} hazır. Televizyon kapalı
+    görünüyor. Televizyonu açıp Bam'ı başlatınca kendiliğinden açılır." for the 3 minutes the command
+    waits. A phone that plays something itself asks first instead ("Televizyon kapalı görünüyor":
+    "Televizyonu bekle" or "Vazgeç") and plays on meanwhile.
   * `delivered`, `launched` and `needsLaunch` all `false` (television targets only): Bam is no longer
     on the television (`GET /api/tv` says `app: "missing"`). Starting it is no use, so nothing promises
     it: `say` is "Bam televizyondan silinmiş; telefondan yeniden kurmak gerekiyor." (with `app` as the

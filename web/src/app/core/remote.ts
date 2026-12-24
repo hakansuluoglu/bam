@@ -102,8 +102,11 @@ export function takeHere(onAir: OnAir): void {
   openPlayer()
 }
 
+/** Opens the player; from the Kumanda layer it takes the layer's place, so "Küçült" does not land on an empty layer. */
 function openPlayer(): void {
-  if (router.current().name !== 'player') router.go('player')
+  const name = router.current().name
+  if (name === 'remote') router.replace('player')
+  else if (name !== 'player') router.go('player')
 }
 
 /**
@@ -129,17 +132,15 @@ export function playEpisodeHere(episode: Episode, series: { id: number; name: st
 
 /**
  * "TV'ye gönder": what this device plays goes to the television, from the same moment of a film.
- * Once the television has it, this device stops instead of waiting to be pushed off the connection.
+ * It is a hand-over (./tv.ts): this device plays on until the television shows its first picture,
+ * then stops; with the television off the question "Televizyon kapalı görünüyor" is asked.
  */
 export function sendHereToTv(): Promise<TvSendResult | null> {
   const snapshot = player.getSnapshot()
   if (!snapshot.item) return Promise.resolve(null)
   const item: PlayItem = Object.assign({}, snapshot.item)
   if (item.kind !== 'live') item.position = Math.floor(player.getProgress().position)
-  return openOnTv({ item }).then((result) => {
-    if (result.outcome === 'delivered' || result.outcome === 'launched') player.stop()
-    return result
-  })
+  return openOnTv({ item })
 }
 
 const details: Record<string, { data: ChannelDetail; at: number }> = {}

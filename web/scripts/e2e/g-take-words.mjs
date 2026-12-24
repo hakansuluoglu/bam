@@ -1,17 +1,18 @@
 // Gate "take-words": what the television says when its channel goes to another screen, and when it
 // says nothing.
-//   1. A phone that plays the very channel the television plays presses Durdur on the remote (the
-//      plate aims at the television): the television stops and says nothing. Only a stop marked as a take
-//      (docs/api.md, POST /api/control "take") is news.
-//   2. An idle phone presses "Telefona al": the phone plays it, the television stops and says
-//      "Yayın telefona alındı".
+//   1. A phone that plays the very channel the television plays presses Durdur in the Kumanda layer
+//      (the plate aims at the television): the television stops and says nothing. Only a stop marked
+//      as a take (docs/api.md, POST /api/control "take") is news. While the phone plays, its strip is
+//      its own run (SPEC 2.2), so the layer is opened at its address, /kumanda, without a reload.
+//   2. An idle phone taps the strip of what the television plays and presses "Telefona al" in the
+//      layer: the phone plays it, the television stops and says "Yayın telefona alındı".
 //   3. The television plays a channel under its browse screen (Geri left the player) and a computer
 //      starts an episode, which takes the connection: the toast names the episode as the computer
 //      reports it ("<dizi> S01 B03 başka ekranda açıldı"), never the server's bare "Bölüm".
 //
 //   node scripts/e2e/g-take-words.mjs --url http://localhost:8880
 import { api, deviceId, expect, launch, openTv, press, run, waitFor } from './lib.mjs'
-import { idleRelay, noConsoleErrors, openPhonePlayer, otherChannel, toRemote } from './gate-lib.mjs'
+import { idleRelay, noConsoleErrors, openPhonePlayer, otherChannel, toKumanda } from './gate-lib.mjs'
 import { playerState, playOn, until } from './tv-player-lib.mjs'
 
 const toastNow = (page) => page.evaluate(() => {
@@ -37,10 +38,13 @@ const stateOf = async (base, id) => {
   return d && d.state ? { status: d.state.status, item: d.state.item ? String(d.state.item.id) : null } : { status: 'none', item: null }
 }
 
-/** To the remote from wherever the phone is: the player is a page of its own, the back gesture leaves it and the play goes on. */
-async function toKumanda(phone) {
-  await toRemote(phone.page)
-  await phone.page.waitForSelector('.ui-plate .ui-where', { timeout: 20000 })
+/** The Kumanda layer at its address, inside the running page (no reload: the phone's stream goes on). */
+async function layerByAddress(page) {
+  await page.evaluate(() => {
+    history.pushState({}, '', '/kumanda')
+    dispatchEvent(new PopStateEvent('popstate'))
+  })
+  await page.waitForSelector('.remote .ui-plate .ui-where', { timeout: 20000 })
 }
 
 run('take-words: the television names who took its channel; a plain Durdur stays silent', async ({ base }) => {
@@ -71,10 +75,10 @@ run('take-words: the television names who took its channel; a plain Durdur stays
   }), (s) => s === 'hold' || s === 'playing', { timeout: 30000, every: 200, what: 'the hold screen or the phone playing' })
   if (opened === 'hold') await phone.page.getByRole('button', { name: 'Telefonda aç' }).click()
   await waitFor(() => stateOf(base, phoneId), (s) => s.status === 'playing' && s.item === channel.id, { timeout: 40000, every: 500, what: 'the phone playing the same channel' })
-  await toKumanda(phone)
+  await layerByAddress(phone.page)
   const where = await waitFor(async () => (await phone.page.locator('.ui-plate .ui-where').first().textContent()).trim(), (w) => w === 'Televizyonda açık', { timeout: 10000, every: 250, what: 'the plate aiming at the television' })
   expect(where === 'Televizyonda açık', `both play it; the phone's plate aims at the television ("${where}")`)
-  await phone.page.getByRole('button', { name: 'Durdur' }).click()
+  await phone.page.locator('.remote .ui-keys .ui-key', { hasText: 'Durdur' }).click()
   const plain = await tvToast(tv.page, 5000)
   await waitFor(() => stateOf(base, tvId), (s) => s.status !== 'playing', { timeout: 10000, what: 'the television stopped' })
   expect(plain === null, `Durdur stopped the television, which said nothing (${JSON.stringify(plain)})`)
@@ -85,7 +89,8 @@ run('take-words: the television names who took its channel; a plain Durdur stays
 
   // 2. "Telefona al" from an idle phone.
   await tvPlays()
-  await toKumanda(phone)
+  await toKumanda(phone.page)
+  await phone.page.waitForSelector('.remote .ui-plate .ui-where', { timeout: 20000 })
   await phone.page.getByRole('button', { name: 'Telefona al' }).click()
   const taken = await tvToast(tv.page, 30000)
   expect(taken === 'Yayın telefona alındı', `"Telefona al": the television says "${taken}"`)

@@ -1,8 +1,9 @@
-// Behaviour script: the phone is the remote. Search "trt 1" on the remote (Bugün's "Kumanda"), tap "TV'de aç" on
+// Behaviour script: the phone is the remote. Search "trt 1" at the top of Kanallar, tap "TV'de aç" on
 // the first result, and check that the server received the command for the television, that the
-// television plays it, and that the phone's plate shows it. Then the television goes away and the
-// same tap must say honestly that the command waits for it. Last, a version named in the search
-// text ("trt 1 raw") must be asked for as exactly that version.
+// television plays it, and that the strip and the Kumanda layer's plate show it. Then the television
+// goes away and the same tap must say honestly that the command waits for it, in a toast and in the
+// layer's band. Last, a version named in the search text ("trt 1 raw") must be asked for as exactly
+// that version.
 //
 //   node scripts/e2e/app-remote.mjs --url http://localhost:8820
 //
@@ -13,7 +14,7 @@
 //
 // Exit code 0 when it passes, 1 when it fails.
 import { api, deviceId, expect, launch, openPhone, openTv, run, waitFor } from './lib.mjs'
-import { toRemote } from './gate-lib.mjs'
+import { toKumanda, toSearch } from './gate-lib.mjs'
 
 run('phone sends a search result to the television', async ({ base }) => {
   const browser = await launch()
@@ -37,8 +38,8 @@ run('phone sends a search result to the television', async ({ base }) => {
     }
   })
 
-  // Search: the field is on the remote; focusing it opens /ara, typing fills the results.
-  await toRemote(page)
+  // Search: the field is at the top of Kanallar; focusing it opens /ara, typing fills the results.
+  await toSearch(page)
   await page.click('.ui-search-input')
   await page.keyboard.type('trt 1', { delay: 40 })
   // Results follow every keystroke: wait for the answer to the whole text before reading them.
@@ -65,21 +66,26 @@ run('phone sends a search result to the television', async ({ base }) => {
   expect(sent.answer.ok && sent.answer.delivered === true, `the server says the television got it (delivered: ${sent.answer.delivered})`)
   expect(sent.answer.device && sent.answer.device.id === tvId, `the server picked the open television page (${sent.answer.device && sent.answer.device.id})`)
 
-  // The television reports it, and the phone's plate and row show it.
+  // The television reports it, and the phone's row, strip and plate show it.
   const tvDevice = await waitFor(
     async () => (await api(base, '/api/devices')).body.devices.find((d) => d.id === tvId),
     (d) => !!d && !!d.state && !!d.state.item && d.state.item.id === channelId && d.state.status !== 'idle',
     { timeout: 15000, what: `the television to report ${channelId}` },
   )
   expect(true, `the television reports "${tvDevice.state.item.name}" (${tvDevice.state.status})`)
+  await page.waitForSelector(`.ui-row[data-key="${key}"] .ui-ontv`, { timeout: 5000 })
+  expect(true, 'the row now reads "TV\'de açık" instead of the button')
+  await page.waitForSelector('.strip.strip--tv', { timeout: 10000 })
+  expect(true, 'the strip above the tabs shows the television playing')
+  await toKumanda(page)
   await page.waitForSelector('.ui-plate', { timeout: 10000 })
   const plateName = (await page.locator('.ui-plate-name').textContent()).trim()
   const where = (await page.locator('.ui-where').textContent()).trim()
   expect(plateName === name, `the plate shows the channel (${plateName})`)
   expect(/televizyonda/i.test(where), `the plate says where: "${where}"`)
-  await page.waitForSelector(`.ui-row[data-key="${key}"] .ui-ontv`, { timeout: 5000 })
-  expect(true, 'the row now reads "TV\'de açık" instead of the button')
-  expect((await page.locator('.ui-transport--idle').count()) === 0, 'the transport keys are active')
+  expect((await page.locator('.ui-keys--idle').count()) === 0 && (await page.locator('.remote .ui-key:not([disabled])').count()) >= 4, 'the layer\'s keys are active')
+  await page.locator('.ui-min').click()
+  await page.waitForSelector(`.ui-row[data-key="${key}"]`, { timeout: 8000 })
 
   // The television goes away: the same tap now waits for it, and the phone says so.
   await tv.context.close()
@@ -93,12 +99,23 @@ run('phone sends a search result to the television', async ({ base }) => {
   await page.locator(ready).click()
   const waiting = await waitFor(() => plays.filter((p) => p.answer)[1], (p) => !!p, { timeout: 15000, what: 'the answer while the television is away' })
   expect(waiting.answer.delivered === false && waiting.answer.needsLaunch === true, 'the server says the television has to be switched on (needsLaunch)')
-  await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur())
-  const band = await waitFor(() => page.locator('.ui-band-text').first().textContent().catch(() => ''), (t) => /kendiliğinden açılır/.test(t || ''), {
+  const toast = await waitFor(() => page.locator('.ui-toast:not(.ui-toast--out) .ui-toast-text').first().textContent().catch(() => ''), (t) => /kendiliğinden başlar/.test(t || ''), {
     timeout: 5000,
-    what: 'the band to say the command waits for the television',
+    what: 'a toast saying the command waits for the television',
   })
-  expect(true, `the band says: "${band.trim()}"`)
+  expect(true, `a toast says: "${toast.trim()}"`)
+  // The layer says it too, at length, while the command waits. Opened the way a person can: the
+  // strip has gone with the television, so through the address the layer lives at.
+  await page.evaluate(() => {
+    history.pushState({}, '', '/kumanda')
+    dispatchEvent(new PopStateEvent('popstate'))
+  })
+  const band = await waitFor(() => page.locator('.remote .ui-band-text').first().textContent().catch(() => ''), (t) => /kendiliğinden açılır/.test(t || ''), {
+    timeout: 5000,
+    what: 'the layer\'s band to say the command waits for the television',
+  })
+  expect(true, `the layer's band says: "${band.trim()}"`)
+  await toSearch(page)
 
   // A version named in the text is sent as exactly that version: "trt 1 raw" asks for the RAW one.
   // Only the request is checked here, and it never reaches the server: its warm-up of another

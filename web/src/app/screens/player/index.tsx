@@ -1,28 +1,30 @@
-// The player on a phone or a computer. Two layouts of the same parts (DESIGN.md 6.7, 6.14, 8):
-//   * `stack`, a phone held upright: the picture on top, then the plate on its band (the one thing
-//     playing in the house is here now: "Bu telefonda açık", "TV'ye gönder", "Sürüm: RAW"), and the
-//     keys under the thumb;
+// The player on a phone or a computer: the on-air strip opened up (SPEC 6). Two layouts of the same
+// parts (DESIGN.md 6.7, 8):
+//   * `stack`, a phone held upright: "Küçült" over the picture, then what is on (no plate: the
+//     picture itself is what is on), the where line with the star, "TV'ye gönder" and "Sürüm: RAW"
+//     (or "Yenile" for a channel with one version), now and next, and the keys under the thumb;
 //   * `full`, a phone on its side or a computer: the picture fills the window and the television's
 //     banner sits over it on its scrim, hiding after 3 s while the picture plays.
+// Küçült (or the back gesture) leaves the player: a channel plays on in the strip, a film pauses.
 // A decision (the television took the stream, a start that would end what another screen plays, a
 // film only the television can open, a channel that does not open) is a full row on the band with
 // its actions, never a toast and never a broken picture.
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { copy } from '../../../shared/copy'
 import { env } from '../../../shared/env'
-import { bitrate, measuredRate, bufferText, clockAt, codecName, playhead, resolution } from '../../../shared/format'
+import { bitrate, measuredRate, bufferText, codecName, openedSeconds, playhead, resolution, runningTime } from '../../../shared/format'
 import { containerName, playableHere } from '../../../shared/playable'
 import type { PlayerSnapshot } from '../../../shared/player'
-import type { ChannelDetail, PlayItem, Programme, Variant } from '../../../shared/types'
+import type { ChannelDetail, PlayItem, Variant } from '../../../shared/types'
 import {
-  api, itemTitle, nav, openOnTv, player, sendHereToTv, session, toggleFavorite, useChannelDetail, useFavorite, useOnAir, usePlayer,
+  itemTitle, nav, openOnTv, player, sendHereToTv, session, toggleFavorite, useChannelDetail, useFavorite, useOnAir, usePlayer,
   usePlayerProgress, useSession, useTv, useTvSend, video, words, type AppScreenProps,
 } from '../../core'
 import {
-  Button, ChannelMark, ChevronLeftGlyph, Lamp, NextGlyph, PauseGlyph, PlayGlyph, PrevGlyph, Sheet, StarGlyph, StopGlyph, TvButton, VersionFacts,
-  takerName, useFitStep,
+  BackTenGlyph, Button, ChannelMark, ChevronLeftGlyph, ForwardTenGlyph, Key, KeyPair, Keys, Lamp, Minimize, NextGlyph, NowNext, PauseGlyph, PlayGlyph,
+  PrevGlyph, StarGlyph, StopGlyph, TvButton, VersionSheet, takerName, useFitStep,
 } from '../../ui'
-import { AirPlayGlyph, BackTenGlyph, ExitFullscreenGlyph, ForwardTenGlyph, FullscreenGlyph, PipGlyph } from './glyphs'
+import { AirPlayGlyph, ExitFullscreenGlyph, FullscreenGlyph, PipGlyph } from './glyphs'
 import { canFullscreen, canPip, showAirPlay, toggleFullscreen, togglePip, useAirPlay, useFullscreen, usePlayerLayout, type PlayerLayout } from './system'
 import { Poster, cannotOpen } from '../films/library'
 import './player.css'
@@ -40,24 +42,6 @@ function playingVariant(detail: ChannelDetail | null, asked: number | undefined)
   const held = detail.playing ? Number(detail.playing.key) : NaN
   const id = detail.variants.some((v) => v.id === held) ? held : asked
   return detail.variants.filter((v) => v.id === id)[0] ?? null
-}
-
-/** Adds a class to <body> while mounted: it shows and places the page's one <video> element. */
-function useBodyClass(name: string, on: boolean): void {
-  useEffect(() => {
-    if (!on) return
-    document.body.classList.add(name)
-    return () => document.body.classList.remove(name)
-  }, [name, on])
-}
-
-/** Re-renders every `ms` while mounted. */
-function useTick(ms: number): void {
-  const [, tick] = useState(0)
-  useEffect(() => {
-    const timer = setInterval(() => tick((n) => n + 1), ms)
-    return () => clearInterval(timer)
-  }, [ms])
 }
 
 // --- small parts -------------------------------------------------------------------------------
@@ -112,7 +96,6 @@ function Scrubber() {
   const percent = Math.max(0, Math.min(100, (shown / max) * 100))
   return (
     <div className="player-scrub">
-      <span className="player-time">{playhead(shown)}</span>
       <input
         className="player-range"
         type="range"
@@ -133,49 +116,19 @@ function Scrubber() {
         onPointerUp={(event) => commit(Number(event.currentTarget.value))}
         onPointerCancel={() => setDrag(null)}
       />
-      <span className="player-time player-time--end">{duration > 0 ? playhead(duration) : ''}</span>
+      <span className="player-times" aria-hidden="true">
+        <span className="player-time">{playhead(shown)}</span>
+        <span className="player-time">{duration > 0 ? `${playhead(Math.max(0, duration - shown))} kaldı` : ''}</span>
+      </span>
     </div>
   )
 }
 
-/** Now and next from the guide; nothing at all when the guide has no data (DESIGN.md 10.3). */
-function NowNext({ variantId }: { variantId: number | undefined }) {
-  const [programmes, setProgrammes] = useState<Programme[]>([])
-  useTick(30000)
-  useEffect(() => {
-    setProgrammes([])
-    if (variantId === undefined) return
-    let current = true
-    api.epg(variantId).then(
-      (list) => {
-        if (current) setProgrammes(list)
-      },
-      () => {},
-    )
-    return () => {
-      current = false
-    }
-  }, [variantId])
-  const now = Date.now()
-  let at = -1
-  for (let i = 0; i < programmes.length; i++) if (programmes[i].start <= now && programmes[i].end > now) at = i
-  if (at < 0) return null
-  const present = programmes[at]
-  const next = programmes[at + 1]
-  return (
-    <p className="player-guide">
-      <span className="player-guide-now">
-        <span className="player-guide-time">{clockAt(present.start)}</span>
-        {present.title}
-      </span>
-      {next ? (
-        <span className="player-guide-next">
-          <span className="player-guide-time">{clockAt(next.start)}</span>
-          {next.title}
-        </span>
-      ) : null}
-    </p>
-  )
+/** A film's "{yıl}, {süre}" (SPEC 6.2); the length once the file has said it. */
+function FilmFacts({ label }: { label?: string }) {
+  const { duration } = usePlayerProgress()
+  const text = [label || '', duration > 0 ? runningTime(duration) : ''].filter(Boolean).join(', ')
+  return text ? <p className="player-film-facts">{text}</p> : null
 }
 
 // --- what the screen says about the stream ------------------------------------------------------
@@ -185,6 +138,10 @@ function statusLine(snap: PlayerSnapshot): string {
   if (snap.state === 'buffering') return snap.error || copy.bufferRefilling
   if (snap.paused && snap.item && snap.item.kind !== 'live') return 'Duraklatıldı'
   if (snap.fallback) return copy.versionFellBack(snap.fallback.wanted, snap.fallback.opened)
+  // A film opened from where it was left (SPEC 6.2).
+  if (snap.item && snap.item.kind !== 'live' && (snap.item.position || 0) > 0 && snap.origin === 'here') {
+    return `Kaldığın yerden açıldı, ${openedSeconds(snap.openedInMs ?? 0)} saniyede`
+  }
   return copy.opened(snap.origin, snap.openedInMs ?? 0)
 }
 
@@ -234,15 +191,6 @@ function useAutoHide(enabled: boolean): { shown: boolean; poke: () => void; hide
   return { shown: shown || !enabled, poke, hide }
 }
 
-function Key({ label, onPress, enabled = true, children }: { label: string; onPress: () => void; enabled?: boolean; children: ReactNode }) {
-  return (
-    <button type="button" className="player-key" disabled={!enabled} onClick={enabled ? onPress : undefined}>
-      <span className="player-key-face">{children}</span>
-      <span className="player-key-label">{label}</span>
-    </button>
-  )
-}
-
 function Watching({ snap, layout }: { snap: PlayerSnapshot; layout: PlayerLayout }) {
   const item = snap.item!
   const live = item.kind === 'live'
@@ -260,12 +208,20 @@ function Watching({ snap, layout }: { snap: PlayerSnapshot; layout: PlayerLayout
   const facts = factsOf(snap, variant, detail)
   const sending = sent.phase === 'sending' && sent.key === `${item.kind}:${item.id}`
   const pipReady = canPip(video) && snap.state !== 'starting'
-  const where = words.whereOnAir(self(), true, session.kind, snap.state === 'starting' ? 'loading' : snap.paused ? 'paused' : 'playing')
+  const status = snap.state === 'starting' ? 'loading' : snap.paused ? 'paused' : 'playing'
+  // "TRT 1 RAW, bu telefonda açık" for a channel (SPEC 6.1); "Bu telefonda açık" for a film.
+  const where = live
+    ? `${itemTitle({ kind: item.kind, name: item.name, label })}, ${words.whereOnAir(self(), true, session.kind, status).toLocaleLowerCase('tr')}`
+    : words.whereOnAir(self(), true, session.kind, status)
 
   const toTv = () => {
     void sendHereToTv().then((result) => {
       if (result && (result.outcome === 'delivered' || result.outcome === 'launched')) nav.back()
     })
+  }
+  const reload = () => {
+    setChoosing(false)
+    player.restart()
   }
   const pick = (chosen: Variant) => {
     setChoosing(false)
@@ -338,27 +294,7 @@ function Watching({ snap, layout }: { snap: PlayerSnapshot; layout: PlayerLayout
   )
 
   const sheet =
-    live && detail ? (
-      <Sheet open={choosing} onClose={() => setChoosing(false)} title={detail.name}>
-        {detail.variants.map((v) => {
-          const current = !!variant && v.id === variant.id
-          return (
-            <button type="button" key={v.id} className="player-pick" aria-current={current ? true : undefined} onClick={() => pick(v)}>
-              <span className="player-pick-text">
-                <span className="player-pick-label">{v.label}</span>
-                <VersionFacts variant={v} />
-              </span>
-              {current ? (
-                <span className="player-pick-on">
-                  <Lamp />
-                  açık
-                </span>
-              ) : null}
-            </button>
-          )
-        })}
-      </Sheet>
-    ) : null
+    live && detail ? <VersionSheet open={choosing} onClose={() => setChoosing(false)} detail={detail} current={variant} onReload={reload} onPick={pick} /> : null
 
   // A picture that waits for a touch (a command from another screen, a return from the background).
   const startKey = needsTap ? (
@@ -369,13 +305,11 @@ function Watching({ snap, layout }: { snap: PlayerSnapshot; layout: PlayerLayout
   ) : null
 
   if (layout === 'stack') {
-    const info = [live ? label || '' : item.label || ''].concat(facts).filter(Boolean)
+    const info = [label || ''].concat(facts).filter(Boolean)
     return (
       <div className="player player--stack" data-player={snap.state} data-paused={snap.paused ? '1' : '0'}>
         <div className="player-topbar">
-          <Glyphed label="Geri" onClick={() => nav.back()} className="player-back">
-            <ChevronLeftGlyph />
-          </Glyphed>
+          <Minimize />
           <span className="player-topbar-keys">{systemKeys}</span>
         </div>
         <div className="player-stage" onDoubleClick={() => toggleFullscreen(video)}>
@@ -386,80 +320,90 @@ function Watching({ snap, layout }: { snap: PlayerSnapshot; layout: PlayerLayout
             <span className="player-status-text">{statusLine(snap)}</span>
             {live && snap.state !== 'starting' ? <BufferMeter /> : null}
           </p>
-          <div className="player-remote">
-            <div className="player-band" />
-            <section className="player-plate" aria-label="Şu an açık">
-              <p className="player-where">
-                <Lamp socket />
-                <span className="player-where-text">{where}</span>
-                {live && detail ? (
-                  <button type="button" className="player-star" aria-pressed={favorite} aria-label={favorite ? 'Favorilerde' : 'Favorilerde değil'} onClick={star}>
-                    <StarGlyph on={favorite} size={22} />
-                  </button>
-                ) : null}
-              </p>
-              <div className="player-what">
-                {mark}
-                <div className="player-what-text">
-                  <Name text={item.name} />
+          {live ? (
+            <div className="player-what">
+              {mark}
+              <div className="player-what-text">
+                <Name text={item.name} />
+                {info.length ? (
                   <p className="player-info">
                     {info.map((part, i) => (
                       <span key={i}>{part}</span>
                     ))}
                   </p>
-                </div>
-              </div>
-              <p className="player-rule">{words.rule(self(), true, session.kind)}</p>
-              <div className="player-acts">
-                <Button kind="solid" busy={sending} onClick={toTv}>
-                  {sending ? words.opening : words.sendToTv}
-                </Button>
-                {live && label && versions > 1 ? (
-                  <Button kind="outline" onClick={() => setChoosing(true)}>
-                    {words.version(label)}
-                  </Button>
                 ) : null}
               </div>
-            </section>
+            </div>
+          ) : (
+            <>
+              <div className="player-film">
+                <Name text={item.name} />
+                <FilmFacts label={item.label} />
+              </div>
+              <Scrubber />
+            </>
+          )}
+          <p className="player-where">
+            <Lamp />
+            <span className="player-where-text">{where}</span>
+            {live && detail ? (
+              <button type="button" className="player-star" aria-pressed={favorite} aria-label={favorite ? 'Favorilerde' : 'Favorilerde değil'} onClick={star}>
+                <StarGlyph on={favorite} size={22} />
+              </button>
+            ) : null}
+          </p>
+          <div className="player-acts">
+            <Button kind="line" busy={sending} onClick={toTv}>
+              {sending ? words.opening : words.sendToTv}
+            </Button>
+            {live && label && versions > 1 ? (
+              <Button kind="line" onClick={() => setChoosing(true)}>
+                {words.version(label)}
+              </Button>
+            ) : live ? (
+              <Button kind="line" onClick={() => player.restart()}>
+                {words.reload}
+              </Button>
+            ) : null}
           </div>
-          {live ? <NowNext variantId={variant ? variant.id : item.variantId} /> : <Scrubber />}
-          <div className="player-keys" role="group" aria-label="Yayın tuşları">
-            {live ? (
-              <span className="player-pair">
-                <Key label="Önceki" onPress={() => player.zap(-1)} enabled={!!snap.groupId}>
-                  <PrevGlyph />
-                </Key>
-                <Key label="Sonraki" onPress={() => player.zap(1)} enabled={!!snap.groupId}>
-                  <NextGlyph />
-                </Key>
-              </span>
-            ) : (
-              <span className="player-pair">
-                <Key label="10 sn geri" onPress={() => player.seekBy(-10)} enabled={snap.state !== 'starting'}>
-                  <BackTenGlyph />
-                </Key>
-                <Key label="10 sn ileri" onPress={() => player.seekBy(10)} enabled={snap.state !== 'starting'}>
-                  <ForwardTenGlyph />
-                </Key>
-              </span>
-            )}
-            <Key label="Durdur" onPress={stop}>
-              <StopGlyph />
-            </Key>
-            <span className="player-pair">
-              {live ? null : (
-                <Key label={snap.paused ? 'Sürdür' : 'Duraklat'} onPress={() => player.toggle()}>
-                  {snap.paused ? <PlayGlyph /> : <PauseGlyph />}
-                </Key>
-              )}
-              {canFullscreen(video) ? (
-                <Key label="Tam ekran" onPress={() => toggleFullscreen(video)}>
-                  <FullscreenGlyph />
-                </Key>
-              ) : null}
-            </span>
-          </div>
+          {live ? <NowNext variantId={variant ? variant.id : item.variantId} /> : null}
         </div>
+        <Keys label="Oynatıcı tuşları">
+          {live ? (
+            <KeyPair>
+              <Key label="Önceki" onPress={() => player.zap(-1)} enabled={!!snap.groupId}>
+                <PrevGlyph />
+              </Key>
+              <Key label="Sonraki" onPress={() => player.zap(1)} enabled={!!snap.groupId}>
+                <NextGlyph />
+              </Key>
+            </KeyPair>
+          ) : (
+            <KeyPair>
+              <Key label="10 sn geri" onPress={() => player.seekBy(-10)} enabled={snap.state !== 'starting'}>
+                <BackTenGlyph />
+              </Key>
+              <Key label="10 sn ileri" onPress={() => player.seekBy(10)} enabled={snap.state !== 'starting'}>
+                <ForwardTenGlyph />
+              </Key>
+            </KeyPair>
+          )}
+          <Key label="Durdur" onPress={stop}>
+            <StopGlyph />
+          </Key>
+          <KeyPair>
+            {live ? null : (
+              <Key label={snap.paused ? 'Sürdür' : 'Duraklat'} onPress={() => player.toggle()}>
+                {snap.paused ? <PlayGlyph /> : <PauseGlyph />}
+              </Key>
+            )}
+            {canFullscreen(video) ? (
+              <Key label="Tam ekran" onPress={() => toggleFullscreen(video)}>
+                <FullscreenGlyph />
+              </Key>
+            ) : null}
+          </KeyPair>
+        </Keys>
         {sheet}
       </div>
     )
@@ -571,9 +515,7 @@ function Decision({ state, item, title, sentence, children }: { state: string; i
   return (
     <div className="player player--decision" data-player={state}>
       <div className="player-topbar">
-        <Glyphed label="Geri" onClick={() => nav.back()} className="player-back">
-          <ChevronLeftGlyph />
-        </Glyphed>
+        <Minimize />
       </div>
       <div className="player-decision">
         {item ? (
@@ -700,11 +642,8 @@ export function PlayerScreen(_props: AppScreenProps<'player'>) {
   const snap = usePlayer()
   const layout = usePlayerLayout()
   const item = snap.item
-  const watching = !!item && (snap.state === 'starting' || snap.state === 'playing' || snap.state === 'buffering')
-  useBodyClass('player-on', watching)
-  useBodyClass('player-on--full', watching && layout === 'full')
-  // A film left on the way out is paused (its place is kept); a channel keeps its sound, and the
-  // remote's plate says it is on here, with Durdur.
+  // The picture is placed by the shell (./place.tsx). A film left on the way out is paused (its place
+  // is kept, Sürdür is on the strip); a channel plays on in the strip, same element, same stream.
   useEffect(
     () => () => {
       const now = player.getSnapshot()

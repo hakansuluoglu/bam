@@ -23,7 +23,10 @@ export { video }
 export const nav: AppNavigation = router
 
 // --- the remote: sending to the television, controls, what is on air --------------------------
-export { openOnTv, targetKey, targetVariant, itemKey, tvSendStore, type TvTarget, type TvOutcome, type TvSendResult, type TvSendState } from './tv'
+export {
+  openOnTv, targetKey, targetVariant, itemKey, tvSendStore, handoverStore, tvOffStore, answerTvOff, type TvTarget, type TvOutcome, type TvSendResult,
+  type TvSendState, type HandoverState, type TvOffState,
+} from './tv'
 export {
   tvDeviceOf, tvItemKeyOf, tvItemOf, useTv, useTvItemKey, useTvItem, positionNow, controlOnAir, takeHere, sendHereToTv, useChannelDetail,
   playChannelHere, playMovieHere, playEpisodeHere,
@@ -33,6 +36,7 @@ export { useOffline, retryConnection } from './connection'
 export { toast, toastStore, type ToastState } from './toast'
 export { words, placeOf, selfPlace, itemTitle, capitalised } from './words'
 export { useFontsReady } from './fonts'
+export { useNowNext, nowNextOf, type NowNext } from './guide'
 
 export function useRoute(): AppRoute {
   useSyncExternalStore(router.subscribe, router.entry)

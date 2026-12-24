@@ -1,0 +1,73 @@
+/* The on-air strip (SPEC 2.1): 374 x 88 on fildisi, 8 above the tab bar, on an opaque kadran bed
+   that rows scroll under. On a 390 x 844 phone: bed top 642, strip top 650, picture 16 / 658. */
+
+/* The page's one <video> in the strip: the only geometry this class sets is position and size
+   (DESIGN.md 11.10). Taps go through it to the strip body under it. */
+body.video-dock #video {
+  display: block;
+  position: fixed;
+  left: 16px;
+  bottom: calc(var(--tabs) + var(--home) + 16px);
+  z-index: 13;
+  width: 128px;
+  height: 72px;
+  object-fit: contain;
+  background: var(--murekkep);
+  pointer-events: none;
+}
+@media (min-width: 481px) { body.video-dock #video { left: calc(50% - 224px); } }
+/* A phone 320 wide: the picture keeps 16:9 at 96 x 54, centred in the 72 high body, so the text block
+   still holds "Telefonda açık" next to the ×. */
+@media (max-width: 359px) { body.video-dock #video { bottom: calc(var(--tabs) + var(--home) + 25px); width: 96px; height: 54px; } }
+
+.strip-bed { position: fixed; left: 0; right: 0; bottom: calc(var(--tabs) + var(--home)); z-index: 11; height: 104px; background: var(--kadran); }
+
+.strip {
+  position: fixed;
+  left: 8px;
+  right: 8px;
+  bottom: calc(var(--tabs) + var(--home) + 8px);
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  height: 88px;
+  padding: 8px 4px 8px 8px;
+  border-radius: 6px;
+  background: var(--fildisi);
+  color: var(--murekkep);
+}
+@media (min-width: 481px) { .strip { left: calc(50% - 232px); right: auto; width: 464px; } }
+
+.strip-body { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; height: 72px; cursor: pointer; }
+.strip-body:focus-visible { outline-offset: 4px; }
+/* The box the picture is drawn over (and the empty box while it is elsewhere or gone). */
+.strip-picture { flex: none; width: 128px; height: 72px; background: var(--murekkep); }
+@media (max-width: 359px) { .strip-picture { width: 96px; height: 54px; } }
+.strip .ui-mark { margin-right: 0; }
+.strip .ui-mark-fig { font-size: 40px; line-height: 42px; }
+.strip .ui-mark-fig--2 { font-size: 26px; }
+.strip .ui-mark-fig--3 { font-size: 22px; }
+.strip .ui-mark-fig--4 { font-size: 17px; }
+.strip .lib-poster--row { margin-right: 0; }
+
+.strip-text { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; margin-left: 12px; }
+.strip-title { display: block; height: 22px; font-size: 17px; line-height: 22px; font-weight: 800; white-space: nowrap; overflow: hidden; }
+.strip-title--1 { font-stretch: condensed; text-overflow: ellipsis; }
+.strip-info { display: block; height: 22px; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--murekkep-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.strip-where { display: flex; align-items: center; height: 22px; margin-top: 4px; font-size: 15px; line-height: 22px; font-weight: 700; white-space: nowrap; overflow: hidden; }
+.strip-where-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+.strip-keys { display: flex; flex: none; }
+.strip-key { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; color: var(--murekkep); }
+.strip-key:focus-visible { outline-offset: -3px; }
+
+/* The television has the channel: Önceki and Sonraki on murekkep, sharing an edge 2 apart. */
+.strip-zap { display: flex; flex: none; margin: 0 4px 0 8px; }
+.strip-zap-key { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; background: var(--murekkep); color: var(--fildisi); }
+.strip-zap-key:first-child { margin-right: 2px; border-radius: 4px 0 0 4px; }
+.strip-zap-key:last-child { border-radius: 0 4px 4px 0; }
+.strip-zap-key:disabled { opacity: .4; cursor: default; }
+.strip-zap-key:focus-visible { outline-color: var(--murekkep); outline-offset: 2px; }
+
+/* The page's last row scrolls clear of the strip: 64 + 34 + 88 + 16 + 20 (SPEC 1.3). */
+.app-shell--strip { padding-bottom: calc(var(--tabs) + var(--home) + 88px + 16px + 20px); }

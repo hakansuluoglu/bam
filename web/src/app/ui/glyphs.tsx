@@ -20,6 +20,24 @@ export function ClearGlyph({ size = 20, className }: GlyphProps) {
   )
 }
 
+/** × on the on-air strip: Durdur (22, a heavier stroke than the field's clear glyph). */
+export function CloseGlyph({ size = 22, className }: GlyphProps) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 22 22" aria-hidden="true">
+      <path d="M4.5 4.5l13 13M17.5 4.5l-13 13" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+/** "Küçült": the player and the Kumanda layer fold back into the strip (22). */
+export function MinimizeGlyph({ size = 22, className }: GlyphProps) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 22 22" aria-hidden="true">
+      <path d="M4 8l7 7 7-7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
 export function PrevGlyph({ size = 26 }: GlyphProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 26 26" aria-hidden="true">
@@ -69,6 +87,28 @@ export function ReloadGlyph({ size = 26 }: GlyphProps) {
     <svg width={size} height={size} viewBox="0 0 26 26" aria-hidden="true">
       <path d="M20.5 13a7.5 7.5 0 1 1-2.2-5.3" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
       <path d="M21.5 3.5v6.5H15z" fill="currentColor" />
+    </svg>
+  )
+}
+
+/** Ten seconds back: an open arc turning left with "10" inside. */
+export function BackTenGlyph({ size = 26 }: GlyphProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 26 26" aria-hidden="true">
+      <path d="M5.2 9.5A8.6 8.6 0 1 1 4.4 15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M3.6 4.4v6.2h6.2z" fill="currentColor" />
+      <text x="13.4" y="17.4" textAnchor="middle" fontSize="8.6" fontWeight="800" fill="currentColor" fontFamily="inherit">10</text>
+    </svg>
+  )
+}
+
+/** Ten seconds forward. */
+export function ForwardTenGlyph({ size = 26 }: GlyphProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 26 26" aria-hidden="true">
+      <path d="M20.8 9.5A8.6 8.6 0 1 0 21.6 15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M22.4 4.4v6.2h-6.2z" fill="currentColor" />
+      <text x="12.6" y="17.4" textAnchor="middle" fontSize="8.6" fontWeight="800" fill="currentColor" fontFamily="inherit">10</text>
     </svg>
   )
 }

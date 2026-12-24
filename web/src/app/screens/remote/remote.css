@@ -1,2 +1,5 @@
-/* The remote's live list. Rows and headings come from the kit. */
-.remote-more { display: flex; align-items: center; height: 52px; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--fildisi); }
+/* The Kumanda layer (SPEC 6.4): the top bar 106 with "Küçült", the plate 4 under it, now and next,
+   and the fixed keys (from the kit). The column is the phone's, at most 480 wide and centred. */
+.remote { max-width: 480px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding-bottom: calc(var(--home) + 103px + 16px); }
+.remote-top { display: flex; align-items: center; height: calc(var(--status) + 52px); margin-bottom: 4px; padding: var(--status) 6px 0; }
+.remote .ui-guide { margin: 18px 12px 0 28px; }

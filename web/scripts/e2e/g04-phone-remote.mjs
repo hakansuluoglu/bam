@@ -1,11 +1,12 @@
-// Gate G4: the phone is the remote. On the remote (opened from Bugün), search, tap "TV'de aç": the
-// television page plays it and the phone's plate shows it. Then the same channel's RAW version is sent from a search for
-// "trt 1 raw" (a change of version while the television plays the channel: the television must end
-// up playing RAW, not stopped). Last, Durdur on the phone stops the television.
+// Gate G4: the phone is the remote. Search at the top of Kanallar, tap "TV'de aç": the television
+// page plays it, the strip above the tabs shows it on the television, and a tap on the strip opens
+// the Kumanda layer whose plate names it. Then the same channel's RAW version is sent from a search
+// for "trt 1 raw" (a change of version while the television plays the channel: the television must
+// end up playing RAW, not stopped). Last, Durdur in the layer's key row stops the television.
 //
 //   node scripts/e2e/g04-phone-remote.mjs --url http://localhost:8880
 import { api, deviceId, expect, launch, openPhone, openTv, run, waitFor } from './lib.mjs'
-import { deviceOf, noConsoleErrors, toRemote } from './gate-lib.mjs'
+import { deviceOf, noConsoleErrors, toKumanda, toSearch } from './gate-lib.mjs'
 import { pictureMoves, playerState, until } from './tv-player-lib.mjs'
 
 async function search(page, text) {
@@ -28,7 +29,7 @@ run('G4 the phone sends a search result to the television, switches its version 
   const page = phone.page
   await waitFor(() => deviceId(page, 'phone'), (id) => !!id, { what: 'the phone page to register' })
   expect(new URL(page.url()).pathname === '/' && (await page.locator('.app-tab[aria-current="page"]').textContent()).trim() === 'Bugün', 'the phone opens on Bugün')
-  await toRemote(page)
+  await toSearch(page)
 
   // --- search, "TV'de aç" ---
   await search(page, 'trt 1')
@@ -41,18 +42,23 @@ run('G4 the phone sends a search result to the television, switches its version 
   expect((await pictureMoves(tv.page, { seconds: 0.5, timeout: 12000 })) >= 0, `the television plays "${name}" (${Date.now() - tapped} ms after the tap)`)
   const on = await until(() => playerState(tv.page), (s) => !!s && s.state === 'playing' && s.item === channelId, { what: 'the television playing it', timeout: 5000 })
   expect(/^Telefondan açıldı/.test(on.value.how || ''), `the provenance line says "${on.value.how}"`)
+  await page.waitForSelector(`.ui-row[data-key="${key}"] .ui-ontv`, { timeout: 8000 })
+  expect(true, 'the result row reads "TV\'de açık"')
+  await page.waitForSelector('.strip.strip--tv', { timeout: 10000 })
+  const stripName = (await page.locator('.strip--tv .strip-title').textContent()).trim()
+  expect(stripName === name, `the strip above the tabs shows it on the television: "${stripName}"`)
+  await toKumanda(page)
   await page.waitForSelector('.ui-plate', { timeout: 10000 })
   const plateName = (await page.locator('.ui-plate-name').textContent()).trim()
   const where = (await page.locator('.ui-where').textContent()).trim()
-  expect(plateName === name, `the phone's plate shows "${plateName}"`)
+  expect(plateName === name, `a tap on the strip opens the Kumanda layer, its plate shows "${plateName}"`)
   expect(/televizyon/i.test(where), `and where: "${where}"`)
-  await page.waitForSelector(`.ui-row[data-key="${key}"] .ui-ontv`, { timeout: 8000 })
-  expect(true, 'the result row reads "TV\'de açık"')
 
   // --- the RAW version of the same channel, from a search that names it ---
   const detail = (await api(base, `/api/channels/${encodeURIComponent(channelId)}`)).body
   const raw = detail.variants.find((v) => v.tags.indexOf('raw') >= 0)
   if (raw && raw.id !== on.value.variant * 1) {
+    await toSearch(page)
     await search(page, 'trt 1 raw')
     const button = `.ui-row[data-key="${key}"] .ui-tvbtn:not(.ui-tvbtn--opening)`
     await page.waitForSelector(button, { timeout: 15000 })
@@ -67,9 +73,10 @@ run('G4 the phone sends a search result to the television, switches its version 
     console.log('  ..  no RAW version on this channel: version step skipped')
   }
 
-  // --- Durdur on the phone ---
+  // --- Durdur in the Kumanda layer ---
   await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur())
-  await page.getByRole('button', { name: 'Durdur' }).click()
+  await toKumanda(page)
+  await page.locator('.remote .ui-keys .ui-key', { hasText: 'Durdur' }).click()
   await until(() => playerState(tv.page), (s) => !s, { what: 'the television player to close', timeout: 8000 })
   const v = await tv.page.evaluate(() => {
     const e = document.querySelector('video')
@@ -78,7 +85,8 @@ run('G4 the phone sends a search result to the television, switches its version 
   expect(v.src === null && v.children === 0, `Durdur on the phone stopped the television (its video is empty: ${JSON.stringify(v)})`)
   await until(() => deviceOf(base, tvId), (d) => !!d && (!d.state || d.state.status === 'idle'), { what: 'the television to report idle', timeout: 8000 })
   await page.waitForSelector('.ui-plate', { state: 'detached', timeout: 8000 })
-  expect(true, 'the phone shows nothing on air')
+  await page.waitForSelector('.strip', { state: 'detached', timeout: 8000 })
+  expect(true, 'the phone shows nothing on air: the layer folded away and no strip is left')
   noConsoleErrors()
   await browser.close()
 })

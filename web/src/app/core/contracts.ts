@@ -19,7 +19,7 @@ export interface AppScreenParams {
   /** `adim`: the step Ayarlar opens (replace the link, the television). */
   setup: { adim?: 'baglanti' | 'televizyon' }
   settings: { section?: string }
-  /** The remote (plate, search field, transport keys) until it becomes a layer over the tabs. */
+  /** The Kumanda layer (SPEC 6.4): the plate and the keys for what another screen plays, opened from the strip. */
   remote: Record<string, never>
 }
 

@@ -56,7 +56,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
 }
 
-/* The one media element. Hidden until the player screen shows it; app-player styles it there. */
+/* The one media element. Hidden unless one body class places it: `player-on` or `player-on--full`
+   (the player, player.css) or `video-dock` (the on-air strip, strip.css). See screens/player/place.tsx. */
 #video { display: none; }
 
 /* Phone layout: one column, at most 480 wide, centred in wider windows. The last row scrolls 28
@@ -74,9 +75,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
    over the page). */
 .app-statusbar { position: fixed; left: 0; right: 0; top: 0; z-index: 20; height: var(--status); background: var(--kadran); }
 
-/* The remote page also keeps its transport keys (94 high) above the tab bar. */
-.app-shell--remote { padding-bottom: calc(var(--tabs) + var(--home) + 94px + 24px); }
-
 /* The header (DESIGN.md 8): status area plus 52, the wordmark at x 20, top 62 (with a 54 px status
    area). It scrolls away with the page. */
 .app-head { position: relative; height: calc(var(--status) + 52px); padding: calc(var(--status) + 8px) 20px 0; }
@@ -86,8 +84,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .app-head-btn:focus-visible { outline-offset: -3px; }
 
 .app-main { display: block; }
-/* Lists start at x 28 (text) and end 12 from the right edge (buttons), as the result rows of 6.14. */
-.app-shell--remote .app-main { padding: 6px 12px 0 28px; }
+/* Search results start at x 28 (text) and end 12 from the right edge (buttons), as the result rows of 6.14. */
+.app-main--search { padding: 6px 12px 0 28px; }
 
 /* The tab bar (DESIGN.md 6.14): 64 tabs on the home area, murekkep, no rule and no indicator. Over
    480 wide it is 480 wide and centred, like the column. */

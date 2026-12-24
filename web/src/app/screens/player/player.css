@@ -1,21 +1,31 @@
-/* The player (DESIGN.md 6.7 banner, 6.11 transport keys, 6.14 plate, 8). Two layouts:
-   `stack` (a phone held upright: picture 16:9 on top, plate and keys below) and `full` (picture
-   fills the window, the banner on its scrim over it). The page's one <video> lives outside the
-   React tree; the screen shows and places it through classes on <body>. */
+/* The player (SPEC 6, DESIGN.md 6.7 banner, 6.11 transport keys, 8). Two layouts: `stack` (a phone
+   held upright: picture 16:9 under the top bar, then what is on and the keys) and `full` (picture
+   fills the window, the banner on its scrim over it). The page's one <video> lives outside the React
+   tree; the shell places it with one class on <body> (./place.tsx), and each class stands alone. */
 
 /* --- the picture ------------------------------------------------------------------------------ */
 body.player-on #video {
   display: block;
   position: fixed;
   left: 0;
-  top: calc(var(--status) + 50px);
+  top: calc(var(--status) + 52px);
   z-index: 1;
   width: 100%;
   height: 56.25vw;
   object-fit: contain;
   background: var(--murekkep);
 }
-body.player-on--full #video { top: 0; height: 100%; }
+body.player-on--full #video {
+  display: block;
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--murekkep);
+}
 body.player-on--full { overflow: hidden; }
 
 /* --- shared parts ------------------------------------------------------------------------------ */
@@ -32,6 +42,8 @@ body.player-on--full { overflow: hidden; }
 .player-icon:active { transform: scale(.96); }
 
 .player-back { background: var(--bant); }
+
+
 
 /* The name ladder (DESIGN.md 3): the box keeps its height; each step is narrower, the last ends in an ellipsis. */
 .player-name-row { display: flex; align-items: baseline; min-width: 0; }
@@ -61,20 +73,23 @@ body.player-on--full { overflow: hidden; }
 /* Buffer meter: one bar per second ahead, at most eight; unlit bars at .28 (DESIGN.md 6.7). */
 .player-meter { display: inline-flex; align-items: center; white-space: nowrap; }
 .player-bars { display: inline-flex; align-items: center; margin-right: 10px; }
-.player-bar { display: block; width: 4px; height: 12px; margin-right: 2px; background: var(--fildisi); opacity: .28; }
+.player-bar { display: block; width: 4px; height: 13px; margin-right: 2px; background: var(--fildisi); opacity: .28; }
 .player-bar:last-child { margin-right: 0; }
 .player-bar--on { opacity: 1; }
 
-/* The film's place. */
-.player-scrub { display: flex; align-items: center; }
-.player-time { flex: none; min-width: 44px; font-size: 14px; line-height: 19px; font-weight: 600; color: var(--satir); }
-.player-time--end { text-align: right; }
+/* The film's place (SPEC 6.2): a 44 box, the 4 px track at 12 with its 18 knob, the times under it
+   ("{konum}" left, "{kalan} kaldı" right). The slider's 44 px touch area is centred on the track. */
+.player-scrub { position: relative; height: 44px; }
+.player-times { position: absolute; left: 0; right: 0; top: 24px; display: flex; justify-content: space-between; pointer-events: none; }
+.player-time { font-size: 15px; line-height: 20px; font-weight: 500; color: var(--sis); white-space: nowrap; }
 .player-range {
   --fill: 0%;
-  flex: 1 1 auto;
-  min-width: 0;
+  position: absolute;
+  left: 0;
+  top: -8px;
+  width: 100%;
   height: 44px;
-  margin: 0 12px;
+  margin: 0;
   padding: 0;
   -webkit-appearance: none;
   appearance: none;
@@ -90,11 +105,6 @@ body.player-on--full { overflow: hidden; }
 .player-range::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--fildisi); }
 .player-range:focus-visible { outline-offset: -6px; }
 
-/* The guide's now and next, only when it has data. */
-.player-guide { font-size: 15px; line-height: 21px; font-weight: 500; color: var(--fildisi); }
-.player-guide-now, .player-guide-next { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.player-guide-next { color: var(--satir); }
-.player-guide-time { margin-right: 10px; color: var(--sis); }
 
 /* A picture that waits for a touch: one opaque key in the middle of the picture. */
 .player-stage { display: flex; align-items: center; justify-content: center; }
@@ -112,22 +122,16 @@ body.player-on--full { overflow: hidden; }
 }
 .player-start svg { margin-right: 10px; }
 
-/* Versions in the sheet: what each really is, the one on air with the lamp. */
-.player-pick { display: flex; align-items: center; width: 100%; min-height: 64px; border-bottom: 1px solid var(--bant); text-align: left; }
-.player-pick:last-child { border-bottom: 0; }
-.player-pick:focus-visible { outline-offset: -3px; }
-.player-pick-text { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
-.player-pick-label { font-size: 18px; line-height: 23px; font-weight: 700; color: var(--fildisi); }
-.player-pick-on { display: inline-flex; align-items: center; flex: none; padding-right: 8px; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--fildisi); }
 
-/* --- stack: a phone held upright ---------------------------------------------------------------- */
+/* --- stack: a phone held upright (SPEC 6.1, 6.2) ---------------------------------------------------- */
 .player--stack, .player--decision {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
   min-height: 100dvh;
 }
-.player--stack { padding-top: calc(var(--status) + 50px + 56.25vw); }
+/* Under the top bar and the picture; the page scrolls clear of the fixed keys (103 + home). */
+.player--stack { padding-top: calc(var(--status) + 52px + 56.25vw); padding-bottom: calc(var(--home) + 103px + 16px); }
 .player-topbar {
   position: fixed;
   left: 0;
@@ -136,53 +140,45 @@ body.player-on--full { overflow: hidden; }
   z-index: 3;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  height: calc(var(--status) + 50px);
-  padding: var(--status) 8px 0;
+  height: calc(var(--status) + 52px);
+  padding: var(--status) 6px 0;
   background: var(--kadran);
 }
-.player-topbar .player-back { background: none; }
 .player-topbar-keys { display: flex; }
-.player--stack .player-stage { position: fixed; left: 0; top: calc(var(--status) + 50px); z-index: 2; width: 100%; height: 56.25vw; }
+.player-topbar .player-icon { width: 48px; height: 48px; }
+.player--stack .player-stage { position: fixed; left: 0; top: calc(var(--status) + 52px); z-index: 2; width: 100%; height: 56.25vw; }
 .player-below { display: flex; flex-direction: column; flex: 1 1 auto; }
 
-.player-status { display: flex; align-items: center; justify-content: space-between; height: 22px; margin: 14px 12px 0 28px; font-size: 14px; line-height: 22px; font-weight: 500; color: var(--sis); }
+.player-status { display: flex; align-items: center; justify-content: space-between; height: 22px; margin: 12px 12px 0 28px; font-size: 15px; line-height: 22px; font-weight: 500; color: var(--sis); }
 .player-status-text { min-width: 0; margin-right: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* The plate on its band, as on the remote (DESIGN.md 6.14): plate 250 high, band 20 lower and 210 high. */
-.player-remote { position: relative; height: 250px; margin-top: 20px; }
-.player-band { position: absolute; left: 0; right: 0; top: 20px; height: 210px; background: var(--bant); }
-.player-plate { position: absolute; left: 12px; right: 12px; top: 0; height: 250px; padding: 16px; border-radius: 6px; background: var(--fildisi); color: var(--murekkep); }
-.player-where { display: flex; align-items: center; height: 22px; padding-right: 36px; font-size: 15px; line-height: 22px; font-weight: 700; white-space: nowrap; }
-.player-where-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.player-star { position: absolute; right: 4px; top: 5px; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; color: var(--murekkep); }
-.player-what { display: flex; align-items: center; height: 72px; margin-top: 12px; }
+/* A channel: the 72 mark, the name 27 / 34 and the stream info, on kadran (no plate). */
+.player-what { display: flex; align-items: center; min-height: 72px; margin: 16px 12px 0 28px; }
 .player-what-text { flex: 1 1 auto; min-width: 0; }
-.player-info { height: 22px; margin-top: 4px; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--murekkep-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.player-info span { margin-right: 12px; }
+.player--stack .player-name { font-size: 27px; line-height: 34px; height: 34px; }
+.player--stack .player-name--1 { font-size: 24px; font-stretch: normal; }
+.player--stack .player-name--2 { font-size: 22px; font-stretch: condensed; letter-spacing: 0; }
+.player--stack .player-name--3, .player--stack .player-name--4 { font-size: 20px; font-stretch: extra-condensed; letter-spacing: 0; }
+.player-info { margin-top: 2px; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--sis); }
+.player-info span { display: inline-block; margin-right: 12px; }
 .player-info span:last-child { margin-right: 0; }
-.player-rule { height: 42px; margin-top: 12px; font-size: 15px; line-height: 21px; font-weight: 500; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.player-acts { display: flex; margin-top: 14px; }
-.player-acts .ui-btn { margin-right: 10px; }
 
-.player--stack .player-guide { margin: 16px 12px 0 28px; }
-.player--stack .player-scrub { margin: 12px 12px 0 18px; }
+/* A film: its title, "{yıl}, {süre}", then the scrubber. */
+.player-film { margin: 16px 12px 0 28px; }
+.player-film-facts { margin-top: 2px; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--sis); }
+.player--stack .player-scrub { margin: 10px 12px 0 28px; }
 
-/* Transport keys (DESIGN.md 6.11): 66 x 56 on bant, label under; pairs share an edge with 2 between. */
-.player-keys { display: flex; justify-content: space-between; margin-top: auto; padding: 16px 12px calc(var(--home) + 8px); }
-/* On a short screen (a Safari tab, a small phone) the page scrolls; the keys stay under the thumb. */
-.player--stack .player-keys { position: sticky; bottom: 0; z-index: 1; background: var(--kadran); }
-.player-pair { display: flex; }
-.player-key { display: block; width: 66px; text-align: center; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--satir); }
-.player-key-face { display: flex; align-items: center; justify-content: center; width: 66px; height: 56px; margin-bottom: 8px; border-radius: 4px; background: var(--bant); color: var(--fildisi); transition: transform 90ms var(--ease-out); }
-.player-key-label { display: block; white-space: nowrap; }
-.player-pair .player-key + .player-key { margin-left: 2px; }
-.player-pair .player-key:first-child:not(:last-child) .player-key-face { border-radius: 4px 0 0 4px; }
-.player-pair .player-key:last-child:not(:first-child) .player-key-face { border-radius: 0 4px 4px 0; }
-.player-key:active .player-key-face { transform: scale(.96); }
-.player-key:disabled { opacity: .4; cursor: default; }
-.player-key:disabled:active .player-key-face { transform: none; }
-.player-key:focus-visible { outline-offset: 0; }
+/* The where line: the bare 12 lamp, "TRT 1 RAW, bu telefonda açık", the star at its end. */
+.player-where { display: flex; align-items: center; min-height: 22px; margin: 14px 12px 0 28px; font-size: 15px; line-height: 22px; font-weight: 700; color: var(--fildisi); }
+.player-where-text { flex: 0 1 auto; min-width: 0; }
+.player-star { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin: -11px -10px -11px auto; color: var(--fildisi); }
+.player-star:focus-visible { outline-offset: -3px; }
+.player-acts { display: flex; flex-wrap: wrap; margin: 14px 12px 0 28px; }
+.player-acts .ui-btn { margin: 0 10px 8px 0; }
+
+.player--stack .ui-guide { margin: 8px 12px 0 28px; }
+
+/* The keys come from the kit (ui/Keys.tsx), fixed at the bottom. */
 
 /* --- full: the picture fills the window -------------------------------------------------------- */
 .player--full { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 2; }
@@ -205,8 +201,8 @@ body.player-on--full { overflow: hidden; }
   background: linear-gradient(to top, rgba(10, 29, 33, .94) 0, rgba(10, 29, 33, .86) 62%, rgba(10, 29, 33, 0) 100%);
   color: var(--fildisi);
 }
-.player-banner .player-scrub { margin: 0 -6px 18px; }
-.player-banner .player-time { font-size: 16px; line-height: 22px; color: var(--fildisi); }
+.player-banner .player-scrub { margin: 0 0 18px; }
+.player-banner .player-time { font-size: 16px; line-height: 20px; color: var(--fildisi); }
 .player-banner-row { display: flex; align-items: flex-end; justify-content: space-between; }
 .player-banner-text { flex: 1 1 auto; min-width: 0; margin-right: 32px; }
 .player-provenance { margin-bottom: 14px; font-size: 18px; line-height: 24px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -223,8 +219,8 @@ body.player-on--full { overflow: hidden; }
 .player-facts > span { margin-right: 20px; }
 .player-banner .player-bar { width: 6px; height: 18px; margin-right: 3px; }
 .player-banner .player-bar:last-child { margin-right: 0; }
-.player-banner .player-guide { margin-top: 6px; font-size: 18px; line-height: 26px; }
-.player-banner .player-guide-now, .player-banner .player-guide-next { display: inline; margin-right: 32px; }
+.player-banner .ui-guide { margin-top: 6px; font-size: 18px; line-height: 26px; }
+.player-banner .ui-guide-now, .player-banner .ui-guide-next { display: inline; margin-right: 32px; }
 
 .player-controls { display: flex; align-items: center; flex: none; }
 .player-controls > * { margin-left: 8px; }
@@ -249,7 +245,7 @@ body.player-on--full { overflow: hidden; }
   .player-controls { margin-top: 0; flex-wrap: nowrap; }
   .player-controls > * { margin: 0 0 0 6px; }
   .player-provenance { margin-bottom: 4px; font-size: 14px; line-height: 20px; }
-  .player-banner-name .ui-mark, .player-banner-name .lib-poster, .player-banner .player-guide { display: none; }
+  .player-banner-name .ui-mark, .player-banner-name .lib-poster, .player-banner .ui-guide { display: none; }
   .player-banner .player-name { font-size: 24px; line-height: 30px; height: 30px; }
   .player-banner .player-name--1 { font-size: 22px; }
   .player-banner .player-name--2, .player-banner .player-name--3, .player-banner .player-name--4 { font-size: 20px; }
@@ -261,7 +257,7 @@ body.player-on--full { overflow: hidden; }
 }
 
 /* --- decisions: a full row on the band ---------------------------------------------------------- */
-.player--decision { padding-top: calc(var(--status) + 50px); }
+.player--decision { padding-top: calc(var(--status) + 52px); }
 .player-decision-what { display: flex; align-items: center; padding: 20px 12px 0 28px; }
 .player-decision-name { flex: 1 1 auto; min-width: 0; }
 .player-decision-label { margin-top: 4px; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--sis); }
@@ -274,7 +270,7 @@ body.player-on--full { overflow: hidden; }
 @media (min-width: 700px) {
   .player--decision { justify-content: center; padding-bottom: 10vh; }
   .player--decision .player-topbar { background: none; padding-left: 24px; padding-top: max(24px, env(safe-area-inset-top, 0px)); height: auto; }
-  .player--decision .player-topbar .player-back { background: var(--bant); }
+  .player--decision .player-topbar .ui-min { background: var(--bant); border-radius: 4px; }
   .player-decision-what, .player-decision-inner { width: 100%; max-width: 864px; margin: 0 auto; padding-left: 48px; padding-right: 48px; }
   .player-decision-band { margin-top: 36px; padding: 32px 0 36px; }
   .player-decision-title { font-size: 26px; line-height: 34px; font-weight: 700; }

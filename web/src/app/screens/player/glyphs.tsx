@@ -2,28 +2,6 @@
 
 type GlyphProps = { size?: number }
 
-/** Ten seconds back: an open arc turning left with "10" inside. */
-export function BackTenGlyph({ size = 26 }: GlyphProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 26 26" aria-hidden="true">
-      <path d="M5.2 9.5A8.6 8.6 0 1 1 4.4 15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
-      <path d="M3.6 4.4v6.2h6.2z" fill="currentColor" />
-      <text x="13.4" y="17.4" textAnchor="middle" fontSize="8.6" fontWeight="800" fill="currentColor" fontFamily="inherit">10</text>
-    </svg>
-  )
-}
-
-/** Ten seconds forward. */
-export function ForwardTenGlyph({ size = 26 }: GlyphProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 26 26" aria-hidden="true">
-      <path d="M20.8 9.5A8.6 8.6 0 1 0 21.6 15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
-      <path d="M22.4 4.4v6.2h-6.2z" fill="currentColor" />
-      <text x="12.6" y="17.4" textAnchor="middle" fontSize="8.6" fontWeight="800" fill="currentColor" fontFamily="inherit">10</text>
-    </svg>
-  )
-}
-
 /** Whole screen: four corners pointing out. */
 export function FullscreenGlyph({ size = 26 }: GlyphProps) {
   return (

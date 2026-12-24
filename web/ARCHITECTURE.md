@@ -21,7 +21,7 @@ browser and the television page only works as the legacy build.
 | `npm run check:tv -- --dir <dir> [--url http://localhost:<port>/tv] [--keys ...]` | TV gate, see "Checks". Exit 0 pass, 1 fail, 2 called wrongly. |
 | `node scripts/shot.mjs <url> <out.png> [--phone\|--desktop\|--size WxH] [--keys "ArrowDown,Enter"] [--wait ms] [--full]` | Screenshot after a key sequence; prints page errors. |
 | `node scripts/e2e/tv-registers.mjs --url http://localhost:<port>` | The example behaviour script. PASS/FAIL, exit 0/1. |
-| `npm run e2e -- --port <port> [--only g01,g05]` | The 13 behaviour gates (G1 to G11, film-reload and cannot-open; `scripts/e2e/g*.mjs`) one after another against a server already running; starts nothing, exits 1 when a gate fails or cannot run. The full run wants a demo started with `FRESH=1 STRICT=1` (G7 sets it up). |
+| `npm run e2e -- --port <port> [--only g01,g05]` | The 25 behaviour gates (G1 to G11 and the named ones listed in `scripts/e2e/gates.mjs`, dock and kumanda among them; `scripts/e2e/g*.mjs`) one after another against a server already running; starts nothing, exits 1 when a gate fails or cannot run. The full run wants a demo started with `FRESH=1 STRICT=1` (G7 sets it up). |
 
 Demo server (fake provider with a made-up catalogue, `server/dev/demo-catalog.ts`; never a real
 provider), from `server/`: `PORT=<port> WEB_DIR=<dir> node dev/demo.ts` (also uses port+1 and
@@ -286,8 +286,8 @@ export function LiveScreen({ params }: ScreenProps<'live'>) {
 
 ## Phone and desktop contracts (import from `../../core` and `../../ui`)
 
-Single instances and hooks: `session`, `player`, `nav`, `video` (the page's
-`<video playsinline>`, hidden until the player screen shows it), `useRoute`, `usePlayer`,
+Single instances and hooks: `session`, `player`, `nav`, `video` (the page's one
+`<video playsinline>`, outside the React tree; see "The picture's places" below), `useRoute`, `usePlayer`,
 `usePlayerProgress`, `useOnAir`, `useSession`, `useStatus`, `reloadStatus()` (after setup), `api`,
 `useLoad`, `useServerEvent`, `useFontsReady`.
 
@@ -297,39 +297,65 @@ Single instances and hooks: `session`, `player`, `nav`, `video` (the page's
   `today`, `live`, `search`, `films`, `series`, `player`, `setup`, `settings`, `remote` with
   `AppScreenParams` (strings, kept in the address). The app opens on `today` (Bugün, `/`); a path the
   router does not know, an old link included, opens Bugün too. Tabs: Bugün, Kanallar, Filmler,
-  Diziler; a screen with no tab of its own (Ayarlar, the remote) keeps the tab it was opened from
-  marked. `player` and `setup` get no shell frame. The header is the wordmark and a 48 x 48 Ayarlar
+  Diziler; a screen with no tab of its own (Ayarlar, search) keeps the tab it was opened from
+  marked. `player`, `setup` and `remote` (the Kumanda layer) get no shell frame. The header is the wordmark and a 48 x 48 Ayarlar
   button; Ayarlar draws its own top (Geri and the title) instead. `setup` takes `adim` (`baglanti` |
   `televizyon`) to open on one step from settings.
-- **Bugün** (`TodayScreen`): the place of the day's events (`[data-slot="today-events"]`; no events
-  are drawn yet, it holds only the "Kumanda" row that opens the remote) and the first four favourite
-  channels.
-- **The remote is two routes** for now: `/kumanda` (RemoteScreen: favourites, recent, groups),
-  opened from the "Kumanda" row in Bugün's events place, and `/ara?q=` (SearchScreen: results). The
-  shell draws their common top (`RemoteTop`: plate on the band, search field) and the transport keys
-  itself and keeps them mounted across both, so the field keeps its focus (an iPhone its keyboard).
-  Focusing the field pushes `/ara`, typing replaces `q`, leaving it empty and unfocused goes back up
-  to `/kumanda`. DESIGN 6.14 turns it into a layer over the tabs (the Kumanda layer).
+- **Bugün** (`TodayScreen`): the place of the day's events (`[data-slot="today-events"]`, empty
+  until the events are drawn) and the first four favourite channels.
+- **Search sits on top of Kanallar**: `/kanallar` without a group and `/ara?q=` (SearchScreen:
+  results) share the field (`SearchTop`), which the shell draws itself and keeps mounted across
+  both, so it keeps its focus (an iPhone its keyboard). Focusing the field pushes `/ara`, typing
+  replaces `q`, leaving it empty and unfocused goes back up to `/kanallar`.
+- **The on-air strip** (`OnAirStrip`, `screens/player/strip.tsx`, SPEC 2): above the tab bar on
+  every page with tabs whenever something is on air, nothing otherwise. `stripKindOf(snapshot,
+  onAir)` picks it: this device's own run first (starting, playing, buffering or failed here), else
+  what another screen plays. Here: the picture (the page's video, docked over the strip's box), the
+  name, the programme or a film's "0:10 / 2:00", the where line ("Telefonda açık", "TV'ye geçiyor"
+  during a hand-over, "Duraklatıldı", "Buffer doluyor", "Yeniden bağlanıyor", "Küçük pencerede"),
+  Duraklat/Sürdür for a film and × (`player.stop()`, toast "{kanal} kapatıldı" or "{film} durdu,
+  kaldığın yer saklandı"); its body ("Görüntüyü büyüt") opens the player. Elsewhere: the mark or the
+  poster, "Televizyonda açık", the zap pair for a channel on the television or Duraklat/Sürdür for
+  a film there; its body ("Kumandayı aç") opens the Kumanda layer. The shell pads the page by the
+  strip (`.app-shell--strip`) and moves the toast 10 above it.
+- **The Kumanda layer** (`RemoteScreen` at `/kumanda`, SPEC 6.4): "Küçült", the plate on its band
+  (where, mark or poster, name, what it really is, "Telefona al", "Sürüm: {sürüm}" opening the
+  versions sheet), now and next, and the key row: [Önceki | Sonraki] Durdur [Yenile] for a channel,
+  [10 sn geri | 10 sn ileri] Durdur [Duraklat | Yenile] for a film. Every key is a command to the
+  screen that plays (`controlOnAir`); a ten-second move starts from the previous move's target when
+  the screen has not reported since. With nothing on air its band says "Şu an açık yayın yok" and
+  the keys rest; while this device plays it hands over to the player.
+- **The picture's places** (SPEC 3.2): `VideoPlace` (`screens/player/place.tsx`), rendered once by
+  the shell, is the only code that places the video. It sets exactly one body class or none:
+  `player-on` (the player's stack), `player-on--full` (sideways or a wide window), `video-dock` (the
+  strip, 128 x 72 at 16 from the left and 16 above the tab bar), none while nothing plays here and on
+  setup and the Kumanda layer. The element is never copied, re-created or moved in the tree, and
+  nothing on it or its ancestors may transform, round, clip, fade or frame it (the `dock` gate
+  checks all of it). Leaving the player keeps a channel playing in the strip; a film pauses
+  (`PlayerScreen`'s cleanup).
 - **Sending to the television, one function for every screen**: `openOnTv(target, { device?, quiet? })`
   with `target` = `{ channel, variantId?, remember? }` | `{ movie, position? }` |
   `{ episode, series: { id, name }, season, position? }` | `{ item: PlayItem }`. It posts `/api/play`
   with `device: 'tv'` (or the id given) and this device as `from` (the saved id until registration
   answers), and says the answer in a toast: delivered "{X} televizyonda açılıyor", launched "Bam
   televizyonda açılıyor, {X} birazdan başlar", needsLaunch "TV kapalı. Bam'ı açınca kendiliğinden
-  başlar." (the plate's band says "{X} hazır. Televizyon kapalı görünüyor. Televizyonu açıp Bam'ı
-  başlatınca kendiliğinden açılır." for the 3 minutes the command waits), the app gone from the
+  başlar." (the Kumanda layer's band says "{X} hazır. Televizyon kapalı görünüyor. Televizyonu açıp
+  Bam'ı başlatınca kendiliğinden açılır." for the 3 minutes the command waits; while this device
+  plays, the sheet "Televizyon kapalı görünüyor" asks first, `tvOffStore` and `answerTvOff`), the app gone from the
   television (all three false) "Bam televizyondan silinmiş; yeniden kur." (outcome `failed`, nothing
   waits), failed the server's sentence. A second tap on the same thing returns the same promise. Resolves to
   `{ outcome: 'delivered'|'launched'|'needsLaunch'|'failed', message, response, error }`.
   Draw it with `<TvButton target={...} exact?>`: "TV'de aç", "Açılıyor" while asked, lamp + "TV'de
-  açık" once the television reports it (`exact`: only for that version). `useTvSend()` is the last
+  açık" once the television reports it, or, in a hand-over from this device, once the hand-over
+  ends (`exact`: only for that version). `useTvSend()` is the last
   send's phase; `useTv()`, `useTvItem()`, `useTvItemKey()` say what the television has on.
 - **Playing here**: `playChannelHere(channel, options?)`, `playMovieHere(movie, position?)`,
   `playEpisodeHere(episode, series, season, position?)` start on this device and open the player.
   Call them straight from the tap handler with nothing awaited first (an iPhone starts video only
-  inside a touch). `takeHere(onAir)` ("Telefona al"; the plate stops the other screen once the
-  picture shows here) and `sendHereToTv()` ("TV'ye gönder", stops this device once the television
-  has it) are the plate's two actions.
+  inside a touch). `takeHere(onAir)` ("Telefona al"; the layer stops the other screen once the
+  picture shows here) and `sendHereToTv()` ("TV'ye gönder" in the player). Sending what plays here to
+  the television is a hand-over (`handoverStore`): this device plays on until the television reports
+  that stream playing, then stops; the strip says "TV'ye geçiyor" meanwhile.
 - **Controls**: `controlOnAir(onAir, action, value?)` goes to this device's player when the thing is
   on air here, otherwise `POST /api/control` to that device's id (a desktop showing the television
   stage is not `'tv'`).
@@ -337,8 +363,8 @@ Single instances and hooks: `session`, `player`, `nav`, `video` (the page's
   kept in step with `favorites` events from other screens). There is no reorder endpoint.
 - **State**: `useOffline()` (true after 2.5 s without the event stream), `retryConnection()`,
   `toast(text, { lamp? })` (the shell draws the one toast on every screen, player and setup
-  included: `ToastHost place` puts it 10 above the tab bar, above the remote's transport keys, above
-  the player's keys, or 12 above the home area on setup). When this device loses its stream to
+  included: `ToastHost place` puts it 10 above the tab bar, 10 above the strip when one shows,
+  above the player's and the Kumanda layer's keys, or 12 above the home area on setup). When this device loses its stream to
   another screen the shell toasts "Yayın televizyona geçti" except on the player screen, which
   shows that state itself.
 - **Copy**: `words` (phone sentences more than one screen says: `placeOf(device)` "televizyonda" /
@@ -349,9 +375,11 @@ Single instances and hooks: `session`, `player`, `nav`, `video` (the page's
 - **Shell geometry**: `--status` and `--home` are the safe areas in a browser tab; started from the
   Home Screen (`display-mode: standalone`) they are 54 px and 34 px or the safe area, which keeps
   DESIGN 6.14's positions valid as written on a 390 x 844 iPhone: header 54 + 52, tab bar 64 tabs
-  on the home area (`--tabs: 64px`, top 746), toast 10 above it. Fixed layers: sticky search field
-  and transport (z 10), tab bar (11), the status-area cover (20), the toast (35), a sheet (40). Over
-  480 wide the column, the tab bar and the toast are 480 wide and centred. List screens put their
+  on the home area (`--tabs: 64px`, top 746), toast 10 above it; the strip 8 above the tab bar
+  (top 650, 88 high), the docked picture at 16, 658. Fixed layers: the key row of the player and
+  the Kumanda layer (z 3), the sticky search field (10), the tab bar and the strip's bed (11), the
+  strip (12), the docked picture (13), the status-area cover (20), the toast (35), a sheet (40).
+  Over 480 wide the column, the tab bar, the strip and the toast are centred (480, the strip 464). List screens put their
   rows in a container with padding `0 12px 0 28px` (text at x 28, buttons 12 from the edge).
 - **Home screen install**: icons in `core/icons/` (source `icon.html`, rendered with the bundled
   font); the Apple tags and icons are static in `index.html` (the build rewrites them to hashed
@@ -363,8 +391,11 @@ Kit (`src/app/ui`, class prefix `ui-`): `Button { kind: solid|outline|line, busy
 versions with their measured figures and the favourite switch), `MovieRow { movie }` (name plays
 here, DESIGN 6.14; the Filmler tab's own rows open the film page), `SeriesRow { series }`, `GroupRow { name, meta?, onClick }`, `GroupList { groups, onPick, pinned?,
 abroad? }` (countries folded behind "Yurt dışı"), `ListHead`, `ListNote`, `VersionFacts { variant }`,
-`Sheet { open, onClose, title }`, `BandSentence { text, action? }`, `RemotePlate`, `RemoteTop`,
-`Transport`, `useFitStep(text, steps)` (the name ladder), glyphs (`SearchGlyph`, `StarGlyph`, ...).
+`Sheet { open, onClose, title, close? }`, `BandSentence { text, action? }`, `SearchTop`,
+`Keys { label, idle? }` with `Key { label, onPress, enabled? }` and `KeyPair` (the key row under the
+thumb), `Minimize` ("Küçült"), `VersionSheet` ("Yenile" first, then the versions), `NowNext {
+variantId }` (the guide's now and next), `TvOffSheet`, `useFitStep(text, steps)` (the name ladder),
+glyphs (`SearchGlyph`, `StarGlyph`, `CloseGlyph`, `MinimizeGlyph`, ...).
 
 ## CSS
 
@@ -424,7 +455,8 @@ for a page a script opens itself, `unexpectedErrors()` over every page of the sc
 proxy would otherwise fetch from the catalogue's real picture hosts; the open helpers install it),
 `press(page, "ArrowDown,Enter,Back,Hold:Enter:700,Wait:500")`, `videoState`, `waitForPlaying`,
 `api(base, path, { method, body })`, `deviceId`, `waitFor`, `domCounts`, `floorRemoved`, `expect`.
-The gates add `gate-lib.mjs` (phone player page, hiding the page, relay counts, `noConsoleErrors`)
+The gates add `gate-lib.mjs` (phone player page, `toKumanda` through the strip, `toSearch` on
+Kanallar, `toTabs`, hiding the page, relay counts, `noConsoleErrors`)
 and `tv-player-lib.mjs` (player state, picture moves, relay watch). Chrome plays MPEG-TS only
 through MSE, so browser tests exercise the TV fallback engine, never the native path; never
 reorder engines to make a test pass. Start the demo with outbound traffic refused as well

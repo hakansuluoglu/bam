@@ -25,6 +25,11 @@ export function selfPlace(kind: DeviceKind): string {
   return kind === 'phone' ? 'bu telefonda' : env.ipad ? "bu iPad'de" : 'bu bilgisayarda'
 }
 
+/** This screen where a sentence needs it short: "telefonda", "iPad'de", "bilgisayarda". */
+function selfShort(kind: DeviceKind): string {
+  return kind === 'phone' ? 'telefonda' : env.ipad ? "iPad'de" : 'bilgisayarda'
+}
+
 /** What a play item is called on screen: "BeIN Spor 1 RAW"; the label "Standart" is not said. */
 export function itemTitle(item: Pick<PlayItem, 'kind' | 'name' | 'label'>): string {
   return item.kind === 'live' && item.label && item.label !== 'Standart' ? `${item.name} ${item.label}` : item.name
@@ -49,6 +54,50 @@ export const words = {
     if (status === 'paused') return capitalised(`${place} duraklatıldı`)
     return capitalised(`${place} açık`)
   },
+  /**
+   * The on-air strip's where line for this screen (SPEC 2.2): the short form of `whereOnAir`, because
+   * the strip's text block holds "Telefonda açık" and not "Bu telefonda açık".
+   */
+  stripHere: (kind: DeviceKind, opening = false) => capitalised(`${selfShort(kind)} ${opening ? 'açılıyor' : 'açık'}`),
+  /**
+   * The strip's where line for another screen: "Televizyonda açık"; a named television "Salon
+   * ekranında açık"; another phone or computer by its name, "Telefon ekranında açık", so it is never
+   * read as this one. A paused film anywhere: "Duraklatıldı".
+   */
+  stripThere: (device: Pick<Device, 'name' | 'kind'>, status: string) => {
+    if (status === 'paused') return 'Duraklatıldı'
+    const name = (device.name || '').trim() || DEFAULT_NAMES[device.kind]
+    const place = device.kind === 'tv' && name === DEFAULT_NAMES.tv ? 'Televizyonda' : `${name} ekranında`
+    return status === 'loading' ? `${place} açılıyor` : `${place} açık`
+  },
+  /** The same where it must be short (a phone 320 wide): "TV'de açık", as the rows say it; others as they are. */
+  stripThereShort: (device: Pick<Device, 'name' | 'kind'>, status: string) => {
+    const name = (device.name || '').trim() || DEFAULT_NAMES[device.kind]
+    if (status === 'paused' || device.kind !== 'tv' || name !== DEFAULT_NAMES.tv) return words.stripThere(device, status)
+    return status === 'loading' ? "TV'de açılıyor" : "TV'de açık"
+  },
+  /** The strip while what plays here goes to the television, until its picture is there. */
+  stripSending: "TV'ye geçiyor",
+  stripPaused: 'Duraklatıldı',
+  stripReconnecting: 'Yeniden bağlanıyor',
+  stripPip: 'Küçük pencerede',
+  /** The toast of a hand-over (SPEC 7): the stream that plays here goes to the television. */
+  handoverSame: (what: string, kind: DeviceKind) => `${what} televizyonda açılıyor. Görüntü gelince ${selfShort(kind)} kapanır.`,
+  /** Another stream goes to the television while this screen plays `gone`. */
+  handoverOther: (what: string, gone: string, kind: DeviceKind) =>
+    `${what} televizyonda açılıyor. Görüntü gelince ${selfShort(kind)}ki ${gone} kapanır.`,
+  /** Reopens the same stream: the player's second button for a one-version channel, the versions sheet's first row, a key (SPEC 6). */
+  reload: 'Yenile',
+  /** × on the strip (SPEC 7). */
+  closedChannel: (name: string) => `${name} kapatıldı`,
+  closedFilm: (name: string) => `${name} durdu, kaldığın yer saklandı`,
+  /** SPEC 4.9: a start for the television while it is off and this screen plays. */
+  tvOffTitle: 'Televizyon kapalı görünüyor',
+  tvOffBefore: "Televizyonu açıp Bam'ı başlatınca ",
+  tvOffAfter: (kind: DeviceKind) => ` orada açılır. O ana kadar ${selfPlace(kind)} sürer.`,
+  tvWait: 'Televizyonu bekle',
+  tvWaitToast: 'Televizyon açılınca yayın oraya geçer.',
+  cancel: 'Vazgeç',
   /** The rule sentence under the plate's name (DESIGN.md 9): who has the one connection and what a start here does. */
   rule: (device: Pick<Device, 'name' | 'kind'>, here: boolean, selfKind: DeviceKind) => {
     const self = selfKind === 'phone' ? 'Telefonda' : env.ipad ? "iPad'de" : 'Bilgisayarda'
