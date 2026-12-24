@@ -243,14 +243,16 @@ person wins, and an automatic retry never does.** The server enforces it; a scre
    last, and takes the viewers of a running version from `others` (rule 4): the requests of those
    two tokens never count, any other player does, VLC and the like included. (Only the last one let
    go of is left out: after two starts inside one cut, the first play's request, if the server still
-   has it open, counts as another screen's.) A player on the version let go of is joined
-   like any other screen; one on a version this start walked away from keeps it away (the state of
-   rule 3), and so does one on the other channel it let go of, which keeps its stream. A server that
-   does not send `others` leaves only `GET /api/relay/status`, which counts viewers without saying
-   whose they are: then a viewer on what this screen let go of, or on a version this start walked
-   away from, does not count (a packager or a report there still does), and where the start walked
-   away the server, which knows its token, still refuses the next version's own address while
-   anybody else watches (rule 2). A play the server has seen, shown again after the
+   has it open, counts as another screen's.) A player on the version let go of is joined like any
+   other screen; one on the other channel let go of keeps the start away (the state of rule 3) and
+   keeps its stream. On a version this start walked away from, a viewer is left to the server as
+   without a cut: it knows the start's token there and refuses the next version's own address while
+   anybody else watches (rule 2), and the television asks once more after the phone window, so
+   another screen that stays there ends the start (the television says it cannot play the channel)
+   and one that left meanwhile does not; a packager or a report there counts as anywhere else. A
+   server that does not send `others` leaves only `GET /api/relay/status`, which counts viewers
+   without saying whose they are: then a viewer on what this screen let go of does not count either
+   (a packager or a report there still does). A play the server has seen, shown again after the
    television was hidden, joins whichever version of its channel runs when it can play it; a version
    it cannot play keeps it away (the state of rule 3) only while another screen is surely on it, and
    otherwise it asks for its own version and the server answers as in rule 2 (refused while a phone
