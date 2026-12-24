@@ -19,8 +19,9 @@ pages: a television page and a phone and desktop page.
 
 ## What it is not
 
-- **It ships no channels and no content.** There is no channel list, guide, stream address or
-  provider in this repository. Bam only relays a playlist that you already have the right to use.
+- **It ships no channels and no content.** There is no real channel list, guide, stream address or
+  provider account in this repository; the tests and the demo use a made-up channel list. Bam only
+  relays a playlist that you already have the right to use.
 - It is not a service for several households, and it has no accounts or sign-in.
 - It is not an app-store app. The television app is installed through LG's Developer Mode.
 - It does not record, and it has no catch-up or profiles.
@@ -139,12 +140,16 @@ in. Restart the demo before each full run. `check:tv` checks that the television
 Chromium 53: ES2016 syntax, banned CSS, and with `--url` the live page under a simulated Chromium 53.
 Nothing in this repository is a real Chromium 53; rendering differences only show on a set.
 
-The demo and the scripts talk only to localhost. To make sure nothing leaves the machine, start the
-demo with outbound traffic refused:
+The demo's catalogue names no picture or stream address outside the machine, and the demo never
+fetches pictures. To make sure its server cannot reach out anyway, start it with outbound traffic
+refused (these settings cover the Node server, not Chrome):
 
 ```
 NODE_USE_ENV_PROXY=1 HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 NO_PROXY=127.0.0.1,localhost FRESH=1 STRICT=1 PORT=8880 npm run demo
 ```
+
+Like the real server, the demo's main port listens on every network interface, so other devices at
+home can open it too.
 
 A screenshot after a few remote keys:
 
@@ -169,7 +174,7 @@ ADDRESSES=http://192.168.1.10:8780 npm start
 
 Use your server's own address in place of 192.168.1.10 (an example). Then open
 `http://<server-address>:8780` on a phone at home and paste your playlist link. The link stays on
-the server, in `server/data/` by default. No endpoint ever returns it.
+the server, in `server/data/` by default. No endpoint returns the link itself.
 
 In the router, reserve fixed addresses for the server and the television. The television app has
 the server's address built in, and the server finds the television by its address.
@@ -250,7 +255,8 @@ guide for an assistant; [docs/api.md](docs/api.md) has every field.
 - The server refuses requests from other websites' pages (`Origin`, `Referer`, `Sec-Fetch-Site`) and
   host names a home device would not use. Only this server's own screens can take the connection
   from another screen. Details are at the top of [docs/api.md](docs/api.md).
-- The playlist link is kept only in `DATA_DIR`, and no endpoint returns it.
+- The playlist link is kept only in `DATA_DIR`, and no endpoint returns it. `GET /api/status` shows
+  only the provider's host and the first letters of the account name.
 - Outbound, the server contacts:
   - your provider;
   - the picture hosts your catalogue names;
@@ -295,10 +301,11 @@ Chrome against the stand-in provider, and `check:tv` (ES2016 syntax and a simula
 
 Verified on real devices, by the author at home:
 
-- one LG webOS television: the install through Developer Mode from the setup page, live playback, a
-  voice-style play request (`POST /api/play`), and the server launching the closed app;
-- one real provider: an Xtream-style account that allows one connection;
-- the phone and desktop pages, only in browsers (there is no native app).
+- one LG webOS television: the install through Developer Mode, playback, a voice-style play request
+  (`POST /api/play`), and the server launching the closed app;
+- one real provider.
+
+Phone and desktop: checked only in browsers.
 
 Not verified on real devices:
 

@@ -728,8 +728,9 @@ sub-line and the banner's last row. No guide grid, no empty placeholder when the
 ## 12. Specified here but not drawn or not tested
 
 This list was written before the app first ran on a television. It has since run on one LG set
-(install, live playback, a play request, the app launched by the server), but the items below were
-not re-checked one by one, so they stay open until someone does.
+(install through Developer Mode, playback, a voice-style play request, the server launching the
+closed app), but the items below were not re-checked one by one, so they stay open until someone
+does.
 
 - Nothing has run on the LG television. Check there first: whole-strip drum movement at 60
   fps; the banner scrim's blending over live video (fallback in 6.7); the picture window

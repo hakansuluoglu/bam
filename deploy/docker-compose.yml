@@ -18,7 +18,7 @@ services:
     tmpfs:
       - /tmp:size=512m,mode=1777
     environment:
-      # Time zone of the log lines; set your own.
+      # The container's time zone; set your own.
       TZ: Europe/Istanbul
       # How devices at home reach this server; written by deploy/pi.sh into .env.
       ADDRESSES: ${BAM_ADDRESSES:-}
