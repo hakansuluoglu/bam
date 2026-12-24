@@ -168,19 +168,28 @@ export function espn(options: EspnOptions = {}): OutsideSource {
       // The service's date starts hours after UTC's: the date before the window's first can hold its start.
       const dates: string[] = []
       for (let day = from - DAY; dateOf(day) <= dateOf(to); day += DAY) dates.push(dateOf(day))
-      const asks: Array<() => Promise<OutsideEvent[]>> = []
-      for (const league of leagues) for (const date of dates) asks.push(() => board(league, date))
-      // A few at a time: the service is somebody else's.
+      const asks: Array<{ league: League; date: string }> = []
+      for (const league of leagues) for (const date of dates) asks.push({ league, date })
+      // A few at a time: the service is somebody else's. A league that fails on one date is left out
+      // whole (half a league's day would read as "no match"); the others still answer.
       const found = new Map<string, OutsideEvent>()
+      const failed = new Map<string, string>()
       let next = 0
       const worker = async () => {
         while (next < asks.length) {
-          const ask = asks[next++]
-          for (const event of await ask()) if (event.start >= from && event.start <= to) found.set(event.ref, event)
+          const { league, date } = asks[next++]
+          if (failed.has(league.competition)) continue
+          try {
+            for (const event of await board(league, date)) if (event.start >= from && event.start <= to) found.set(event.ref, event)
+          } catch (e) {
+            failed.set(league.competition, e instanceof Error ? e.message : String(e))
+          }
         }
       }
       await Promise.all(Array.from({ length: Math.min(4, asks.length) }, worker))
-      return [...found.values()].sort((a, b) => a.start - b.start || a.ref.localeCompare(b.ref))
+      if (leagues.length > 0 && failed.size === leagues.length) throw new Error([...failed.values()][0])
+      const events = [...found.values()].filter((e) => !failed.has(e.competition)).sort((a, b) => a.start - b.start || a.ref.localeCompare(b.ref))
+      return { events, failed: [...failed.keys()] }
     },
   }
 }

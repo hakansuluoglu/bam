@@ -472,15 +472,18 @@ export function sameSide(a: string, b: string): boolean {
 /**
  * Nothing in the two names says they are different teams: the same women's, age-group and sport
  * words, and every word of the shorter name is in the longer one, a word as common as "City"
- * included ("M. City" and "Manchester City"; never "Kuzeyspor" and "Güneyspor"). Not enough to call
+ * included, and a "-spor" written or not ("M. City" and "Manchester City", "Kuzeyspor" and
+ * "Kuzey"; never "Kuzeyspor" and "Güneyspor"). Not enough to call
  * them the same team: for a caller that already knows the match from its other side.
  */
 export function sideMayBe(a: string, b: string): boolean {
   const x = identity(a)
   const y = identity(b)
   if (x.markers !== y.markers) return false
-  const [short, long] = x.core.length <= y.core.length ? [x, y] : [y, x]
-  return short.core.every((w) => long.core.includes(w))
+  // "Kuzeyspor" and "Kuzey": a club's "-spor" is written by one source and left out by another.
+  const stem = (w: string) => (w.length >= 8 && w.endsWith('spor') ? w.slice(0, -4) : w)
+  const [short, long] = x.core.length <= y.core.length ? [x.core.map(stem), y.core.map(stem)] : [y.core.map(stem), x.core.map(stem)]
+  return short.every((w) => long.includes(w))
 }
 
 function sameTeam(x: Identity, y: Identity): boolean {

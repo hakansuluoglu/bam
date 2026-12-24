@@ -46,9 +46,10 @@ export interface OutsideSource {
   competitions: string[]
   /**
    * The events that start between `from` and `to` (ms), with their scores as they stand. `only`
-   * narrows the ask to some competitions (the ones in play). Throws with a plain reason.
+   * narrows the ask to some competitions (the ones in play). `failed` names the competitions it
+   * could not answer for while others answered; when none answered it throws with a plain reason.
    */
-  events(from: number, to: number, only?: string[]): Promise<OutsideEvent[]>
+  events(from: number, to: number, only?: string[]): Promise<{ events: OutsideEvent[]; failed: string[] }>
 }
 
 /** What a guide event must offer to be joined. */

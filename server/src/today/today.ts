@@ -189,6 +189,8 @@ export class Today {
   private fixturesDay = 0
   private scoresTried = 0
   private scoresError: string | null = null
+  /** The competitions the last answer left out, as logged. */
+  private scoresLost = ''
   private scoring: Promise<void> | null = null
 
   constructor(options: TodayOptions) {
@@ -492,12 +494,20 @@ export class Today {
     const only = ask === 'day' ? source.competitions.filter((key) => this.follow.has(key) || named.has(key)) : this.playing(at)
     const run = (async () => {
       try {
-        const events = only.length ? await source.events(from, to, only) : []
+        const { events, failed } = only.length ? await source.events(from, to, only) : { events: [], failed: [] }
         if (!still()) return
-        const kept = ask === 'day' ? [] : this.outside.filter((o) => !(only.includes(o.competition) && o.start >= from && o.start <= to))
-        if (ask === 'day') this.readAt.clear()
-        for (const o of events) this.readAt.set(o.ref, at)
+        // A competition the service could not answer for keeps what was read before (its scores grow
+        // old on their own); the others are replaced by this answer.
+        const answered = (o: OutsideEvent) => only.includes(o.competition) && !failed.includes(o.competition) && (ask === 'day' || (o.start >= from && o.start <= to))
+        const kept = this.outside.filter((o) => (ask === 'day' ? failed.includes(o.competition) : !answered(o)))
+        const read = new Map<string, number>()
+        for (const o of kept) read.set(o.ref, this.readAt.get(o.ref) ?? 0)
+        for (const o of events) read.set(o.ref, at)
+        this.readAt = read
         this.outside = [...kept, ...events]
+        const lost = failed.join(', ')
+        if (lost !== this.scoresLost) this.log(lost ? `scores: no answer for ${lost}` : 'scores: every competition answers again')
+        this.scoresLost = lost
         this.scoresAt = at
         if (ask === 'day') {
           this.fixturesAt = at
@@ -656,7 +666,8 @@ export class Today {
       })
     }
 
-    const watched = (e: TodayEvent) => e.channels.some((c) => onAir.has(c.channelId)) || (!!e.chosen && onAir.has(e.chosen.channelId))
+    // On air in the house: on the guide's channel or the household's pick, never on a guess.
+    const watched = (e: TodayEvent) => e.channels.some((c) => c.certainty === 'guide' && onAir.has(c.channelId)) || (!!e.chosen && onAir.has(e.chosen.channelId))
     events.sort((a, b) => {
       const s = STATE_ORDER.indexOf(a.state) - STATE_ORDER.indexOf(b.state)
       if (s) return s

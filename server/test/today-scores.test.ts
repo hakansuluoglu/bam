@@ -102,7 +102,7 @@ test('the adapter leaves out what is not a match to show: called off, without tw
 /** A stand-in for the service: answers `boards[path]` filtered by the American date, and counts the asks. */
 function standIn(boards: Record<string, Row[]>) {
   const asked: string[] = []
-  const state = { fail: 0 as number | 'json' | 'hang' }
+  const state = { fail: 0 as number | 'json' | 'hang', failPath: '' }
   const usDate = (ms: number) => new Date(ms - 5 * HOUR).toISOString().slice(0, 10).replace(/-/g, '')
   const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input))
@@ -111,6 +111,7 @@ function standIn(boards: Record<string, Row[]>) {
     asked.push(`${path} ${date}`)
     assert.match(date, /^\d{8}$/)
     assert.equal(new Headers(init?.headers).get('user-agent'), 'Mozilla/5.0 (compatible; scoreboard-client)')
+    if (state.failPath === path) return new Response('no', { status: 400 })
     if (state.fail === 'hang') return new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('timed out'), { name: 'TimeoutError' }))))
     if (state.fail === 'json') return new Response('<html>', { status: 200 })
     if (state.fail) return new Response('no', { status: state.fail })
@@ -128,16 +129,21 @@ test('the adapter asks one league and one date per call, every date the window c
   })
   const from = at(D1, 6)
   const to = at(D2, 6)
-  const events = await s.source.events(from, to, ['super-lig', 'nba'])
-  assert.deepEqual(events.map((e) => [e.ref, e.competition]), [['1', 'super-lig'], ['3', 'nba']])
+  const { events, failed } = await s.source.events(from, to, ['super-lig', 'nba'])
+  assert.deepEqual([events.map((e) => [e.ref, e.competition]), failed], [[['1', 'super-lig'], ['3', 'nba']], []])
   // 23, 24 and 25 December by UTC, each league once per date, and no other league.
   assert.deepEqual([...s.asked].sort(), ['basketball/nba 20261223', 'basketball/nba 20261224', 'basketball/nba 20261225', 'soccer/tur.1 20261223', 'soccer/tur.1 20261224', 'soccer/tur.1 20261225'])
   assert.deepEqual(s.source.competitions.includes('premier-league') && s.source.competitions.includes('nba'), true)
   assert.equal(s.source.name, 'espn')
   // A competition it does not know asks nothing.
   s.asked.length = 0
-  assert.deepEqual(await s.source.events(from, to, ['bsl']), [])
+  assert.deepEqual(await s.source.events(from, to, ['bsl']), { events: [], failed: [] })
   assert.equal(s.asked.length, 0)
+  // One league the service refuses costs that league only, and is asked no further.
+  s.state.failPath = 'soccer/tur.1'
+  const partial = await s.source.events(from, to, ['super-lig', 'nba'])
+  assert.deepEqual([partial.events.map((e) => e.ref), partial.failed], [['3'], ['super-lig']])
+  assert.ok(s.asked.filter((a) => a.startsWith('soccer/tur.1')).length <= 3)
 })
 
 test('the adapter says in plain words why it has no answer', async () => {
@@ -263,7 +269,7 @@ const hourly = (channel: string, date: string, from: number, to: number): Array<
 /** A score service made of a list the test edits; counts what it was asked. */
 function service(events: OutsideEvent[] = []) {
   const asks: Array<{ from: number; to: number; only: string[] }> = []
-  const s = { events, fail: null as string | null, asks, hold: null as Promise<void> | null }
+  const s = { events, fail: null as string | null, lost: [] as string[], asks, hold: null as Promise<void> | null }
   const source: OutsideSource = {
     name: 'espn',
     competitions: ['super-lig', 'premier-league', 'nba'],
@@ -271,7 +277,8 @@ function service(events: OutsideEvent[] = []) {
       asks.push({ from, to, only: [...(only ?? [])] })
       if (s.hold) await s.hold
       if (s.fail) throw new Error(s.fail)
-      return s.events.filter((e) => e.start >= from && e.start <= to && (only ?? []).includes(e.competition)).map((e) => ({ ...e }))
+      const failed = (only ?? []).filter((key) => s.lost.includes(key))
+      return { events: s.events.filter((e) => e.start >= from && e.start <= to && (only ?? []).includes(e.competition) && !failed.includes(e.competition)).map((e) => ({ ...e })), failed }
     },
   }
   return { ...s, source, set: (next: OutsideEvent[]) => void (s.events = next), state: s }
@@ -388,6 +395,54 @@ test('one match is one row: a guide event the service\'s fixture cannot be paire
   const d = day(guide, s.source, at(D1, 20, 10))
   const view = await d.view()
   assert.deepEqual(view.events.map((e) => [e.id.startsWith('espn-') ? e.id : 'guide', ...row(e)]), [['espn-902', 'Öğlespor - Akşam FK', 'live', "0-0 11'"], ['guide', 'D. United - O. Rovers', 'live', null]])
+  d.done()
+})
+
+test('a club written with and without "-spor": paired when the other side is sure, one row without a score when neither is', async () => {
+  const guide = guideOf([
+    ...hourly('k1', D1, 8, 18), ['k1', at(D1, 18), 120, 'SUPER LIG (26-27) 17. HAFTA KUZEYSPOR - GUNEY FK / Canlı', 'Kuzeyspor - Güney FK'],
+    ['k1', at(D1, 20), 120, 'SUPER LIG (26-27) 17. HAFTA DERESPOR - ORMANSPOR / Canlı', 'Derespor - Ormanspor'], ...hourly('k1', D1, 22, 24), ...hourly('k2', D1, 8, 24),
+  ])
+  const s = service([
+    outside('911', 'super-lig', ['Kuzey'], ['Güney FK'], at(D1, 18), { status: 'post', score: { kind: 'match', state: 'Bitti', home: 2, away: 2 } }),
+    outside('912', 'super-lig', ['Dere'], ['Orman'], at(D1, 20), { status: 'in', score: { kind: 'match', state: "10'", home: 1, away: 0 } }),
+  ])
+  const d = day(guide, s.source, at(D1, 20, 10))
+  const view = await d.view()
+  assert.deepEqual(view.events.map((e) => [e.id.startsWith('espn-'), ...row(e)]), [[false, 'Derespor - Ormanspor', 'live', null], [false, 'Kuzeyspor - Güney FK', 'done', '2-2 Bitti']])
+  d.done()
+})
+
+test('a competition the service cannot answer for keeps what was read before; a guessed channel on air does not move its match first', async () => {
+  const nba = outside('921', 'nba', ['Kuzey Kartalları'], ['Güney Boğaları'], at(D1, 20), { status: 'in', stop: at(D1, 22, 30), score: { kind: 'match', state: '1. çeyrek 5:00', home: 12, away: 9 } })
+  const league = outside('922', 'super-lig', ['Kuzeyspor'], ['Guney FK'], at(D1, 20), { status: 'in', score: { kind: 'match', state: "10'", home: 1, away: 0 } })
+  const s = service([nba, league])
+  const d = day(guideWithMatch(), s.source, at(D1, 20, 10))
+  let view = await d.view()
+  // Both started together: football before basketball, in the owner's order of sports.
+  assert.deepEqual(view.events.map(row), [['Kuzeyspor - Güney FK', 'live', "1-0 10'"], ['Kuzey Kartalları - Güney Boğaları', 'live', '12-9 1. çeyrek 5:00']])
+  // The household plays one of the fixture's guessed channels: that says nothing about the fixture.
+  assert.equal((await d.today.view(['atlas-akis-plus-1'])).events[0].sides?.home, 'Kuzeyspor')
+  // Once that channel is the household's pick for it, the fixture is what is on air, and goes first.
+  assert.equal(d.today.choose('espn-921', 'atlas-akis-plus-1').ok, true)
+  assert.equal((await d.today.view(['atlas-akis-plus-1'])).events[0].id, 'espn-921')
+  assert.equal(d.today.choose('espn-921', null).ok, true)
+
+  // The service stops answering for the NBA only: the league's score moves on, the fixture stays listed.
+  s.state.lost = ['nba']
+  s.set([nba, { ...league, score: { kind: 'match', state: "11'", home: 2, away: 0 } }])
+  d.clock.now += LIVE_EVERY
+  view = await d.view()
+  assert.deepEqual([view.events.map(row), view.scores?.error], [[['Kuzeyspor - Güney FK', 'live', "2-0 11'"], ['Kuzey Kartalları - Güney Boğaları', 'live', '12-9 1. çeyrek 5:00']], null])
+  assert.deepEqual(d.logs.filter((m) => m.startsWith('scores:')), ['scores: no answer for nba'])
+  // Its running score grows old and leaves; the fixture is live by the clock.
+  d.clock.now = at(D1, 20, 10) + SCORE_STALE + 1000
+  view = await d.view()
+  assert.deepEqual(view.events.map(row), [['Kuzeyspor - Güney FK', 'live', "2-0 11'"], ['Kuzey Kartalları - Güney Boğaları', 'live', null]])
+  s.state.lost = []
+  d.clock.now += LIVE_EVERY
+  view = await d.view()
+  assert.deepEqual([row(view.events[1]), d.logs.at(-1)], [['Kuzey Kartalları - Güney Boğaları', 'live', '12-9 1. çeyrek 5:00'], 'scores: every competition answers again'])
   d.done()
 })
 

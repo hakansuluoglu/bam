@@ -358,12 +358,19 @@ Off unless the server is started with `SCORES` set (`SCORES=espn`, see below). T
 * A pairing that fails costs the score, never a second row: a fixture without a pair gets no row of
   its own when a guide event without a pair starts within the same 15 minutes, names no other
   competition or season, and may be the same match by its names (one side is the same team, or
-  neither side's name says anything against it).
+  neither side's name says anything against it; a club's "-spor" written by one and left out by the
+  other says nothing against it). Known limit: when the guide and the service share no word for
+  either side (a nickname on one, the city on the other), the match is listed twice, once from each.
+* A likely channel is a guess, offered in "Kanal seç" and never said to show the match: what is on
+  air in the house moves a match first, and the screens name the match on a playing channel, only
+  for a channel the guide names or the household picked.
 * The service is asked only when a screen asks for the day: for the fixtures of today and tomorrow
   every 30 minutes (the competitions of the rights table, and the ones the guide names in these
   days), and every 20 seconds for a competition with a match in play. The request waits at most
   2.5 s for the first fixtures and 1.2 s for a score in play; anything slower shows with the next
   answer. A score in play that was read more than 3 minutes ago is left out; a final score stays.
+* A competition the service cannot answer for keeps what was read before, and the others still
+  answer; `scores.error` is for a service that answers for none.
 * Nothing about the household goes out: a call names a league and a date.
 
 `SCORES=espn` reads ESPN's public scoreboards (`server/src/today/espn.ts`): no key, no account, not
@@ -372,7 +379,8 @@ Liga, Serie A, Bundesliga, Ligue 1, the three UEFA club competitions and the NBA
 tennis are not read yet.
 
 Another service is an adapter of `OutsideSource { name, competitions, events(from, to, only) }` in
-`server/src/today/sources.ts`, returning `OutsideEvent`s: a competition key, `sides` and their
+`server/src/today/sources.ts`, returning `{ events, failed }`, `failed` naming the competitions it
+could not answer for, and `OutsideEvent`s: a competition key, `sides` and their
 spellings, `start`, `stop`, `status` (`pre`, `in`, `post`) and `score`. `joinOutside` pairs them
 with the guide's events as above.
 

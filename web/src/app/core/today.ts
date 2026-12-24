@@ -229,9 +229,13 @@ export function eventChannel(event: TodayEvent): { channelId: string; name: stri
   return certain ? { channelId: certain.channelId, name: certain.name } : null
 }
 
-/** Whether `channelId` is one of the channels this event is on (any certainty, or the household's pick). */
+/**
+ * Whether the event is on `channelId` for sure: the guide names that channel, or the household
+ * picked it. A likely channel is a guess (a rights holder may be nine numbered channels): it is
+ * offered in "Kanal seç", never said to show the match.
+ */
 export function eventOn(event: TodayEvent, channelId: string): boolean {
-  return (!!event.chosen && event.chosen.channelId === channelId) || event.channels.some((c) => c.channelId === channelId)
+  return (!!event.chosen && event.chosen.channelId === channelId) || event.channels.some((c) => c.certainty === 'guide' && c.channelId === channelId)
 }
 
 /**
