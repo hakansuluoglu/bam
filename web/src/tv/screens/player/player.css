@@ -52,3 +52,6 @@
 
 /* --- taken, failed --- */
 .player-row { max-width: 1656px; overflow: hidden; text-overflow: ellipsis; }
+/* The name in the taken hint: cut in its own box, so "ile burada devam et" (about 325 px with the
+   key cap) still ends inside the stage's right margin (132 + 1300 + 325 < 1788). */
+.player-hint-name { display: inline-block; max-width: 1300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }

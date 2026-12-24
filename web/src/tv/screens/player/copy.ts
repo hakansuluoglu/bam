@@ -6,10 +6,8 @@ export const playerCopy = {
   close: 'kapat',
   channels: 'kanallar',
   continueHere: 'burada devam et',
-  /** The taken state's one action names what Tamam opens again here: "TRT 1 ile burada devam et". */
-  continueHereWith: (name: string) => `${name} ile burada devam et`,
-  /** The taken state when nothing tells which screen has the stream now. */
-  takenSomewhere: 'Yayın başka ekrana geçti',
+  /** The taken state's one action names what Tamam opens again here: "TRT 1 ile burada devam et" (the name is drawn before it). */
+  continueHereAfterName: 'ile burada devam et',
   rewind: 'geri sar',
   forward: 'ileri sar',
   pause: 'duraklat',

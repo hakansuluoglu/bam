@@ -1,7 +1,8 @@
 // The list is in: the result in numbers, the link only as the server describes it (host and the
 // start of the account name), and the next step. The next step is the television until the server
-// has installed Bam there (and not found it gone since), then the channels. Under it, this server's
-// address, so the owner can keep it on the phone's home screen.
+// has installed Bam there (and not found it gone since), then the channels; a server that cannot
+// install at all goes straight to the channels. Under it, this server's address, so the owner can
+// keep it on the phone's home screen.
 import { env } from '../../../shared/env'
 import { sourceText } from '../../../shared/source'
 import type { Counts, Status, TvInfo } from '../../../shared/types'
@@ -30,6 +31,8 @@ export function DoneView({
 }) {
   const shown = counts ?? status.counts
   const ready = tvReady(tv)
+  // No LG tools on this server and nothing installed: the television step could only say so (TvView).
+  const noTools = !!tv && !tv.toolsAvailable && !tv.installed
   const address = status.addresses[0] || location.origin
   return (
     <Frame
@@ -39,7 +42,7 @@ export function DoneView({
       plate={
         <>
           <PlateFact label={text.sourceLabel} value={sourceText(status.source)} />
-          {!tvAsked ? null : ready ? (
+          {!tvAsked ? null : ready || noTools ? (
             <PlateButton onClick={onChannels}>{text.toChannels}</PlateButton>
           ) : (
             <PlateButton onClick={onTv}>{text.toTv}</PlateButton>
@@ -48,13 +51,13 @@ export function DoneView({
       }
     >
       <Say>
-        {text.progress(shown)} {!tvAsked ? '' : ready ? text.readyEverywhere : appGone(tv) ? text.tvGoneNext : text.tvNext}
+        {text.progress(shown)} {!tvAsked ? '' : ready ? text.readyEverywhere : noTools ? text.toolsPlate : appGone(tv) ? text.tvGoneNext : text.tvNext}
       </Say>
       <Note>
         {text.address(address)} {env.handheld || env.ipad ? text.homeScreen : ''}
       </Note>
       <Acts>
-        {!tvAsked || ready ? null : <Act onClick={onChannels}>{text.skipToChannels}</Act>}
+        {!tvAsked || ready || noTools ? null : <Act onClick={onChannels}>{text.skipToChannels}</Act>}
         <Act onClick={onSettings}>{text.settings}</Act>
       </Acts>
     </Frame>

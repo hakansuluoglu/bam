@@ -3,7 +3,7 @@
 // (tv-player), the kit in ../ui (tv-core). A screen imports what it needs from '../../app' and
 // '../../ui' and never from another screen.
 import type { ReactNode } from 'react'
-import type { PlayerApi } from '../../shared/player'
+import type { TvPlayer } from '../player'
 
 // --- navigation --------------------------------------------------------------------------
 
@@ -113,8 +113,8 @@ export interface ShellState {
 
 // --- the player -----------------------------------------------------------------------------
 
-/** The television's player: the shared contract, implemented in ../player by tv-player. */
-export type TvPlayerApi = PlayerApi
+/** The television's player: the shared contract (and `serverBack` for the shell), implemented in ../player by tv-player. */
+export type TvPlayerApi = TvPlayer
 
 // --- the UI kit (../ui, DESIGN.md section 6) --------------------------------------------------
 

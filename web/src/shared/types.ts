@@ -339,6 +339,8 @@ export interface ControlRequest {
   action: ControlAction
   /** Seconds, for seek. */
   value?: number
+  /** Stop only: the sender plays that screen's item itself now ("Telefona al"). */
+  take?: true
   from?: string
 }
 
@@ -384,6 +386,8 @@ export interface Command {
   item?: PlayItem
   /** Seconds, for seek. */
   value?: number
+  /** Stop only: the sender plays this screen's item itself now ("Telefona al"); a plain "Durdur" has none. */
+  take?: true
   at: number
   /** A device id, or "voice" for the voice assistant. */
   from: string

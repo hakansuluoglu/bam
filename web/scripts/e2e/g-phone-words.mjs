@@ -1,0 +1,79 @@
+// Gate "phone-words": two sentences of the phone and tablet page.
+//   1. An iPad is a desktop to the server but calls itself "iPad" everywhere: with a film on the
+//      television that this device cannot open (MKV), its Kumanda plate says "Bu film iPad'de
+//      açılmıyor; …", a computer "bilgisayarda" and a phone "telefonda".
+//   2. The setup page's last step: on a server that cannot install on the television (GET /api/tv
+//      toolsAvailable false, nothing installed) the next step is the channels, not "Televizyona kur",
+//      which could only say that it cannot.
+//
+//   node scripts/e2e/g-phone-words.mjs --url http://localhost:8880
+//
+// The television here is a record registered through the API, with its event stream held open, that
+// reports the film as playing: nothing plays and no stream is touched.
+import { api, expect, guardPictures, launch, openPhone, run, watchPage } from './lib.mjs'
+import { noConsoleErrors } from './gate-lib.mjs'
+
+const IPAD = 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
+const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
+
+/** The Kumanda plate's rule line on a page of that kind. An iPad has a touch screen with several touch points. */
+async function ruleOn(browser, base, { name, agent, viewport, touch }) {
+  const context = await browser.newContext({ viewport, userAgent: agent, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 })
+  if (touch) await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'maxTouchPoints', { configurable: true, get: () => 5 }))
+  await guardPictures(context)
+  const page = await context.newPage()
+  watchPage(page, name)
+  await page.goto(`${base}/`)
+  await page.waitForSelector('.ui-plate .ui-rule', { timeout: 20000 })
+  await page.waitForTimeout(1000)
+  const rule = (await page.locator('.ui-plate .ui-rule').first().textContent()).trim()
+  await context.close()
+  return rule
+}
+
+run('phone-words: an iPad says "iPad"; setup on a server that cannot install goes to the channels', async ({ base }) => {
+  const browser = await launch()
+
+  // 1. A film on the television that a browser cannot open.
+  const tv = (await api(base, '/api/devices/register', { method: 'POST', body: { kind: 'tv' } })).body.device
+  const abort = new AbortController()
+  fetch(`${base}/api/events?device=${tv.id}`, { signal: abort.signal }).then(async (res) => { for await (const _ of res.body) { /* held open */ } }).catch(() => {})
+  const film = (await api(base, '/api/movies?limit=200')).body.items.find((m) => m.ext === 'mkv')
+  expect(!!film, 'the catalogue has an MKV film')
+  const played = (await api(base, '/api/play', { method: 'POST', body: { movieId: film.id, device: tv.id, launch: false, warm: false } })).body
+  const report = () => api(base, `/api/devices/${tv.id}/state`, { method: 'POST', body: { status: 'playing', item: played.playing, position: 60, duration: 5400 } })
+  await report()
+  const timer = setInterval(report, 5000)
+  try {
+    const ipad = await ruleOn(browser, base, { name: 'ipad', agent: IPAD, viewport: { width: 820, height: 1180 }, touch: true })
+    expect(ipad === "Bu film iPad'de açılmıyor; televizyonda izleniyor.", `an iPad: "${ipad}"`)
+    const desktopClass = await ruleOn(browser, base, { name: 'ipad (desktop agent)', agent: MAC, viewport: { width: 820, height: 1180 }, touch: true })
+    expect(desktopClass === ipad, `an iPad that announces itself as a Mac: "${desktopClass}"`)
+    const mac = await ruleOn(browser, base, { name: 'computer', agent: MAC, viewport: { width: 1000, height: 800 }, touch: false })
+    expect(mac === 'Bu film bilgisayarda açılmıyor; televizyonda izleniyor.', `a computer: "${mac}"`)
+    const iphone = await ruleOn(browser, base, { name: 'iphone', agent: IPHONE, viewport: { width: 393, height: 852 }, touch: true })
+    expect(iphone === 'Bu film telefonda açılmıyor; televizyonda izleniyor.', `a phone: "${iphone}"`)
+  } finally {
+    clearInterval(timer)
+    await api(base, `/api/devices/${tv.id}/state`, { method: 'POST', body: { status: 'idle', item: null } })
+    abort.abort()
+  }
+
+  // 2. The setup page once the list is in.
+  const info = (await api(base, '/api/tv')).body
+  const cannot = !info.toolsAvailable && !info.installed
+  const phone = await openPhone(browser, base, { path: '/kurulum', name: 'phone /kurulum' })
+  await phone.page.waitForFunction(() => /^Hazır/.test((document.querySelector('.setup-title') || {}).textContent || ''), null, { timeout: 20000 })
+  await phone.page.waitForSelector('.setup-plate button', { timeout: 10000 })
+  const next = (await phone.page.locator('.setup-plate button').first().textContent()).trim()
+  const text = await phone.page.evaluate(() => document.querySelector('#app').innerText.replace(/\s+/g, ' '))
+  if (cannot) {
+    expect(next === 'Kanallara git', `this server cannot install (toolsAvailable false): the next step is "${next}"`)
+    expect(text.indexOf('Kanallar telefonda ve bilgisayarda hazır.') >= 0 && text.indexOf('Televizyona kur') < 0, 'it says the channels are ready on phones and computers, and offers no install')
+  } else {
+    expect(next === 'Televizyona kur' || next === 'Kanallara git', `this server can install: the next step is "${next}"`)
+  }
+  noConsoleErrors()
+  await browser.close()
+})

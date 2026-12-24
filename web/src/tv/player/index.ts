@@ -140,9 +140,20 @@ interface Play {
   pauseKicked: boolean
   /** A deliberate start that has not been attached yet (the app was hidden): it may take the connection. */
   deliberate: boolean
+  /** Gave up without a picture because the server did not answer: it comes back by itself once the server does (serverBack). */
+  serverLost: boolean
 }
 
-export function createPlayer(deps: PlayerDeps): PlayerApi {
+/** The television's player: the shared contract, and what only the television's shell calls. */
+export interface TvPlayer extends PlayerApi {
+  /**
+   * The server answers again after the shell said it could not be reached: a start that gave up for
+   * lack of an answer comes back by itself (same token), unless another screen has the connection now.
+   */
+  serverBack(): void
+}
+
+export function createPlayer(deps: PlayerDeps): TvPlayer {
   const { video, session } = deps
   /** A desktop browser showing the television stage, not a set: it plays what the browser can (../../app/player/stage.ts). */
   const onStage = session.kind !== 'tv'
@@ -316,7 +327,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
       engine: choice.engine, reason: choice.reason, retries: 0, reloads: 0, everPlayed: false, shownOnce: false, firstFrameAt: 0,
       earlyNativeFails: 0, coldNativeFails: 0, failing: false, streamEnded: false,
       resumeAt: live ? 0 : item.position || 0, lastPosition: live ? 0 : item.position || 0, duration: 0,
-      userPaused: false, pauseKicked: false, deliberate: true,
+      userPaused: false, pauseKicked: false, deliberate: true, serverLost: false,
     }
     play = p
     set({
@@ -647,8 +658,10 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
       if (answer.status === 0) {
         // The server does not answer (it restarts, the network is back in a moment): patience.
         p.unanswered += 1
-        if (cold && p.unanswered >= LIVE_COLD_LIMIT) enterFailed(p, UNREACHABLE)
-        else later(p, 0, true)
+        if (cold && p.unanswered >= LIVE_COLD_LIMIT) {
+          p.serverLost = true
+          enterFailed(p, UNREACHABLE)
+        } else later(p, 0, true)
         return
       }
       p.unanswered = 0
@@ -741,8 +754,10 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
         if (play !== p || epoch !== mine) return
         // The server does not answer: a start that never showed a picture says so after a few
         // attempts; one that played keeps trying until the server is back.
-        if (!p.shownOnce && p.coldFails >= LIVE_COLD_LIMIT) enterFailed(p, error instanceof OfflineError ? UNREACHABLE : DEAD)
-        else attach(p)
+        if (!p.shownOnce && p.coldFails >= LIVE_COLD_LIMIT) {
+          p.serverLost = error instanceof OfflineError
+          enterFailed(p, p.serverLost ? UNREACHABLE : DEAD)
+        } else attach(p)
       },
     )
   }
@@ -986,18 +1001,29 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
       go()
       return
     }
-    // The relay's `holding` alone cannot tell: it also lists channels the server keeps warm with
-    // nobody watching (90 s after a voice request, 20 s after the last viewer). Someone else has the
-    // connection when this token was taken, when a live stream has a viewer (ours ended on hiding),
-    // when another screen says it is playing, opening or refilling something, or when another
-    // screen's film is still held. The server counts a film as in use for 3 minutes after its last
-    // request, whether its screen paused or stopped it, and for that long it also refuses this
-    // screen's old token: staying away says what the server would (a paused phone gone to sleep sends
-    // no report, so reports cannot tell the two apart). Coming back to the very version another
-    // screen watches only joins it: that is no reason to stay away.
+    comeback(p, () => suspended === p && !play, go, (by) => restore({ state: 'taken', takenBy: by }),
+      // The server cannot be reached: start anyway; the watchdog keeps trying until it is back.
+      go)
+  }
+
+  /**
+   * Whether `p` may come back by itself (shown again, the server back): `free()` when nobody else has
+   * the connection, `held(by)` when someone does, `unreachable()` when the server does not say;
+   * nothing once `current()` is false.
+   * The relay's `holding` alone cannot tell: it also lists channels the server keeps warm with
+   * nobody watching (90 s after a voice request, 20 s after the last viewer). Someone else has the
+   * connection when this token was taken, when a live stream has a viewer (ours has ended),
+   * when another screen says it is playing, opening or refilling something, or when another
+   * screen's film is still held. The server counts a film as in use for 3 minutes after its last
+   * request, whether its screen paused or stopped it, and for that long it also refuses this
+   * screen's old token: staying away says what the server would (a paused phone gone to sleep sends
+   * no report, so reports cannot tell the two apart). Coming back to the very version another
+   * screen watches only joins it: that is no reason to stay away.
+   */
+  const comeback = (p: Play, current: () => boolean, free: () => void, held: (by: StreamRef | null) => void, unreachable: () => void) => {
     Promise.all([api.streamCheck(p.token), api.relayStatus().then((status) => status, () => null)]).then(
       ([check, status]) => {
-        if (suspended !== p || play) return
+        if (!current()) return
         // The version this screen asks for first when it comes back (its address prefers the version
         // the start asked for): another screen on that very version is only joined.
         const entry = p.entry !== null ? p.entry : p.asked.variantId
@@ -1018,7 +1044,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
         })[0]
         const film = others.filter((h) => h.kind !== 'live')[0]
         if (!check.taken && !watched.length && !elsewhere && !film) {
-          go()
+          free()
           return
         }
         let by: StreamRef | null = null
@@ -1032,10 +1058,11 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
         } else {
           by = others[0] || null
         }
-        restore({ state: 'taken', takenBy: by })
+        held(by)
       },
-      // The server cannot be reached: start anyway; the watchdog keeps trying until it is back.
-      go,
+      () => {
+        if (current()) unreachable()
+      },
     )
   }
 
@@ -1086,7 +1113,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
       .catch(() => {})
   }
 
-  const player: PlayerApi = {
+  const player: TvPlayer = {
     playChannel(channel, options: PlayChannelOptions = {}) {
       if (options.remember && options.variantId !== undefined) {
         api.setPreferred(channel.id, options.variantId).catch(() => {})
@@ -1187,6 +1214,30 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     },
     zap(step) {
       zapChain = zapChain.then(() => zapOnce(step))
+    },
+    serverBack() {
+      const p = play
+      if (!p || !p.serverLost || snapshot.state !== 'failed') return
+      const mine = epoch
+      const current = () => play === p && epoch === mine && snapshot.state === 'failed'
+      // An automatic comeback, not a deliberate start: same token, and only when nobody else has the
+      // connection now (a start whose request never reached the server could otherwise take it). An
+      // unanswered check leaves the row as it is; Tamam still starts again.
+      comeback(p, current, () => {
+        p.serverLost = false
+        p.retries = 0
+        p.coldFails = 0
+        p.undecodable = 0
+        p.unanswered = 0
+        p.delivered = null
+        epoch += 1
+        set({ state: 'starting', startedAt: Date.now(), paused: false, openedInMs: null, video: null, fallback: null, takenBy: null, error: null })
+        attach(p)
+      }, (by) => {
+        p.serverLost = false
+        epoch += 1
+        set({ state: 'taken', takenBy: by, paused: false, error: null })
+      }, () => {})
     },
     restart() {
       const p = play || suspended

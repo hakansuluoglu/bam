@@ -56,7 +56,8 @@ function takeFromThere(onAir: OnAir): void {
     const still = session.state.get().devices.filter((device) => device.id === there.id)[0]
     const state = still && still.state
     if (!state || ON_THERE.indexOf(state.status) < 0 || itemKey(state.item) !== key) return
-    session.control('stop', { device: there.id }).catch(() => {})
+    // Marked as a take: the television says where its item went, which a plain "Durdur" does not.
+    session.control('stop', { device: there.id, take: true }).catch(() => {})
   }
   endTakeWait = end
   timer = setTimeout(end, TAKE_WAIT_MS)

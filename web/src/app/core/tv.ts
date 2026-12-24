@@ -23,6 +23,7 @@ export type TvOutcome =
   | 'launched'
   /** The television is off or cannot be started from here; the command waits up to 3 minutes. */
   | 'needsLaunch'
+  /** Nothing will start: the request failed, or the app is gone from the television (`response` set, `error` null). */
   | 'failed'
 
 export interface TvSendResult {
@@ -190,9 +191,11 @@ export function openOnTv(target: TvTarget, options: { device?: string; quiet?: b
           return { outcome: response.delivered ? 'delivered' : 'launched', message, response, error: null }
         }
         if (!response.needsLaunch) {
-          // Neither delivered nor startable: the app is no longer on the set, so nothing waits for it.
+          // Neither delivered nor startable: the app is no longer on the set, so nothing waits for it
+          // and no button stays "Açılıyor".
+          store.set({ key, variantId, what: said, phase: 'failed', at: now, until: 0 })
           say(words.tvGone)
-          return { outcome: 'needsLaunch', message: words.tvGone, response, error: null }
+          return { outcome: 'failed', message: words.tvGone, response, error: null }
         }
         store.set({ key, variantId, what: said, phase: 'waiting', at: now, until: started + WAITS_MS })
         say(words.tvAsleepShort)

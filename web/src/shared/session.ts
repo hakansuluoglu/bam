@@ -57,7 +57,7 @@ export interface Session {
   /** POST /api/play with this screen as the one who asks. `device` defaults to the television. */
   play(request: PlayRequest): Promise<PlayResponse>
   /** POST /api/control with this screen as the one who asks. */
-  control(action: ControlAction, options?: { device?: string; value?: number }): Promise<ControlResponse>
+  control(action: ControlAction, options?: { device?: string; value?: number; take?: true }): Promise<ControlResponse>
   /**
    * Tells the server what this screen is doing. Never throws. Reports go out one at a time, in order,
    * so the last one made is the last one the server gets; one that could not be sent is sent again
@@ -362,7 +362,7 @@ export function createSession(kind: DeviceKind, name?: string): Session {
     },
     control(action, options) {
       const from = state.get().device?.id
-      return api.control({ action, device: options?.device, value: options?.value, from: from ?? undefined })
+      return api.control({ action, device: options?.device, value: options?.value, take: options?.take, from: from ?? undefined })
     },
     report(playback) {
       unsent = null

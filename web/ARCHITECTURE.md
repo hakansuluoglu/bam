@@ -320,9 +320,11 @@ Owned by app-core. Single instances and hooks: `session`, `player`, `nav`, `vide
   `{ episode, series: { id, name }, season, position? }` | `{ item: PlayItem }`. It posts `/api/play`
   with `device: 'tv'` (or the id given) and this device as `from` (the saved id until registration
   answers), and says the answer in a toast: delivered "{X} televizyonda açılıyor", launched "Bam
-  televizyonda açılıyor, {X} birazdan başlar", needsLaunch "Televizyon kapalı görünüyor.
-  Televizyonu açıp Bam'ı başlatınca kanal kendiliğinden açılır." (the plate's band keeps saying it
-  for the 3 minutes the command waits), failed the server's sentence. A second tap on the same thing returns the same promise. Resolves to
+  televizyonda açılıyor, {X} birazdan başlar", needsLaunch "TV kapalı. Bam'ı açınca kendiliğinden
+  başlar." (the plate's band says "{X} hazır. Televizyon kapalı görünüyor. Televizyonu açıp Bam'ı
+  başlatınca kendiliğinden açılır." for the 3 minutes the command waits), the app gone from the
+  television (all three false) "Bam televizyondan silinmiş; yeniden kur." (outcome `failed`, nothing
+  waits), failed the server's sentence. A second tap on the same thing returns the same promise. Resolves to
   `{ outcome: 'delivered'|'launched'|'needsLaunch'|'failed', message, response, error }`.
   Draw it with `<TvButton target={...} exact?>`: "TV'de aç", "Açılıyor" while asked, lamp + "TV'de
   açık" once the television reports it (`exact`: only for that version). `useTvSend()` is the last

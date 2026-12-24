@@ -13,6 +13,7 @@ import { copy } from '../../shared/copy'
 import { playbackReport, reportPlayback } from '../../shared/player'
 import { useStore } from '../../shared/react'
 import { localSettings } from '../../shared/settings'
+import type { StreamRef } from '../../shared/types'
 import { Band, Header, HintRow, ToastHost, rowPlateStore, toast, wheelNotches } from '../ui'
 import type { KeyHandler, ScreenName, ScreenProps, TvKeyEvent } from './contracts'
 import { useRoute } from './index'
@@ -23,6 +24,7 @@ import { bootStore, player, router, session, shellStore } from './runtime'
 import { SCREENS } from './screens'
 import { readStatus } from './status'
 import { focusNav, focusScreen, releasePointerNav } from './shell'
+import { takenLine } from './taken'
 
 // --- keys nobody on the screen used --------------------------------------------------------------
 
@@ -45,15 +47,10 @@ const shellKeys: KeyHandler = (event: TvKeyEvent) => {
   return false
 }
 
-/** "Yayın telefona alındı" when a phone has it now; otherwise what plays elsewhere. */
-function takenLine(by: { kind: string; id: string; name: string } | null): string {
-  const self = session.state.get().device
-  const others = session.state.get().devices.filter((d) => !self || d.id !== self.id)
-  const taker = by
-    ? others.filter((d) => d.state && d.state.item && d.state.item.kind === by.kind && String(d.state.item.id) === String(by.id))[0]
-    : undefined
-  if (taker && taker.kind === 'phone') return copy.takenByPhone
-  return by ? copy.takenElsewhere(by.name) : copy.takenByPhone
+/** Who has the stream now, from the other screens' reports as they stand (taken.ts). */
+function takenNow(by: StreamRef | null): string {
+  const state = session.state.get()
+  return takenLine(by, state.devices, state.device ? state.device.id : null)
 }
 
 let started = false
@@ -143,19 +140,20 @@ function start(): void {
     if (!first) shellStore.patch({ pointer: true })
   })
 
-  // "Telefona al" on another screen plays this item there first and then stops it here: one line says
-  // where it went, as when it takes the connection. A "Durdur" from a remote has no screen playing it
-  // behind it and stays silent. Registered before the next listener, which stops the player.
+  // "Telefona al" on another screen plays this item there first and then stops it here with a stop
+  // marked as a take: one line says where it went, as when it takes the connection. A "Durdur" from a
+  // remote is unmarked and stays silent, also when that remote plays the same channel itself.
+  // Registered before the next listener, which stops the player.
   session.on('command', (command) => {
     const before = player.getSnapshot()
     const item = before.item
     const on = before.state === 'starting' || before.state === 'playing' || before.state === 'buffering'
-    if (command.type !== 'stop' || !item || !on) return
+    if (command.type !== 'stop' || !command.take || !item || !on) return
     const sender = session.state.get().devices.filter((d) => d.id === command.from)[0]
     const there = sender && sender.state
     if (!there || !there.item || there.status === 'idle' || there.status === 'error') return
     if (there.item.kind !== item.kind || String(there.item.id) !== String(item.id)) return
-    toast(takenLine({ kind: item.kind, id: String(item.id), name: item.name }), { lamp: true })
+    toast(takenNow({ kind: there.item.kind, id: String(there.item.id), name: there.item.name }), { lamp: true })
   })
   // Server commands: the player acts on them; a `play` also brings the player screen to the front.
   session.on('command', (command) => {
@@ -186,7 +184,7 @@ function start(): void {
     setTimeout(() => {
       const now = player.getSnapshot()
       if (now.state !== 'taken' || now.startedAt !== lost || router.current().name === 'player') return
-      toast(takenLine(now.takenBy), { lamp: true })
+      toast(takenNow(now.takenBy), { lamp: true })
     }, 1200)
   })
   // A screen outside the nav row always gets focus back.
