@@ -212,7 +212,8 @@ person wins, and an automatic retry never does.** The server enforces it; a scre
    reached the server, and a token the server has not seen counts as a new decision. Such a start
    must come back like the token of rule 5: with the same token and only into a free connection.
    While another screen plays, show the state of rule 3; while another stream is still held with
-   nobody watching it, wait and ask again. The server cannot tell; the television's player does this.
+   nobody watching it, wait and ask again (what this screen let go of itself does not count). The
+   server cannot tell; the television's player does this.
 
 A stream address without `s` works (for VLC and the like) while the connection is free or the
 same stream is already running, and never pushes another stream out (409 instead). A player that

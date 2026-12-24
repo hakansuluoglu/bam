@@ -194,6 +194,8 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
   let play: Play | null = null
   /** Released while the app was hidden; started again (same token) when it is visible. */
   let suspended: Play | null = null
+  /** What this screen let go of last (another start, a stop): the server may hold its stream a while longer. */
+  let released: PlayItem | null = null
   let attachment: Attachment | StageAttachment | null = null
   /** Bumps on every attach and every teardown: events, callbacks and timers of an older one are ignored. */
   let attachId = 0
@@ -314,6 +316,8 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
     const rapid = now - lastStartAt < RAPID_MS
     lastStartAt = now
     epoch += 1
+    const before = play || suspended
+    if (before) released = before.item
     if (play && !play.live && play.everPlayed) void reportFilmPosition(play)
     const hadSource = !!attachment
     clearTimers()
@@ -1115,12 +1119,18 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
         const entry = p.entry !== null ? p.entry : p.asked.variantId
         const joins = (kind: string, id: string, entryId: number | undefined) =>
           kind === p.item.kind && String(id) === String(p.item.id) && (!p.live || entryId === undefined || entryId === entry)
-        const others = check.holding.filter((h) => !joins(h.kind, h.id, h.entryId))
+        // A start the server may not have seen: what this screen let go of just before is its own,
+        // not another screen's (still held after its last request, or still counted as watched while
+        // the server has not yet seen a cut-off request end). Another screen on it says so in its report.
+        const own = (kind: string, id: string) => p.cutOff && !!released && released.kind === kind && String(released.id) === String(id)
+        const others = check.holding.filter((h) => !joins(h.kind, h.id, h.entryId) && !own(h.kind, h.id))
+        const ownKeys = check.holding.filter((h) => own(h.kind, h.id)).map((h) => String(h.entryId))
         // A packager nobody fetched from lately has no phone behind it; it lingers for 30 s.
         const packagers = status ? (status.hls as Array<{ entryId?: number; idleSeconds?: number }>) : []
         const idlePackager = (key: string) => packagers.some((h) => String(h.entryId) === key && (h.idleSeconds || 0) >= HLS_IDLE_S)
         const watched = status
-          ? status.live.filter((s) => s.viewers > 0 && s.state !== 'closed' && !(p.live && s.key === String(entry)) && !(s.viewers === 1 && idlePackager(s.key)))
+          ? status.live.filter((s) => s.viewers > 0 && s.state !== 'closed' && !(p.live && s.key === String(entry)) && !(s.viewers === 1 && idlePackager(s.key)) &&
+            ownKeys.indexOf(s.key) < 0)
           : []
         const state = session.state.get()
         const me = state.device ? state.device.id : null
@@ -1218,6 +1228,7 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
     },
     stop() {
       const p = play || suspended
+      if (p) released = p.item
       clearTimers()
       clear(resumeTimer)
       resumeTimer = null
