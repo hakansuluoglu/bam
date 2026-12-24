@@ -30,24 +30,32 @@
 //      from is still open after the cut (its close lost with the network): a viewer there may be this
 //      screen's own, so it plays the version it walked to, then and after that request is gone;
 //   9. as 2, while another screen opens the channel on that version during the cut and stays: the relay
-//      cannot tell that viewer from 8's, the server can (it knows the television's token there), and
-//      refuses the version walked to, so the television says "Bu yayın bu ekranda açılamıyor" as without
-//      a cut, sends nothing more, and the other screen keeps the channel.
+//      status cannot tell that viewer from 8's, `stream/check` can (it counts the viewers besides the
+//      television's tokens), so another screen is surely on a version this set cannot play: the
+//      television says "<channel> başka ekranda açıldı" without asking for a stream, sends nothing more,
+//      and the other screen keeps the channel;
 //  10. as 2, while the television is hidden a second into the cut, before any check of its went unanswered
 //      (so the start is not known to be cut off), and shown 2 s after it: a version it cannot play that
 //      nobody is on keeps no start away, so it plays the version it moved to, with the same token;
 //  11. a phone that is online and paused reports the channel on the version it asked for, while the server
 //      gave it another (its packager runs on that one, fetched once): cut off, the television is told
 //      to play a third version, and joins the phone's through the channel's address instead of taking
-//      the channel from it.
+//      the channel from it;
+//  12. as 1, while another screen with neither a packager nor a report (VLC and the like) watches the
+//      version let go of with the television: the server counts it besides the television's tokens, so
+//      the television joins that version through the channel's address, and the other screen keeps
+//      receiving;
+//  13. as 1, while the server's side of the television's own request for the version let go of is still
+//      open after the cut (its token of the play it let go of): that is nobody else, and the version
+//      asked for plays, with the same token.
 //
 //   node scripts/e2e/g-cut-version.mjs --url http://localhost:8880
 //
 // The cut aborts the television's stream requests and checks for 8 s while its event stream stays up
 // (as in gate cut-off, leg 4), so a command still reaches it. "Cannot play" is made in its browser as in
 // gate version-join: the server sees the very request from Node, the browser gets bytes that are no
-// video. The other screen of legs 3 and 9 is a request from here with a token of this server's key, read from
-// the television's token; the screens of legs 6, 7 and 11 are records registered from here with a report,
+// video. The other screen of legs 3, 9 and 12 is a request from here with a token of this server's key, read from
+// the television's token (leg 13's uses the television's own token); the screens of legs 6, 7 and 11 are records registered from here with a report,
 // those of legs 7 and 11 with their event stream held open; leg 11's phone fetches its playlist from here. The channel (three or more working versions, near the top of its group) is
 // picked at run time. Chrome plays MPEG-TS only through mpegts.js, which never runs on Chromium 53: no
 // floor here. Console lines for the requests this gate makes fail are left out of the check.
@@ -424,8 +432,8 @@ async function walkOtherScreen(base, browser, pages, channel) {
     const end = await settle(nine.page, 'the television after the cut')
     const since = c9.asked.slice(from)
     console.log(`  ..  television: ${end.seen}; its stream requests since: ${since.join(', ')}`)
-    expect(end.s.state === 'failed' && end.s.row === 'Bu yayın bu ekranda açılamıyor' && since.some((a) => a.indexOf(`/live/e/${walked}.ts`) === 0 && / 409/.test(a)),
-      `the server refuses ${walked} while the other screen watches ${bad}, and the television says "${end.s.row}" as it does when nothing was cut (${end.s.state})`)
+    expect(end.s.state === 'taken' && /başka ekranda açıldı$/.test(end.s.row || '') && since.length === 0,
+      `the server counts the other screen on ${bad} besides this screen's own requests, and the television, which cannot play ${bad}, says "${end.s.row}" without asking for anything (${end.s.state}; requests: ${since.join(', ') || 'none'})`)
     const requestsAtEnd = c9.asked.length
     const bytesAtEnd = bytes
     await nine.page.waitForTimeout(5000)
@@ -524,6 +532,73 @@ async function pausedFallback(base, browser, pages, channel, versions) {
   await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: id11 } })
   forgetCut(eleven)
   await eleven.context.close()
+}
+
+/**
+ * Legs 12 and 13: leg 1 while a second viewer with neither a packager nor a report watches the version
+ * let go of. `own`: it is the television's own request for that version, still open at the server after
+ * the cut (made here with the token of the play it lets go of); otherwise another screen's (VLC and the like).
+ */
+async function mirrorLetGo(base, browser, pages, channel, versions, own) {
+  await idleRelay(base)
+  const tv = await openTv(browser, base, { floor: false, name: own ? 'tv let go own request' : 'tv let go other screen' })
+  pages.push(tv)
+  const c = await control(tv)
+  const id = await tvOnline(base, tv.page)
+  const [a, b] = versions
+  await playOn(base, id, { channelId: channel.id, variantId: a })
+  const before = await until(() => playerState(tv.page), (s) => !!s && s.state === 'playing' && s.item === channel.id, { what: `version ${a} playing`, timeout: 40000, every: 200 })
+  const key = String(before.value.token || '').split('.')[0]
+  const token = own ? before.value.token : `${key}.gate${Date.now().toString(36)}`
+  const stays = new AbortController()
+  const res = await fetch(`${base}/live/c/${encodeURIComponent(channel.id)}.ts?prefer=${a}&s=${encodeURIComponent(token)}`, { signal: stays.signal })
+  let bytes = 0
+  const reading = (async () => {
+    try {
+      for await (const chunk of res.body) bytes += chunk.length
+    } catch {
+      // stopped
+    }
+  })()
+  try {
+    await waitFor(async () => bytes, (n) => n > 0, { what: 'the second viewer to receive', timeout: 15000, every: 100 })
+    c.cut = true
+    const commandAt = Date.now()
+    await playOn(base, id, { channelId: channel.id, variantId: b, warm: false })
+    const started = await until(() => playerState(tv.page), (s) => !!s && !!s.token && s.token !== before.value.token, { what: 'the new start', timeout: 10000, every: 100 })
+    await tv.page.waitForTimeout(Math.max(0, commandAt + CUT_MS - Date.now()))
+    c.cut = false
+    const st = await relay(base)
+    const left = st.live.filter((x) => x.key === String(a) && x.state !== 'closed')[0]
+    expect(c.unanswered > 0 && res.status === 200 && res.headers.get('x-bam-entry') === String(a) && st.holding.indexOf(`live:${a}`) >= 0 && !!left && left.viewers >= 1 && st.hls.length === 0,
+      `cut off, told to switch from ${a} to ${b}: ${c.unanswered} checks unanswered; ${own ? 'the television\'s own request' : 'another screen'} still watches ${a}, with no packager and no report (${res.status}; viewers ${left ? left.viewers : '-'})`)
+    const watch = watchRelay(base)
+    const from = c.asked.length
+    const bytesAtBack = bytes
+    const end = await settle(tv.page, 'the television after the cut')
+    const since = c.asked.slice(from)
+    console.log(`  ..  television: ${end.seen}; its stream requests since: ${since.join(', ')}`)
+    if (own) {
+      const on = await fed(base)
+      expect(end.s.state === 'playing' && end.s.token === started.value.token && on.length === 1 && on[0] === String(b),
+        `its own request is nobody else: it plays ${b}, the one asked for, with the same token (${end.s.state}${end.s.row ? ` "${end.s.row}"` : ''}; the relay feeds ${on.join(', ') || 'nothing'})`)
+      await watch.stop()
+    } else {
+      expect(end.s.state === 'playing' && end.s.token === started.value.token && String(end.s.variant) === String(a) && since.some((x) => x.indexOf(`prefer=${a}`) >= 0 && x.indexOf(`(${a})`) >= 0),
+        `it joins ${a}, the other screen's version, through the channel's address, with the same token (${end.s.state}${end.s.row ? ` "${end.s.row}"` : ''} on ${end.s.variant})`)
+      await tv.page.waitForTimeout(5000)
+      const watched = await watch.stop()
+      const moved = watched.samples.filter((x) => x.holding.length !== 1 || x.holding[0] !== `live:${a}`)
+      expect(bytes > bytesAtBack && moved.length === 0 && watched.maxUp <= 1,
+        `the other screen keeps receiving (${bytes - bytesAtBack} bytes since the cut ended) and the relay held ${a} all along (other: ${moved.slice(0, 3).map((x) => x.holding.join('+') || 'none').join(', ') || 'none'}; most upstreams ${watched.maxUp})`)
+    }
+  } finally {
+    stays.abort()
+    await reading
+  }
+  await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: id } })
+  forgetCut(tv)
+  await tv.context.close()
 }
 
 async function legs(base, browser, pages) {
@@ -708,7 +783,7 @@ async function legs(base, browser, pages) {
   await walkWithReport(base, browser, pages, channel)
   await switchWithReport(base, browser, pages, channel, versions)
   // 8. and 9. A viewer on the version the start walked away from may be its own request: the server,
-  // which knows the token there, decides.
+  // which knows the tokens there, counts the others.
   await walkOwnRequest(base, browser, pages, channel)
   await walkOtherScreen(base, browser, pages, channel)
   // 10. A start not yet known to be cut off, hidden and shown again: a version it cannot play that
@@ -716,6 +791,9 @@ async function legs(base, browser, pages) {
   await walkHidden(base, browser, pages, channel)
   // 11. A phone the server gave another version than the one its report names is on that version.
   await pausedFallback(base, browser, pages, channel, versions)
+  // 12. and 13. A viewer on the version let go of: another screen's is joined, this screen's own is nobody.
+  await mirrorLetGo(base, browser, pages, channel, versions, false)
+  await mirrorLetGo(base, browser, pages, channel, versions, true)
   noConsoleErrors()
 }
 
