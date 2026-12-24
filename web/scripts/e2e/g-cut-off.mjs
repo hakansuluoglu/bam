@@ -13,8 +13,9 @@
 //   4. the television plays a channel, its requests stop getting answers and a command starts another
 //      one: the channel it let go of, still held by the server, is its own, so the new one plays at
 //      the next try once the requests go through again, before the server would have let the old
-//      one go (20 s after its last viewer); but when a phone started that very channel meanwhile
-//      and went quiet, the television leaves it alone.
+//      one go (20 s after its last viewer), also when a closed screen's last report says it failed
+//      on that channel; but when a phone started that very channel meanwhile and went quiet, the
+//      television leaves it alone.
 //
 //   node scripts/e2e/g-cut-off.mjs --url http://localhost:8880
 //
@@ -217,13 +218,17 @@ async function legs(base, cutPages) {
   // 4. What the television let go of itself is its own, unless another screen came to it meanwhile.
   const first = (await otherChannel(base, null)).channel
   const second = (await otherChannel(base, first.id)).channel
+  // A screen that failed on that very channel and was closed stays in the list with its last report:
+  // it holds nothing, and the television does not wait for it.
+  const gone = (await api(base, '/api/devices/register', { method: 'POST', body: { kind: 'desktop' } })).body.device
+  await api(base, `/api/devices/${gone.id}/state`, { method: 'POST', body: { status: 'error', item: { kind: 'live', id: first.id, name: first.name } } })
   const four = await cutAfter(browser, base, 'tv 4', first, second, async () => {}, cutPages)
   // The server keeps a channel 20 s after its last viewer, and the television left the first one
   // when the command came: waiting for it to go would put the new channel on the relay only after
   // that. The new one comes at the next try of the back-off instead, whatever its timing.
   const leftHeld = (await api(base, '/api/relay/status')).body.holding || []
   expect(four.unanswered > 0 && leftHeld.length > 0,
-    `the cut left ${four.unanswered} of the start's checks unanswered; when it ends the server still holds the channel the television left (${leftHeld.join(', ')})`)
+    `the cut left ${four.unanswered} of the start's checks unanswered; when it ends the server still holds the channel the television left (${leftHeld.join(', ')}), and a closed screen's report says it failed on it`)
   let newHeldAt = null
   const own = await until(async () => {
     const [s, relay] = await Promise.all([playerState(four.tv.page), api(base, '/api/relay/status')])
@@ -236,6 +241,7 @@ async function legs(base, cutPages) {
   expect(after !== null && after < 20000,
     `the relay held it ${after === null ? 'never' : `${(after / 1000).toFixed(1)} s`} after the command, before the one left could have run out its 20 s: the television did not wait for what it let go of itself`)
   await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: four.id } })
+  await api(base, `/api/devices/${gone.id}/state`, { method: 'POST', body: { status: 'idle', item: null } })
   forgetOffline(four.tv)
   await four.tv.context.close()
   await idleRelay(base)

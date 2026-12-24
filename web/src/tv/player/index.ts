@@ -1127,13 +1127,16 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
         // A start the server may not have seen: what this screen let go of just before is its own,
         // not another screen's (still held after its last request, or still counted as watched while
         // the server has not yet seen a cut-off request end), unless another screen came to it: a
-        // packager on it (a television never uses one), or another screen's report naming it.
+        // packager on it (a television never uses one), or another screen's report naming it with
+        // a state that may hold it (a phone gone quiet stays in its last one; a screen that failed
+        // on it, kept in the list after its page closed, holds nothing).
         const releasedKeys = released && p.cutOff
           ? check.holding.filter((h) => !!released && h.kind === released.kind && String(h.id) === String(released.id)).map((h) => String(h.entryId))
           : []
         const reached = !!released && (packagers.some((h) => releasedKeys.indexOf(String(h.entryId)) >= 0) || state.devices.some((d) => {
           const item = d.state ? d.state.item : null
-          return d.id !== me && !!item && !!released && !!d.state && d.state.status !== 'idle' && item.kind === released.kind && String(item.id) === String(released.id)
+          return d.id !== me && !!item && !!released && !!d.state && d.state.status !== 'idle' && d.state.status !== 'error' &&
+            item.kind === released.kind && String(item.id) === String(released.id)
         }))
         const ownKeys = reached ? [] : releasedKeys
         const own = (kind: string, id: string) => !reached && !!released && p.cutOff && released.kind === kind && String(released.id) === String(id)
