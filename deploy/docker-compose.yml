@@ -1,5 +1,7 @@
-# Runs on the home server as its own project, and can sit next to other services. It listens
-# on one port and keeps everything it knows in ./data.
+# deploy/pi.sh copies this file to ~/bam/docker-compose.yml on the server, next to ~/bam/app (the
+# copied source), ~/bam/data and ~/bam/.env. The paths below are relative to that folder, so the file
+# does not run from a checkout as it is. Its own compose project; it can sit next to other services.
+# It listens on one port and keeps everything it knows in ./data.
 name: bam
 services:
   bam:
@@ -16,6 +18,7 @@ services:
     tmpfs:
       - /tmp:size=512m,mode=1777
     environment:
+      # Time zone of the log lines; set your own.
       TZ: Europe/Istanbul
       # How devices at home reach this server; written by deploy/pi.sh into .env.
       ADDRESSES: ${BAM_ADDRESSES:-}
@@ -24,7 +27,7 @@ services:
       # How many GB of a playing film are kept on disk at most (default 16).
       VOD_CACHE_MAX_GB: ${BAM_VOD_CACHE_MAX_GB:-}
     # A ceiling, so a fault here can never starve the other services of this machine
-    # (ignored by kernels without the memory controller, like the Pi's default; see the Dockerfile).
+    # (ignored by kernels without the memory controller, like Raspberry Pi OS's default; see the Dockerfile).
     mem_limit: 1536m
     stop_grace_period: 5s
     # The log must not grow for months on the memory card.

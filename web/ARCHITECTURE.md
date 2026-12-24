@@ -1,8 +1,9 @@
 # web/: how the screens are built
 
-The briefing for everyone who builds a Bam screen. Read `DESIGN.md` (the look, binding) and
-`../docs/api.md` (the server, binding) first. This file says where things live, what you may rely
-on, and how to check your work. Interface text is Turkish; code, comments and file names English.
+For anyone who changes a Bam screen. Read `DESIGN.md` (the look) and `../docs/api.md` (the
+server) first; both are binding. This file says where things live, what you may rely on, and how to
+check your work. Interface text is Turkish; code, comments and file names are English. The
+repository's `README.md` has the quick start.
 
 ## Commands
 
@@ -11,19 +12,20 @@ browser and the television page only works as the legacy build.
 
 | Command | What it does |
 |---|---|
-| `npm run build -- --out <dir>` | Both pages into `<dir>` (default `web/dist`, which only the integration step writes). Under 20 s. |
+| `npm run build -- --out <dir>` | Both pages into `<dir>` (default `web/dist`, which the server serves). Under 20 s. |
 | `npm run build -- --out <dir> --only tv` (or `app`) | One page only. |
 | `npm run watch -- --out <dir>` | Same, rebuilt on every change; stale hashed files are removed after each rebuild. |
 | `npm run build -- --out <dir> --preview` | TV page as a modern build in seconds, for looking at it in desktop Chrome. Never a deliverable: it does not run on the set and check-tv refuses it. |
-| `npm run typecheck` | `tsc` over all of `src`. The build does not type-check, so run this yourself. An error in another role's file is theirs: report it, do not fix it. |
+| `npm run typecheck` | `tsc` over all of `src`. The build does not type-check, so run this yourself. |
 | `node src/app/screens/setup/link.check.mjs` | Table check of the setup page's link field: which account shapes are hidden, which plain lists stay readable, the link pulled out of a pasted message, and every single edit of a hidden link. Run it after changing `maskPlaylistLink`, `playlistLinkIn` or `setup/linkField.ts`. Exit 0 pass, 1 fail. |
 | `npm run check:tv -- --dir <dir> [--url http://localhost:<port>/tv] [--keys ...]` | TV gate, see "Checks". Exit 0 pass, 1 fail, 2 called wrongly. |
 | `node scripts/shot.mjs <url> <out.png> [--phone\|--desktop\|--size WxH] [--keys "ArrowDown,Enter"] [--wait ms] [--full]` | Screenshot after a key sequence; prints page errors. |
 | `node scripts/e2e/tv-registers.mjs --url http://localhost:<port>` | The example behaviour script. PASS/FAIL, exit 0/1. |
 | `npm run e2e -- --port <port> [--only g01,g05]` | The behaviour gates G1 to G11 (`scripts/e2e/g*.mjs`) one after another against a server already running; starts nothing, exits 1 when a gate fails or cannot run. The full run wants a demo started with `FRESH=1 STRICT=1` (G7 sets it up). |
 
-Demo server (fake provider, never the real one), from `server/`:
-`PORT=<port> WEB_DIR=<dir> node dev/demo.ts` (also uses port+1 and port+2). `FRESH=1` starts
+Demo server (fake provider with a made-up catalogue, `server/dev/demo-catalog.ts`; never a real
+provider), from `server/`: `PORT=<port> WEB_DIR=<dir> node dev/demo.ts` (also uses port+1 and
+port+2; default port 8790). `FRESH=1` starts
 without a playlist (setup screens), `STRICT=1` makes films refuse for 3.5 s after any connection.
 `curl -X POST 'localhost:<port+1>/stall?ms=6000'` freezes the live feed, `.../drop` cuts it.
 
@@ -35,9 +37,9 @@ path names one (`/assets/` cached for a year), and `index.html` for every other 
 
 ## Installed libraries
 
-Everything the team needs is already in `node_modules`, pinned exactly in `package.json`. Do not
-run `npm install` (the tree is shared); if you truly cannot do without a new package, say so in
-your report instead.
+Install them with `npm ci` in `web/`: versions are pinned exactly in `package.json` and
+`package-lock.json`. Before adding a package that the television page loads, put it through the
+legacy build and `check:tv` (see "Checks").
 
 | Package | Version | For |
 |---|---|---|
@@ -53,7 +55,7 @@ your report instead.
 bundle: es-check ES2016 passed, and under the floor simulation they loaded (QR drawn, MSE and
 hls.js reported supported, no page errors). That is a load test, not playback on a set.
 
-## Layout and ownership
+## Layout
 
 ```
 web/
@@ -72,26 +74,13 @@ web/
   src/app/screens/<screen>/  home, live, search, films, series, player, setup, settings
 ```
 
-| Role | Owns |
-|---|---|
-| foundation | web/ root files (package.json, vite configs, tsconfig, index.html, tv.html), web/scripts/**, web/src/shared/**, and the first version of web/src/tv/main.tsx, web/src/tv/app/**, web/src/app/main.tsx, web/src/app/core/** |
-| tv-core | web/src/tv/app/** (takes it over from foundation), web/src/tv/ui/** (band, plate, drum, header, hint row, key cap, channel mark, toast), web/src/tv/screens/live/** |
-| tv-player | web/src/tv/player/** (engine, watchdog, command handling, play state), web/src/tv/screens/player/** (banner, quick switcher, film controls) |
-| tv-library | web/src/tv/screens/films/**, web/src/tv/screens/series/** |
-| tv-rest | web/src/tv/screens/search/**, web/src/tv/screens/settings/**, web/src/tv/screens/setup/** |
-| app-core | web/src/app/core/** (takes it over), web/src/app/ui/**, web/src/app/screens/home/**, web/src/app/screens/live/**, web/src/app/screens/search/** |
-| app-player | web/src/app/player/**, web/src/app/screens/player/**, web/src/app/screens/films/**, web/src/app/screens/series/** |
-| app-setup | web/src/app/screens/setup/**, web/src/app/screens/settings/** |
-
-Rules: never edit another role's files; work around it in your own directory and report what you
-need. `src/shared/**` is additive only from now on (prefer a new file), re-read a file right before
-editing it, and list every shared change in your report. A screen imports only from its shell
+Import rules: a screen imports only from its shell
 (`../../app` on TV, `../../core` on phone), the kit (`../../ui`), `src/shared` and its own
 directory, never from another screen. Each screen's `index.tsx` keeps its export name
 (`LiveScreen`, `FilmsScreen`, ...); the shells' `screens.ts` imports exactly those.
 `src/tv/player` and `src/app/player` must never import from their shell: the player is created
 while the shell module is still loading. Test fixtures are invented and small; never copy names,
-lists or picture addresses from the demo catalogue into files.
+lists or picture addresses from a real provider's catalogue into files.
 
 ## The two pages
 
@@ -204,7 +193,7 @@ export function LiveScreen({ params }: ScreenProps<'live'>) {
   number pad, 415 19 413 412 417 (and keyboard media keys). `longOk`: `ok` arrives on release, `okLong`
   after 600 ms. Unused keys: Geri leaves the player, then moves focus to the nav row (`useShell().focus
   === 'nav'`), then leaves the app (`platformBack`). A digit sets `useShell().digitsSeen`.
-- **Focus** (decided by tv-core): drum screens use our own index model, not Norigin. Each screen
+- **Focus**: drum screens use our own index model, not Norigin. Each screen
   keeps one index per drum and a current column (live: group, channel, version, star) and reads
   keys with `useKeys`; the plate is wherever the column is, so nothing on the stage is focusable
   in the DOM sense and the 60-focusable budget is untouched (check-tv counts 0 on the live screen).
@@ -238,7 +227,7 @@ export function LiveScreen({ params }: ScreenProps<'live'>) {
   pieces cover everything but the window.
 - **One plate**: while `useScreenFocused()` is false the header draws the focused nav item as
   the plate, so the screen must hide its own (`<Plate shown={focused}>`).
-- **Player** (`player: PlayerApi`, implemented by tv-player in `src/tv/player/index.ts`,
+- **Player** (`player: PlayerApi`, implemented in `src/tv/player/index.ts`,
   `createPlayer({ video, session })`): `playChannel(channel, { variantId?, remember?, groupId? })`,
   `playMovie(movie, { position? })`, `playEpisode(episode, series, season, { position? })`,
   `playItem(item, { origin?, groupId? })`, `stop`, `pause`, `resume`, `toggle`, `seek(s)`,
@@ -284,7 +273,7 @@ export function LiveScreen({ params }: ScreenProps<'live'>) {
   - Toast: 4 s from when it was raised, whoever draws it; a remounted host shows only the rest.
   - Version labels too wide for the band (38 / 800 before the figures at x 1290) step to
     condensed, then extra-condensed 34, then ellipsis (`ladderStep(..., 'versionBand')`).
-- **Live screen** (tv-core): `?group=<id>` opens that group first; `?group=all` adds "Tüm
+- **Live screen**: `?group=<id>` opens that group first; `?group=all` adds "Tüm
   kanallar" (every channel, for long-list testing) to the group drum. Positions per list and the
   last place live in module memory for the app's life; the first open lands on Favoriler, or while
   it is empty on the first group with channels (DESIGN 6.1); coming back from the player, or opening
@@ -297,7 +286,7 @@ export function LiveScreen({ params }: ScreenProps<'live'>) {
 
 ## Phone and desktop contracts (import from `../../core` and `../../ui`)
 
-Owned by app-core. Single instances and hooks: `session`, `player`, `nav`, `video` (the page's
+Single instances and hooks: `session`, `player`, `nav`, `video` (the page's
 `<video playsinline>`, hidden until the player screen shows it), `useRoute`, `usePlayer`,
 `usePlayerProgress`, `useOnAir`, `useSession`, `useStatus`, `reloadStatus()` (after setup), `api`,
 `useLoad`, `useServerEvent`, `useFontsReady`.
@@ -345,7 +334,7 @@ Owned by app-core. Single instances and hooks: `session`, `player`, `nav`, `vide
 - **Copy**: `words` (phone sentences more than one screen says: `placeOf(device)` "televizyonda" /
   "Salon TV ekranında", the plate's lines, `takeHere(kind)` "Telefona al" / "Bilgisayara al",
   `searchHint`, `noResults`), `itemTitle(item)` ("BeIN Spor 1 RAW").
-- **Player** (`AppPlayerApi` = the same `PlayerApi`, in `src/app/player/index.ts` by app-player):
+- **Player** (`AppPlayerApi` = the same `PlayerApi`, in `src/app/player/index.ts`):
   plays on this device only. The shell reports its state on every change and at every `hello`.
 - **Shell geometry**: `--status` and `--home` are the safe areas in a browser tab; started from the
   Home Screen (`display-mode: standalone`) they are 54 px and 34 px or the safe area, which keeps
@@ -369,7 +358,7 @@ abroad? }` (countries folded behind "Yurt dışı"), `ListHead`, `ListNote`, `Ve
 ## CSS
 
 Plain CSS files imported by the component that uses them. CSS is global inside each build, so every
-class starts with its owner's prefix:
+class starts with the prefix of the part that owns it:
 
 | Build | Prefixes |
 |---|---|
@@ -394,7 +383,7 @@ TV rules (check-tv enforces the CSS ones on the built stylesheet):
   `PointerEvent`, ...): guard them. `addEventListener(..., { once: true })` is ignored there
   (Chromium 55): remove listeners yourself. No more than 400 elements and 60 focusables per screen.
 
-## Checks before you hand over
+## Checks
 
 ```
 npm run typecheck

@@ -1,6 +1,13 @@
 #!/bin/bash
-# Deploys Bam to the home server: copies the source, builds the image there, restarts the container.
-# Usage: deploy/pi.sh [ssh-host]      (default host: pi)
+# Deploys Bam to a Linux machine over ssh: builds web/ here, copies the source there, builds the
+# image there and restarts the container. This is how the author deploys to a Raspberry Pi 5 at home.
+# Usage: deploy/pi.sh [ssh-host]      (default host: pi, the author's ssh alias; pass your own)
+# Needs: key-based ssh to the host; rsync on both ends; on the host, docker with the compose plugin,
+# usable by the ssh user without sudo, and Linux's `hostname -I`. Everything lands in ~/bam there:
+# app/ (the copied source, the image's build context), data/ (all the server keeps; the container
+# runs as uid 1000, so data/ must be writable by that uid), .env (BAM_ADDRESSES, written below) and
+# docker-compose.yml (copied from deploy/). Other settings (see deploy/docker-compose.yml) can be
+# added to ~/bam/.env by hand; this script only rewrites the BAM_ADDRESSES line.
 set -euo pipefail
 HOST="${1:-pi}"
 cd "$(dirname "$0")/.."

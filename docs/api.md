@@ -1,10 +1,11 @@
 # Bam server API
 
-Everything a screen (TV, phone, desktop) or the voice assistant needs. The server
-listens on port 8780 by default. All bodies are JSON. Errors are
+Everything a screen (TV, phone, desktop) or a voice assistant needs (a short guide for assistants:
+[voice-assistant.md](voice-assistant.md)). The server listens on port 8780 by default. All bodies are JSON. Errors are
 `{ "error": "<Turkish sentence for the screen>" }` with a 4xx/5xx status.
-There is no sign-in: the server is meant for the home network and the tailnet. What protects it
-from the web pages people at home merely visit:
+There is no sign-in: the server is meant for the home network and, away from home, a private VPN
+(such as a tailnet). Never expose it to the internet. What protects it from the web pages people at
+home merely visit:
 
 * Requests to `/api`, `/live`, `/hls`, `/vod`, `/img` and every `POST` are refused (403) when the
   browser says they come from a page of another site (`Origin`, `Referer`, `Sec-Fetch-Site`).
@@ -354,7 +355,7 @@ type Command = { id: string; type: "play"|"stop"|"pause"|"resume"|"toggle"|"seek
 
 ## Putting the app on an LG television
 
-The owner does three things at the television once (LG's rule, nothing can do it for them):
+Someone at the television does three things once (LG's rule, nothing can do it for them):
 install the "Developer Mode" app from LG's store and sign in with an LG developer account, switch
 "Dev Mode Status" on (the television restarts), then switch "Key Server" on. The Developer Mode
 app then shows the television's address and a six-character passphrase. The setup page asks for
@@ -371,7 +372,8 @@ those two and the server does the rest.
 `installed` is null until an install succeeded. `renewal` is null when the daily renewal of the
 1000-hour Developer Mode session could not be set up (the app then stops working when the session
 runs out, and the install has to be repeated). `toolsAvailable: false`: this server cannot install
-(say so; nothing the owner can fix from the page). `job` is the running or last install (below).
+(say so; nothing anyone can fix from the page: the server needs LG's `ares-*` tools, which the
+Docker image in `deploy/` includes). `job` is the running or last install (below).
 
 `app` says whether the app is still on the television, as last seen: `"ok"`; `"missing"` when
 Developer Mode answered and the set's own list of apps lacked Bam, or when the set answered (its

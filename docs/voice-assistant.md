@@ -1,5 +1,27 @@
 # Sesli asistandan Bam'i kullanmak
 
+**In English, in short.** This note was first written for the author's own home voice assistant.
+Nothing in Bam is tied to that assistant: any voice assistant, home-automation tool or script that
+can send an HTTP request makes the same calls.
+
+- Send what the person said, unchanged: `POST http://<server>:8780/api/play` with
+  `{ "query": "trt 1", "device": "tv" }`. There is no sign-in, key or header.
+- Every answer carries `say`, a ready Turkish sentence to speak.
+- The status code and flags say what happened:
+  - 200 with `delivered`: the TV app was open and switched.
+  - 200 with `launched`: Bam started the closed app itself.
+  - 200 with `needsLaunch`: switch the TV on and open the app named in `app`. The command waits 3 minutes.
+  - 200 with all three `false`: the app is gone from the TV and has to be installed again.
+  - 404: no such channel.
+  - 409 `ambiguous`: ask which one, then send the chosen `channelId`.
+- Stop and other controls: `POST /api/control` with `{ "action": "stop", "device": "tv" }`.
+- What is on now: `GET /api/devices`.
+- Use a 20 s timeout. Every field is described in [api.md](api.md).
+
+The rest of this note is in Turkish, the language of the product.
+
+---
+
 Bu not, bir sesli asistana ya da ev otomasyonuna "televizyonda şu kanalı aç" yeteneğini ekleyecek
 kişi (ya da ajan) içindir. Bam tarafında yapılacak bir şey yok; asistan yalnızca aşağıdaki çağrıyı yapar.
 
@@ -73,4 +95,4 @@ curl -s -X POST http://127.0.0.1:8780/api/play \
   -d '{"query":"trt 1","device":"tv"}'
 ```
 
-Bütün alanların tam tanımı `docs/api.md` dosyasındadır (İngilizce).
+Bütün alanların tam tanımı [docs/api.md](api.md) dosyasındadır (İngilizce).
