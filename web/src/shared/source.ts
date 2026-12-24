@@ -5,7 +5,7 @@
 import type { Account } from './types'
 
 export interface SourceParts {
-  /** "yayin.ornek.tv" or "yayin.ornek.tv:8080". */
+  /** "yayin.ornek.invalid" or "yayin.ornek.invalid:8080". */
   host: string
   /** The start of the account name as the server cut it ("de…"); "" for a plain playlist file. */
   account: string
@@ -20,7 +20,7 @@ export function sourceParts(source: string | null | undefined): SourceParts | nu
   return { host, account: m ? m[2].trim() : '' }
 }
 
-/** "yayin.ornek.tv, hesap de…"; a plain playlist file: its host alone. */
+/** "yayin.ornek.invalid, hesap de…"; a plain playlist file: its host alone. */
 export function sourceText(source: string | null | undefined): string {
   const parts = sourceParts(source)
   if (!parts) return ''

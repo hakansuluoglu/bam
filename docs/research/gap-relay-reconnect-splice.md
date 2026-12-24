@@ -126,7 +126,7 @@ Rebasing timestamps repairs the first defect and turns the second into a clean-p
 
 ## 8. Open questions
 
-- Does this provider (XUI.one 1.5.13) replay byte-identical data on reconnect, and how far back? If it re-muxes per connection, the byte match fails and only the PCR/PTS route remains.
+- Does the provider's panel replay byte-identical data on reconnect, and how far back? If it re-muxes per connection, the byte match fails and only the PCR/PTS route remains.
 - How do LG's native player (per webOS version) and Samsung's react to fixtures A to F? No public evidence exists.
 - Does ffmpeg 5.1 on the Pi, fed through a pipe, survive a splice where the PMT version or PIDs change with `-merge_pmt_versions 1`?
 - tuliprox: a failover group built from the RAW / FHD / HD variants of one channel would get the same-member reopen plus splice; whether that works with `max_connections = 1` (the reopen must not overlap the old connection) was not verified.

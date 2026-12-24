@@ -153,7 +153,7 @@ All versions and dates read from the npm registry on 2026-12-23.
 | lennylxx's in-repo parsers: `src/parsers/m3u-parser.ts`, `xmltv-parser.ts`, `json-array-stream.ts`, `mkv-info.ts`, `mp4-info.ts` | at HEAD | Apache-2.0 | Written for Chromium 53 and large catalogs (streaming JSON array reader for Xtream lists); copy with attribution |
 | Swift: [AgentiLoop/iptvKit](https://github.com/AgentiLoop/iptvKit) | last push 2026-10-16, 12 stars | MIT | Small Swift package for Xtream clients; not inspected in depth |
 
-For a catalog of 2,382 channels and about 31k VOD items, the Xtream JSON API is small enough to parse in one go on the Pi; the streaming concern applies to XMLTV (often tens of MB) and to doing any parsing on the TV, which should be avoided entirely by parsing on the server.
+For a catalog of a few thousand channels and tens of thousands of VOD items, the Xtream JSON API is small enough to parse in one go on the Pi; the streaming concern applies to XMLTV (often tens of MB) and to doing any parsing on the TV, which should be avoided entirely by parsing on the server.
 
 ---
 
@@ -200,7 +200,7 @@ Evidence base: vendor pages and store listings that were opened, an inventory of
 
 **IPTVX (Apple, Android TV, Fire OS).** Feature list includes "Multiplatform sync", "Playlist PIN lock", "Live TV search & programme reminders", "Phone pairing for TV accounts", "Playback queue", "Skip intro", "Realtime inner player switch", "Recently added", "Recording", "Last watched Live channels", "Favorites with tags", "Custom EPG assignment". Source: https://iptvx.app/
 
-**Smart IPTV (the app in use today).** Device-bound: the playlist is uploaded on the vendor's site against the TV's MAC or device ID; options there include M3U URL or file, EPG, "Save online" ("ONLY if you have problems loading playlist on your TV due to low memory"), "Detect EPG", "Disable Groups", logo overrides and a PIN lock (https://siptv.app/mylist/). One-time fee of 5.49 EUR per TV/device (https://siptv.app/activation/). The FAQ offers no playback tuning for buffering beyond "make sure all your stream links work (not dead) and codecs are supported by your TV", says the ID changes between Wi-Fi and Ethernet and on factory reset, and that "since app version 3.0.0 for LG webOS TVs, there is no access to MAC address" (https://siptv.app/faq/). The upload form does offer per-URL output formats labelled m3u8, ts and mpegts. What the four vendor pages opened (mylist, activation, faq, howto) do not mention at all: a phone remote, any state shared between devices, an Xtream catalog view of movies and series, buffer or player settings, or reconnect behaviour. Those are absences on the pages, not tested behaviour of the app; the owner's own experience (dated UI, stalls) is the first-hand evidence.
+**Smart IPTV (a widely used paid player).** Device-bound: the playlist is uploaded on the vendor's site against the TV's MAC or device ID; options there include M3U URL or file, EPG, "Save online" ("ONLY if you have problems loading playlist on your TV due to low memory"), "Detect EPG", "Disable Groups", logo overrides and a PIN lock (https://siptv.app/mylist/). One-time fee of 5.49 EUR per TV/device (https://siptv.app/activation/). The FAQ offers no playback tuning for buffering beyond "make sure all your stream links work (not dead) and codecs are supported by your TV", says the ID changes between Wi-Fi and Ethernet and on factory reset, and that "since app version 3.0.0 for LG webOS TVs, there is no access to MAC address" (https://siptv.app/faq/). The upload form does offer per-URL output formats labelled m3u8, ts and mpegts. What the four vendor pages opened (mylist, activation, faq, howto) do not mention at all: a phone remote, any state shared between devices, an Xtream catalog view of movies and series, buffer or player settings, or reconnect behaviour. Those are absences on the pages, not tested behaviour of the app; the owner's own experience (dated UI, stalls) is the first-hand evidence.
 
 **iMPlayer (Apple listing; also Android TV).** App Store 4.8 from 3.1K ratings, version 2.25.0, Premium 24.99 USD. Description lists catch-up, VOD, full EPG, customisable UI. Version history: "login to your account using QR code (tvOS) or using your browser (iOS) to activate your device"; custom channel groups are saved to the user's cloud and imported on other linked devices. Reviewers praise "no ads", easy favourites and navigation, fast playlist updates; they ask for categorised favourites lists for live TV; one reports that live streams "are frequently delayed". Source: https://apps.apple.com/us/app/implayer-iptv-player/id6695725513
 
@@ -238,7 +238,7 @@ Most rows are backed by what developers built in response to their users, plus t
 2. **Single-connection accounts make everything fragile**: kicked streams exit playback instead of retrying (lennylxx issue 111); a second request for subtitles kills the video session (TiviBro MKV investigation); a Smarters reviewer: "You cannot watch it on more than 1 ... at the same time".
 3. **Large catalogs overwhelm TV apps**: a 98 MiB playlist killed by memory reclaim ([issue 64](https://github.com/lennylxx/webos-iptv-player/issues/64)), a 450,000-item account freezing a webOS 6 TV because the app rendered "All" at startup ([issue 65](https://github.com/lennylxx/webos-iptv-player/issues/65)), restarts on a 1.5 GB webOS 4 set (issue 136); Smart IPTV's own "Save online" low-memory option.
 4. **Back-button and menu friction** in playback: UHF and Smarters reviews above.
-5. **Live delay or buffering blamed on the app**: iMPlayer review ("frequently delayed"); the LG forum thread; the owner's own experience with Smart IPTV.
+5. **Live delay or buffering blamed on the app**: iMPlayer review ("frequently delayed"); the LG forum thread; everyday experience with Smart IPTV.
 
 ### 3d. Structural weaknesses of the incumbents (facts about the products, not user complaints)
 
@@ -302,7 +302,7 @@ The single provider connection filters this list: anything that needs two simult
 **P0: must ship**
 1. Playlist entered once on the home server's web page; the TV needs no typing. A QR on the TV opens the phone remote.
 2. Opens straight into the last channel, list rendered instantly from the server's cached catalog.
-3. Channel list with provider groups, hidden groups, virtualised scrolling for 2,382 channels, hold-to-scroll acceleration.
+3. Channel list with provider groups, hidden groups, virtualised scrolling for a few thousand channels, hold-to-scroll acceleration.
 4. Variant grouping: one card per channel with RAW / UHD / FHD / HD / SD / HEVC / 50 FPS variants, a preferred-quality rule, and automatic sequential failover to the next variant.
 5. Zapping: CH+/CH-, number entry, last-channel toggle, and an over-video channel sidebar with group switcher.
 6. Instant search across live and VOD, on the TV and on the phone.

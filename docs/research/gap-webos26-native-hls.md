@@ -100,8 +100,8 @@ Loop-back on copied HLS segments also predates webOS 26. [jellyfin-webos #327](h
 - Native fMP4 live HLS on webOS 26: untested by anyone found. Do not build on it.
 - `PLEX` on firmware after 43.21.96 and on sets other than the lennylxx maintainer's: undocumented. The maintainer's set model and exact build are not stated ("43.21.x, Chromium 132").
 - Whether the `error code 3` every 5 to 12 minutes on native HLS comes from the providers' HLS or from the TV.
-- Test order on the owner's set, 10 minutes each on a 1080p50 and a UHD channel: relay TS with `PLEX`; relay TS with `URI`; mpegts.js from the relay; Pi copy-HLS on the native player.
+- Test order on the television, 10 minutes each on a 1080p50 and a UHD channel: relay TS with `PLEX`; relay TS with `URI`; mpegts.js from the relay; Pi copy-HLS on the native player.
 
 ## Reproducing the log analysis
 
-Scripts: `/private/tmp/claude-501/-Users-hakan-hakdoc/0b41559c-e1fa-40aa-92fe-028ce1b1a505/scratchpad/gapscripts/analyze2.py` and `bytv.py` in the same folder, run over `gh api "repos/ohmybahgosh/TiviBro/issues?state=all&per_page=100&page=N"` saved as `page1.json` to `page5.json`.
+Two small analysis scripts (not included in the repository) were run over `gh api "repos/ohmybahgosh/TiviBro/issues?state=all&per_page=100&page=N"` saved as `page1.json` to `page5.json`.

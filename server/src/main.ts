@@ -4,7 +4,7 @@
 //   DATA_DIR   where the playlist link, catalog and cached pictures are kept (default ./data)
 //   WEB_DIR    built web interface (default ../web/dist)
 //   SOURCE     optional playlist link, used on first start when none is saved yet
-//   ADDRESSES  how devices at home reach this server, comma separated (http://192.168.1.31:8780);
+//   ADDRESSES  how devices at home reach this server, comma separated (http://192.168.1.10:8780);
 //              shown as the QR code and packed into the television app
 //   ALLOWED_HOSTS  extra host names this server answers to, comma separated (a private domain in front of it);
 //              addresses on the home network and names ending in .local or .ts.net need no entry

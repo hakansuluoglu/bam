@@ -148,10 +148,10 @@ body{font-family:var(--font);color:var(--fildisi);font-variant-numeric:tabular-n
 <div class="abs hint"><span class="key">Tamam</span>aç<span class="key">Uzun bas</span>favorilere ekle<span class="key">Sağ</span>sürümler</div>
 
 <script>
-/* Real names from server/test/fixtures/live-names.json, collapsed by the rules in web/DESIGN.md.
+/* An invented line-up of public channel names, collapsed by the rules in web/DESIGN.md.
    Lists have a first and a last item: they never wrap. */
-var GROUPS=['Favoriler','Son izlenenler','Ulusal','Haber','BeIN Spor','Spor','S Sport + Plus','Tabii Spor','Tivibu Spor','D-Smart Spor','Exxen Spor','Black Spor','Belgesel','Sinema','Extra sinema','Çocuk sinema','Çocuk','Yerel kanallar','Müzik','Kürtçe','Yurt dışı'];
-var CHANNELS=[['BeIN Spor Haber',1],['BeIN Spor 1',9],['BeIN Spor 2',3],['BeIN Spor 3',3],['BeIN Spor 4',3],['BeIN Spor 5',3],['BeIN Spor Max 1',1],['BeIN Spor Max 2',1],['Beinconnet Canlı Maç 1',1],['Beinconnet Canlı Maç 2',1],['Beinconnet Canlı Maç 3',1],['Beinconnet Canlı Maç 4',1]];
+var GROUPS=['Favoriler','Son izlenenler','Ulusal','Haber','BeIN Spor','Spor','Belgesel','Sinema','Film kanalları','Çocuk','Müzik','Yerel','Yurt dışı'];
+var CHANNELS=[['BeIN Spor Haber',1],['BeIN Spor 1',9],['BeIN Spor 2',3],['BeIN Spor 3',3],['BeIN Spor 4',1],['BeIN Spor 5',1],['BeIN Spor Max 1',1],['BeIN Spor Max 2',1],['BeIN Series 1',1],['BeIN Series 2',1],['BeIN Gurme',1],['BeIN H&D',1]];
 /* heaviest stream first: measured bitrate, then nominal rank for versions never opened */
 var VERSIONS=[['4K','2160p50','HEVC','16,4 Mbit/sn'],['UHD','2160p25','HEVC','10,2 Mbit/sn'],['Feed 10k','1080p50','H.264','9,6 Mbit/sn'],['RAW','1080p50','H.264','8,8 Mbit/sn'],['50 fps','1080p50','H.264','7,4 Mbit/sn'],['FHD','1080p25','H.264','5,1 Mbit/sn'],['HD','720p50','H.264','3,6 Mbit/sn'],['HD yedek'],['SD','576p25','H.264','2,1 Mbit/sn']];
 var STAR='<svg class="glyph" viewBox="0 0 26 26"><path fill="currentColor" d="M13 1.5l3.4 7.4 8.1.9-6 5.5 1.7 8-7.2-4.1-7.2 4.1 1.7-8-6-5.5 8.1-.9z"/></svg>';
@@ -189,10 +189,10 @@ if(location.search.indexOf('kart')>=0){   /* show the card build in place of the
   var pip=document.querySelector('.pip');pip.removeAttribute('data-video');pip.className='abs card';
   pip.innerHTML='<div class="mark"><span class="stem">TRT</span><span class="fig">1</span></div><div class="cname">TRT 1</div><div class="cver">4K</div><div class="cnow">Ana haber bülteni</div>';
 }
-if(location.search.indexOf('uzun')>=0){   /* test with the longest real name */
-  var p=document.getElementById('pname');p.textContent='Çok Güzel Hareketler Bunlar TV';
-  document.querySelector('.mark .stem').textContent='Güzel Hareketler Bunlar TV';
-  var f=document.querySelector('.mark .fig');f.textContent='Çok';f.style.fontSize='40px';
+if(location.search.indexOf('uzun')>=0){   /* test with a long name */
+  var p=document.getElementById('pname');p.textContent='Galaksi Kovboy Filmleri Kuşağı';
+  document.querySelector('.mark .stem').textContent='Kovboy Filmleri Kuşağı';
+  var f=document.querySelector('.mark .fig');f.textContent='Galaksi';f.style.fontSize='40px';
   document.querySelector('.plate .sub').textContent='';
   document.fonts.ready.then(function(){fit(p)});
 }

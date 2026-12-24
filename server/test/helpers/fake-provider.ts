@@ -1,4 +1,4 @@
-// A stand-in for an IPTV panel, for tests: it redirects like the real one, sends a
+// A stand-in for an IPTV panel, for tests: it redirects as Xtream-family panels do, sends a
 // burst and then the stream in real time, allows one connection, and can be told
 // to stall, drop the line, or serve a film with byte ranges.
 import { type ChildProcess, spawn } from 'node:child_process'
@@ -9,7 +9,7 @@ import type { AddressInfo } from 'node:net'
 export interface FakeProvider {
   base: string
   stats: { connections: number; active: number; maxActive: number; rejected: number; rangeRequests: string[]; filmOpens: number; filmRefused: number }
-  /** Stop sending for `ms`, then catch up, as the real provider was seen to do. */
+  /** Stop sending for `ms`, then catch up, as panels can do. */
   stall(ms: number): void
   /** Cut every open connection. */
   drop(): void
@@ -27,7 +27,7 @@ export interface FakeOptions {
   speed?: number
   maxConnections?: number
   clipSeconds?: number
-  /** After any connection closes, film requests are refused (502) for this long, like the real panel. */
+  /** After any connection closes, film requests are refused (502) for this long, as some panels do. */
   filmCooldownMs?: number
   /** Film download speed in bytes per second. */
   filmBytesPerSecond?: number
@@ -65,7 +65,7 @@ function panelAnswer(catalog: FakeCatalog, params: URLSearchParams): unknown {
           auth: 1, status: 'Active', exp_date: String(Math.floor(Date.now() / 1000) + 200 * 86400), max_connections: '1', active_cons: '0',
           allowed_output_formats: ['m3u8', 'ts'],
         },
-        server_info: { xui: true, version: '1.5.13', timezone: 'Europe/Istanbul' },
+        server_info: { xui: true, version: '1.0.0', timezone: 'Europe/Istanbul' },
       }
     case 'get_live_categories': return cats('live')
     case 'get_vod_categories': return cats('movie')
@@ -152,7 +152,7 @@ export async function startFakeProvider(options: FakeOptions = {}): Promise<Fake
       return void res.end(JSON.stringify(ok ? panelAnswer(options.catalog, url.searchParams) : { user_info: { auth: 0 } }))
     }
     if (url.pathname.startsWith('/live/')) {
-      // Like the real panel: the public address only redirects to an edge server.
+      // As panels of this family do: the public address only redirects to an edge server.
       const name = url.pathname.split('/').pop() ?? ''
       if (name.startsWith('dead') || /404\.\w+$/.test(name)) return void res.writeHead(404).end('not found')
       return void res.writeHead(302, { location: `/edge/${name}?token=${Date.now()}` }).end()

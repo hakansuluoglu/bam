@@ -34,7 +34,7 @@ export function hlsArgs(o: { input: string; dir: string; hevc: boolean; interlac
 
 /**
  * Video options for an interlaced source: full pictures at the frame rate, a key frame every segment.
- * The home server has four cores and no hardware coder. Timed there on a 1080i50 feed at 15 Mbit/s:
+ * On a Raspberry Pi 5 (four cores, no hardware encoder), timed on a 1080i50 feed at 15 Mbit/s:
  * this chain runs at about 1.5 times real time; one picture per field (50 a second) at 720p only
  * reaches 1.0, and full size does not keep up at all. Hence 720p at the frame rate.
  */

@@ -26,12 +26,12 @@ prefix them with the server's address.
 ### `GET /api/status`
 ```json
 { "app": "Bam", "version": "0.1.0", "configured": true,
-  "addresses": ["http://192.168.1.31:8780"],
+  "addresses": ["http://192.168.1.10:8780"],
   "source": "http://host (account na…)",   // the account name is never shown in full
-  "account": { "status": "Active", "expiresAt": 1819565862000, "maxConnections": 1,
-               "activeConnections": 0, "outputFormats": ["m3u8","ts"], "timezone": "Europe/Istanbul", "panel": "XUI 1.5.13" },
+  "account": { "status": "Active", "expiresAt": 1900000000000, "maxConnections": 1,
+               "activeConnections": 0, "outputFormats": ["m3u8","ts"], "timezone": "Europe/Istanbul", "panel": "XUI 1.0.0" },
   "sync": { "running": false, "lastAt": 1798017544911, "error": null },
-  "counts": { "channels": 2179, "entries": 2382, "movies": 5688, "series": 969 },
+  "counts": { "channels": 1200, "entries": 1500, "movies": 3000, "series": 400 },
   "settings": { "showHidden": false, "cushionSeconds": 10 } }
 ```
 `configured: false` means no playlist link has been entered: show the setup screen.
@@ -192,7 +192,7 @@ person wins, and an automatic retry never does.** The server enforces it; a scre
    The screen must then stop retrying and say so: "ATV başka ekranda açıldı" with one action,
    "Burada devam et", which starts again with a **new** token (and so takes the connection back).
 4. Before any automatic retry a player can ask `GET /api/stream/check?s=<token>` →
-   `{ "taken": false, "holding": [ { "kind": "live", "id": "trt-1", "entryId": 15, "name": "TRT 1" } ] }`.
+   `{ "taken": false, "holding": [ { "kind": "live", "id": "trt-1", "entryId": 100001, "name": "TRT 1" } ] }`.
    `taken: true` means: do not retry, show the state above. (A `<video>` element cannot read the
    409 of its own request, so use this or the `taken` event.)
 5. A stream can also end without any screen taking it: the provider stopped sending (a channel is
@@ -241,8 +241,8 @@ id that matches no screen answers 404 (below) before anything is sent or any str
 { "ok": true, "playing": PlayItem,
   "device": { "id": "tv-1a2b", "name": "Televizyon", "kind": "tv", "online": true },
   "delivered": true, "needsLaunch": false, "launched": false, "app": "Bam",
-  "alternatives": ["BeIN Spor MAX 1"], "ambiguous": false,
-  "say": "BeIN Spor 1 RAW KUTU, Televizyon ekranında açılıyor." }
+  "alternatives": ["BeIN Spor Max 1"], "ambiguous": false,
+  "say": "BeIN Spor 1 RAW, Televizyon ekranında açılıyor." }
 ```
 * `delivered: false`: the screen's app is not running. The command waits (3 minutes); the app
   picks it up the moment it starts (for a kind such as `"tv"`: the first screen of that kind that
@@ -269,15 +269,15 @@ id that matches no screen answers 404 (below) before anything is sent or any str
 * 404 `{ ok: false, code: "unknown-device", error, say }` when `device` names no screen:
   `say` is like `"Mutfak" adında bir ekran bulamadım.` Nothing is sent and no stream is touched.
 * 409 when the text fits two or more channels of different names **exactly** equally well ("tv 2"
-  fits "Sinema TV 2" and "Yerli TV 2" alike). Nothing is sent and no stream is touched; ask the person:
+  fits "Sinema TV 2" and "Dizi TV 2" alike). Nothing is sent and no stream is touched; ask the person:
   ```json
   { "ok": false, "code": "ambiguous", "error": "Birden çok kanal aynı ölçüde uyuyor",
-    "say": "Hangisini açayım: Sinema TV 2 ya da Yerli TV 2?",
-    "alternatives": ["Sinema TV 2", "Yerli TV 2"],
-    "choices": [ { "channelId": "sinema-tv-2", "name": "Sinema TV 2" }, { "channelId": "yerli-tv-2", "name": "Yerli TV 2" } ] }
+    "say": "Hangisini açayım: Sinema TV 2 ya da Dizi TV 2?",
+    "alternatives": ["Sinema TV 2", "Dizi TV 2"],
+    "choices": [ { "channelId": "sinema-tv-2", "name": "Sinema TV 2" }, { "channelId": "dizi-tv-2", "name": "Dizi TV 2" } ] }
   ```
   `choices` lists the channels that tied (at most 11), best first, and `alternatives` their names (a
-  channel of another country is named with it: `"Agro TV (Bulgaristan)"`); send the chosen one back as
+  channel of another country is named with it: `"Liman TV (Bulgaristan)"`); send the chosen one back as
   `channelId`. With more than three, `say` names the first three and asks for the channel's full name.
   When the text is the very name of one of the tied channels, that one plays and there is no 409:
   `"ES TV"` plays ES TV although the Spanish "Baby TV" (provider name `ES: BABY TV`) fits it just as
@@ -363,8 +363,8 @@ those two and the server does the rest.
 ### `GET /api/tv`
 ```json
 { "appId": "tv.bam.app", "toolsAvailable": true, "shellVersion": "0.1.0", "app": "ok",
-  "addresses": ["http://192.168.1.31:8780"],
-  "installed": { "host": "192.168.1.26", "installedAt": 1798020000000, "addresses": ["http://192.168.1.31:8780"],
+  "addresses": ["http://192.168.1.10:8780"],
+  "installed": { "host": "192.168.1.20", "installedAt": 1798020000000, "addresses": ["http://192.168.1.10:8780"],
                  "shellVersion": "0.1.0", "renewal": { "at": 1798020003000, "hoursLeft": 999, "error": null } },
   "job": null }
 ```
@@ -391,10 +391,10 @@ reserving the set's address in the router avoids this.
 
 ### `POST /api/tv/scan`
 Looks for LG televisions on the home network (takes about a second).
-`{ "found": [ { "host": "192.168.1.26", "developerMode": true } ] }`. `developerMode: false` means a
+`{ "found": [ { "host": "192.168.1.20", "developerMode": true } ] }`. `developerMode: false` means a
 television is there but Developer Mode / Key Server is not on yet. Empty when the television is off.
 
-### `POST /api/tv/install` `{ "host": "192.168.1.26", "passphrase"?: "AB12CD" }`
+### `POST /api/tv/install` `{ "host": "192.168.1.20", "passphrase"?: "AB12CD" }`
 `passphrase` may be left out once a television is installed (400 when none is): the key the server
 got at the first install is tried first, and while it still opens the television neither the
 passphrase nor Key Server is needed (the `key` step's `detail` says so). When it does not, the job
@@ -422,11 +422,11 @@ Renews the Developer Mode session now; answers like `GET /api/tv`.
 
 ### `GET /api/relay/status`
 ```json
-{ "holding": ["live:34623"],
-  "live": [ { "key": "34623", "name": "BeIN Spor 1 RAW KUTU", "state": "live", "viewers": 1, "codec": "h264",
+{ "holding": ["live:100086"],
+  "live": [ { "key": "100086", "name": "BeIN Spor 1 RAW", "state": "live", "viewers": 1, "codec": "h264",
               "mbps": 8.8, "bufferedSeconds": 31.2, "reconnects": 0, "jumps": 0, "longestGapSeconds": 1.1,
               "bytes": 123456789, "sinceMs": 1798017571633, "error": null } ],
-  "vod": null, "hls": [], "resting": [ { "entryId": 32458, "reason": "…", "seconds": 140 } ],
+  "vod": null, "hls": [], "resting": [ { "entryId": 100013, "reason": "…", "seconds": 140 } ],
   "account": { … } }
 ```
 `holding` tells who has the provider connection. `mbps`, `reconnects` and `longestGapSeconds` are

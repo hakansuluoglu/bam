@@ -255,7 +255,7 @@ test('the television the app is installed on is never forgotten, however long it
     }
     // The app is installed on a television.
     const view = bam.tv.view.bind(bam.tv)
-    bam.tv.view = () => ({ ...view(), installed: { host: '192.168.1.26', installedAt: 1, addresses: [], shellVersion: '0', renewal: null } })
+    bam.tv.view = () => ({ ...view(), installed: { host: '192.168.1.20', installedAt: 1, addresses: [], shellVersion: '0', renewal: null } })
     // Another "tv" record is connected right now (a second set, or the same set under another address).
     await register({ id: 'tv-other1', kind: 'tv' })
     const events = await fetch(`${bam.base}/api/events?device=tv-other1`, { signal: other.signal })

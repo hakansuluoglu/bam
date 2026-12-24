@@ -260,8 +260,8 @@ export class Catalog {
       .sort((a, b) => (a.kind === b.kind && a.kind === 'live' ? a.at - b.at : 0))
     this.rawGroups = new Map(listed.map((g) => [`${g.kind}:${g.id}`, g]))
 
-    // A live group whose every channel already appeared in an earlier group adds nothing ("ULUSAL 4K"
-    // holds the RAW and 4K versions of the channels in "ULUSAL"): it is not listed.
+    // A live group whose every channel already appeared in an earlier group adds nothing (a "4K" group
+    // that holds the RAW and 4K versions of the national channels): it is not listed.
     const seenChannels = new Set<Channel>()
     const covered = new Set<string>()
     for (const g of listed) {
@@ -388,8 +388,8 @@ export class Catalog {
       if (!channel || out.some((o) => o.channel === channel)) continue
       if (channel.groups.every((g) => hidden.has(g))) continue
       let variant = channel.variants.find((v) => v.id === match.item.id)!
-      // The version asked for, among every entry of the channel (it may sit under a misspelt name: "NOV 4K"
-      // for "now 4k"). The closest one wins: most of the words asked for, fewest others, then the usual
+      // The version asked for, among every entry of the channel (it may sit under a misspelt name, see
+      // SAME_AS). The closest one wins: most of the words asked for, fewest others, then the usual
       // order. When the channel has none of them it plays in its usual version (the household's, if chosen).
       const fitting = channel.variants
         .map((v, i) => ({ v, i, fit: versionFit(wanted, v.tags) }))

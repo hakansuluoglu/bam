@@ -1,6 +1,6 @@
 // Films and episodes. Players open, seek and probe a file with many byte-range
-// requests in quick succession. This provider allows one connection and refuses
-// a new one for a few seconds after the previous closed, so passing each request
+// requests in quick succession. A single-connection account often refuses a new
+// connection for a few seconds after the previous closed, so passing each request
 // through would stall or fail. Instead one provider connection reads forward into
 // a file on disk, players are served from that file, and the connection is moved
 // only when a player really jumps somewhere that is not on disk yet.

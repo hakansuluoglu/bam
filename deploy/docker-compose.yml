@@ -1,4 +1,4 @@
-# Runs on the home server next to the other stacks, as its own project. It listens
+# Runs on the home server as its own project, and can sit next to other services. It listens
 # on one port and keeps everything it knows in ./data.
 name: bam
 services:

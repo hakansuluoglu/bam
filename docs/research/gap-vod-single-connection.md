@@ -10,7 +10,7 @@ Date: 2026-12-23. Method: public source code and docs only, read from raw files 
   - ffmpeg / ffprobe 5.1: opens the new connection first and closes the old one after. Two sockets for a moment at every hop, and each hop goes back to the original URL unless the redirect was cacheable.
   - Safari / AVFoundation: plays `.mp4` only, starts with a `bytes=0-1` probe, and in the one log found (iOS 6, 2013) used a second TCP connection for the tail of the file. Today's count is UNCONFIRMED. It does not play `.mkv` at all.
 - None of the five proxies named in the question funnels concurrent range requests through one upstream reader, and none keeps a byte cache of the file. tuliprox, Dispatcharr and m3u-proxy open one upstream request per client request. tuliprox and Dispatcharr add a short wait (hold the new stream up to 2 s, or wait up to 1 s for the old one to end) and session bookkeeping so the provider keeps seeing "one session"; m3u-proxy adds nothing. TiviBro's helper passes ranges through. Jellyfin reads keyframes from local files only.
-- So the design is decided by a provider property, not by the clients: does the panel count the limit per socket, or per viewer row (token, or user + User-Agent + title)? The open member of this panel family (XC_VM) counts per viewer row: its current code lets range requests for the same title coexist on one row, its 1.0.0 code killed the older request. What XUI.one 1.5.13 does is UNCONFIRMED and needs one live test (recipe in section 7).
+- So the design is decided by a provider property, not by the clients: does the panel count the limit per socket, or per viewer row (token, or user + User-Agent + title)? The open member of this panel family (XC_VM) counts per viewer row: its current code lets range requests for the same title coexist on one row, its 1.0.0 code killed the older request. What XUI.one does is UNCONFIRMED and needs one live test (recipe in section 7).
 - Recommendation: do not ship plain 1:1 range pass-through. Put a per-title block cache with a single upstream reader in the Pi server. That is correct under either provider behaviour and makes ffmpeg and Safari safe. It also gives a workable plan for seeking in an HLS remux (section 4, a proposal that has not been run), so Safari can be the iPhone and Mac VOD client (HLS copy-remux for `.mkv`, direct for `.mp4`). The single connection does not force a native engine. Whole-file spooling is not needed.
 
 ## 1. What each client does on the wire
@@ -65,7 +65,7 @@ What is not confirmed:
 
 ## 2. What the provider side probably counts
 
-Source: XC_VM (AGPL-3.0), the open panel of this family. Its 1.0.0 README says it is "based on publicly available Xtream Codes source code". This is evidence about the family, **not** about XUI.one 1.5.13, which is closed.
+Source: XC_VM (AGPL-3.0), the open panel of this family. Its 1.0.0 README says it is "based on publicly available Xtream Codes source code". This is evidence about the family, **not** about XUI.one, which is closed.
 
 - A VOD viewer is one row in `lines_live`, keyed by the token's `uuid`.
 - Tag 1.0.0, `src/www/stream/vod.php`: with the Redis handler the row is looked up by uuid only. Without it, a request that carries `Range` and has no row under its uuid is matched by `user_id`, `container = 'VOD'`, `user_agent` and `stream_id`. When a row is found and its php-fpm worker is still running, the old worker is killed (`posix_kill(intval($rConnection['pid']), 9)`) and the row's `pid` is set to the new worker. Latest request wins; the row count stays 1.
@@ -105,7 +105,7 @@ No project found does "single upstream reader plus block cache" for IPTV VOD. Th
 | Option | Works when | Breaks when | Verdict |
 |---|---|---|---|
 | Plain 1:1 range pass-through, "each seek cancels the previous request" | The client closes before it opens (souphttpsrc) **and** the provider maps repeated ranges to one viewer | ffmpeg (opens first, re-hits the entry URL), Safari (probe plus tail on a second connection), any app-side probe, any provider that counts sockets or is slow to release | Reject. It is the base of tuliprox, Dispatcharr and m3u-proxy. tuliprox needs its grace window and Dispatcharr shipped three fixes in 2026 (#1426, #1472, #1884) for exactly these failures |
-| Block cache with one upstream reader | Always: the provider sees one socket, one User-Agent, one session URL, whatever the clients do | Costs a few hundred lines and disk space | **Choose** |
+| Block cache with one upstream reader | Always: the account uses one socket and one session URL, whatever the clients do | Costs a few hundred lines and disk space | **Choose** |
 | Spool the whole file to NVMe | Always, after the download | Reads at line speed, which tuliprox's `throttle_kbps` note says providers "often view ... as abuse or scraping and will ban the IP"; wastes the single slot on bytes nobody watches | Not needed. The block cache's sparse file is a partial spool already |
 
 ### Rules for the block cache (design proposal, INFERENCE from the evidence above)
@@ -116,7 +116,7 @@ No project found does "single upstream reader plus block cache" for IPTV VOD. Th
 4. Sparse file per title plus a block bitmap, block size 1 to 4 MiB. Keep the head and the tail for the life of the session; that is where the EBML header, SeekHead, Tracks, Cues and a trailing moov live. After the first play, every probe (ffprobe, each ffmpeg restart, Safari's `bytes=0-1` and tail read, subtitle extraction) is served from disk.
 5. Serve any number of concurrent client range requests. A request for cached bytes is answered at once. A request for missing bytes waits on the reader. The reader follows the most recent request from the playing client; a forward gap under about 1 MiB is read through instead of reconnecting (rclone uses `maxSkipBytes = 1024 * 1024` for the same decision).
 6. Answer `HEAD` and `bytes=0-1` from stored metadata with a correct 206 and `Content-Range` total. Never answer a range request with 200.
-7. Bound read-ahead (the 16 MB already in `pi-relay.md` is fine) so the provider never sees a line-speed download. Evict by LRU with a size cap.
+7. Bound read-ahead (the 16 MB already in `pi-relay.md` is fine) so the panel is never asked for a line-speed download. Evict by LRU with a size cap.
 8. A read that stalls is resumed at the absolute byte offset on the same session URL (Dispatcharr and m3u-proxy both do this, 3 and 5 attempts).
 
 ### Seeking in an on-the-fly HLS remux with one connection
@@ -142,12 +142,12 @@ On the TV, point the `<video>` at the Pi cache as well, with an explicit MIME ty
 
 ## 5. Conflicts between sources
 
-- tuliprox says a seek on a one-connection account is rejected with 509 or 401. XC_VM's code says a repeated range request joins the viewer's row (or, in 1.0.0, kills the older worker). Both can be true for different panels and settings. I trust the XC_VM source for the mechanism in that family and tuliprox for the fact that some providers behave the other way. Neither tells us what XUI.one 1.5.13 does.
+- tuliprox says a seek on a one-connection account is rejected with 509 or 401. XC_VM's code says a repeated range request joins the viewer's row (or, in 1.0.0, kills the older worker). Both can be true for different panels and settings. I trust the XC_VM source for the mechanism in that family and tuliprox for the fact that some providers behave the other way. Neither tells us what XUI.one does.
 - Dispatcharr's fix assumes ffmpeg "keeps a permanent redirect for the life of one open". The 5.1 source agrees (301 and 308 are cached with no expiry). A 302 without `Expires` or `max-age` is not cached, which is the common panel answer.
 
 ## 6. Not confirmed
 
-- XUI.one 1.5.13: whether VOD goes through a redirect to a tokenised URL, whether range requests for the same title join one connection, how fast a closed socket frees the slot, and whether a second request is refused or evicts the first.
+- XUI.one: whether VOD goes through a redirect to a tokenised URL, whether range requests for the same title join one connection, how fast a closed socket frees the slot, and whether a second request is refused or evicts the first.
 - LG's actual request pattern for `.mkv` and `.mp4`, per webOS version, and whether webOS 26 probes non-TS files on a second session.
 - Safari 26 / 27 request count and overlap for a trailing-moov `.mp4`.
 - Where Cues, Tags and moov sit in this provider's files.
@@ -161,7 +161,7 @@ Loopback, no provider involved:
 2. Play each file, then seek three times, from: the TV's `<video>` (with and without `type`), `ffprobe`, `ffmpeg -ss 600 -i`, Safari on iPhone, Safari on Mac.
 3. Read off: maximum sockets open at once, hops at open and per seek, and whether a new socket opened before the previous one closed.
 
-Against the provider, one title, a few minutes (needs the owner's go-ahead, since it uses the account):
+Against the provider, one title, a few minutes (needs the account holder's go-ahead, since it uses the account):
 
 1. Request the movie URL with `curl -sI`: is there a 302, and does the target carry a token?
 2. Open `bytes=0-` and hold it. Open a second `bytes=N-` on the same final URL with the same User-Agent. Record which one survives and what the loser gets.

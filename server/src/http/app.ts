@@ -35,7 +35,7 @@ export interface AppDeps {
   picturesFromCacheOnly?: boolean
   /** Installs the app on an LG television. */
   tv: WebosInstaller
-  /** How devices at home reach this server (`http://192.168.1.31:8780`), when the operator set it. */
+  /** How devices at home reach this server (`http://192.168.1.10:8780`), when the operator set it. */
   addresses: string[]
   /** Extra host names this server may be asked for (a private domain in front of it). */
   allowedHosts?: string[]
@@ -902,7 +902,7 @@ export function createApp(deps: AppDeps): Server {
     if (!passphrase && !deps.tv.record) throw new HttpError(400, 'Televizyonda yazan şifreyi gir')
     // A television cannot reach addresses of the private overlay network (100.x), only the home network.
     const addresses = addressesFor(req).filter((a) => !/^http:\/\/100\./.test(a))
-    if (!addresses.length) throw new HttpError(409, 'Sunucunun ev ağındaki adresi bilinmiyor. Bu sayfayı evdeki ağ adresiyle aç (örnek: http://192.168.1.31:8780).')
+    if (!addresses.length) throw new HttpError(409, 'Sunucunun ev ağındaki adresi bilinmiyor. Bu sayfayı evdeki ağ adresiyle aç (örnek: http://192.168.1.10:8780).')
     send(res, 202, { job: deps.tv.install(host, passphrase, addresses) })
   })
 

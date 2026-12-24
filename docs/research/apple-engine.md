@@ -180,7 +180,7 @@ This is what lets AVPlayer and Safari play natively. What breaks or costs:
 - **Latency and channel-change time.** Rule 7.5: "Target durations SHOULD be 6 seconds." Shorter segments reduce zap time and delay at the cost of more requests. How far the Pi can shorten this before Safari stalls needs measuring (UNCONFIRMED).
 - **Seeking in VOD.** An on-the-fly remux has no finished playlist. The server must either build a full VOD playlist from a keyframe index up front or restart FFmpeg at the seek point. Each restart reopens the provider connection, which matters with `max_connections = 1`. This is design reasoning, not a sourced fact.
 - **Away from home.** Every byte goes provider → Pi → phone, so quality is capped by the home uplink. A native engine can connect to the provider directly from the phone.
-- **Single connection.** A Pi proxy holds the one allowed connection. That is an advantage (the Pi can arbitrate TV versus phone and fan one upstream out to two clients on the same channel) and a constraint (a phone playing directly from the provider would knock the TV off).
+- **Single connection.** A Pi proxy holds the one allowed connection. That is an advantage (the Pi can arbitrate TV versus phone and serve both screens of the home from the one connection when they show the same channel) and a constraint (a phone playing directly from the provider would knock the TV off).
 
 What it gains: one pipeline serves Safari on iPhone and Mac, AirPlay hand-off, and PiP in a Safari tab, with no native app.
 
@@ -189,7 +189,7 @@ What it gains: one pipeline serves Safari on iPhone and Mac, AirPlay hand-off, a
 **Free Apple Account (Personal Team)** (opened: https://developer.apple.com/support/compare-memberships/):
 - "You can register up to 10 App IDs, which expire after 7 days."
 - "You can install up to 3 apps per device. Provisioning profiles ... will expire 7 days from issuance. You'll need to rebuild and reinstall your app to your device after expiration."
-- For an app the owner does not build himself, a weekly reinstall from a Mac is a real maintenance burden.
+- For an app the household does not build itself, a weekly reinstall from a Mac is a real maintenance burden.
 
 **Paid Apple Developer Program.**
 - Development profiles last about one year, and the price is USD 99 per year. Neither figure was on a page I could open as text (UNCONFIRMED; the comparison page renders them as images).
@@ -213,7 +213,7 @@ What it gains: one pipeline serves Safari on iPhone and Mac, AirPlay hand-off, a
 
 ## Recommendation
 
-Three facts drive the ranking. The TV client must be a web app regardless. The Pi sits between provider and clients regardless, because of the single connection and the voice API. And the owner does not write code, so each extra codebase is a standing cost.
+Three facts drive the ranking. The TV client must be a web app regardless. The Pi sits between provider and clients regardless, because of the single connection and the voice API. And the project is small, so each extra codebase is a standing cost.
 
 ### (a) Fastest path to a working, smooth iPhone + Mac client
 
@@ -237,7 +237,7 @@ On the Mac specifically, VLC or IINA pointed at a Pi URL is a zero-work stopgap 
    - Costs: a second codebase; a paid developer account is effectively required to avoid weekly reinstalls; MPVKit's Metal path is an unofficial mpv patch; no AirPlay video hand-off from mpv.
    - To limit the second codebase, consider the thin-shell variant (web UI in a WKWebView, native mpv view underneath). It is unproven and needs a spike before committing.
 2. **Same app with VLCKit 4** once 4.0 is final. It has an official Swift package and PiP, and VideoLAN is actively fixing IPTV parsing. Today it is a six-day-old beta with a 0.9 GB binary. VLCKit 3.7.5 is the fallback if mpv proves unstable on a particular stream, at the price of no PiP.
-3. **Stay on the web app permanently.** Acceptable if the phone is mostly a remote and PiP, DTS and PGS do not matter to the owner. It is the cheapest to maintain.
+3. **Stay on the web app permanently.** Acceptable if the phone is mostly a remote and PiP, DTS and PGS do not matter to the household. It is the cheapest to maintain.
 
 Suggested sequence: build (a)1 now, since it is needed for the TV anyway. Run the device spikes listed below. Start (b)1 only if the spikes or daily use show the web client falling short on the phone.
 
@@ -390,7 +390,7 @@ Adversarial check done 2026-12-23 by a second agent. Every URL below was opened 
 - Tag HEVC fMP4 as `hvc1`.
 - Option, not a requirement: HTTPS for phone and Mac through `tailscale serve`, only if Wake Lock or a service worker turns out to be needed (note 10).
 - (a)2 names MPVKit as the fallback engine. The engine caveat under (b) applies there too.
-- Detect PiP with `webkitSupportsPresentationMode`, and tell the owner to use a Safari tab, not the Home Screen icon, when he wants PiP.
+- Detect PiP with `webkitSupportsPresentationMode`, and tell the user to use a Safari tab, not the Home Screen icon, for PiP.
 
 **(b) Best long-term path: the shape holds, the engine choice does not.**
 - "One SwiftUI multiplatform target with a native engine" stands. "libmpv via MPVKit 1.1.1" should not be fixed in advance.

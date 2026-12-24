@@ -1,6 +1,6 @@
 # Gap: a second SSAP client next to the voice assistant, and launch params into a Developer-Mode web app
 
-Research date: 2026-12-23. Method: public sources only (GitHub issues read through the public search API and issue pages, raw source files, LG developer pages, one gist, forum threads). No provider, stream or playlist was contacted. Raw downloads are in `/private/tmp/claude-501/-Users-hakan-hakdoc/0b41559c-e1fa-40aa-92fe-028ce1b1a505/scratchpad/research/gap-ssap/`.
+Research date: 2026-12-23. Method: public sources only (GitHub issues read through the public search API and issue pages, raw source files, LG developer pages, one gist, forum threads). No provider, stream or playlist was contacted. Raw downloads were kept outside the repository.
 
 Markers: **[E]** = evidenced in an opened source, **[I]** = my inference from opened sources, **UNCONFIRMED** = no opened source settles it.
 

@@ -142,7 +142,8 @@ with `canvas.measureText` and cached):
 | 4 | 44, extra-condensed | 36, extra-condensed |
 | 5 | step 4 with `text-overflow:ellipsis` | same |
 
-Checked with the longest real name, "Çok Güzel Hareketler Bunlar TV": fits at step 4.
+Checked with a 30-character name of four words, "Galaksi Kovboy Filmleri Kuşağı" (`?uzun` in
+design/final/tv-live.html): fits at step 4.
 Rows: 34 normal, then 34 condensed, then ellipsis.
 
 ### Phone scale (393 wide)
@@ -665,15 +666,16 @@ Vocabulary: a channel is "açık", never "oynuyor". The centre key is "Tamam". V
   SOZCU→Sözcü, YILDIZ→Yıldız, COCUK→Çocuk, MUZIK→Müzik, DUNYA→Dünya, HABERTURK→Habertürk;
   (2) a word of 4 or more letters written entirely in capitals, with no digit, is capitalised
   with ASCII lower-casing (SHOW→Show, KANAL→Kanal, LEAGUE→League); (3) everything else stays as
-  written (TV, TRT, ATV, NOW, A2, TV8.5, BeIN). The provider's own spelling mistakes are kept:
-  `BEINCONNET CANLI MAC 1` is shown as "Beinconnet Canlı Maç 1". Run against the fixture, the
-  rules give the names used in the mocks.
+  written (TV, TRT, ATV, NOW, A2, TV8.5, BeIN). A misspelt word stays misspelt: the rules calm
+  capitals, they correct no spelling beyond the table.
 - A trailing parenthetical that is not a version word leaves the name and is shown, as written,
-  in the plate sub-line: `NBA LEAGUE PASS 1 (Maç Saati Açık)` → "NBA League Pass 1" + "Maç Saati Açık".
+  in the plate sub-line: `SPOR 1 (Maç Saati Açık)` → "Spor 1" + "Maç Saati Açık".
 - Prefixes `YEREL | ` and `TR: ` / `TR : ` and the small-caps tag `ʜᴅ` are dropped.
 - Entries named `DUYURU` or ending in `INFO` are provider notices and are not listed.
 
-### 10.2 Groups (the 46 provider groups become 21 drum entries)
+### 10.2 Groups
+
+Each provider group becomes one drum entry, in the order its channels first appear. An example:
 
 | Provider group | Shown as |
 |---|---|
@@ -681,34 +683,22 @@ Vocabulary: a channel is "açık", never "oynuyor". The centre key is "Tamam". V
 | ULUSAL | Ulusal |
 | ULUSAL 4K | not shown as a group: merged into Ulusal (rule below) |
 | HABER | Haber |
-| BeIN SPOR | BeIN Spor |
 | SPOR | Spor |
-| S SPORT + PLUS | S Sport + Plus |
-| TABİİ SPOR | Tabii Spor |
-| TİVİBU SPOR | Tivibu Spor |
-| D-SMART SPOR | D-Smart Spor |
-| EXXEN SPOR | Exxen Spor |
-| BLACK SPOR | Black Spor |
 | BELGESEL | Belgesel |
-| SİNEMA | Sinema |
-| EXTRA SİNEMA | Extra sinema |
-| ÇOCUK SİNEMA | Çocuk sinema |
 | ÇOCUK | Çocuk |
-| YEREL KANALLAR | Yerel kanallar |
-| MÜZİK | Müzik |
-| KURDİSH | Kürtçe |
-| every group named `XX:` or `XXX:` (26 groups) | one entry, Yurt dışı, opening a list of countries: Almanya, Hollanda, Fransa, İngiltere, Bulgaristan, Azerbaycan, Amerika, Rusya, Yunanistan, İspanya, Belçika, Polonya, Portekiz, Romanya, İsveç, İsviçre, Danimarka, Avusturya, Norveç, Finlandiya |
-| ADULT +18 (`hidden: true`) | not shown unless `showHidden` is on; then last, as "Yetişkin" |
+| a name in the display table, e.g. `KURDISH` | the table's name: Kürtçe |
+| every group named `XX:` or `XXX:` | one entry, Yurt dışı, opening a list of countries (Almanya, Hollanda, Fransa, İngiltere, ...) |
+| a group named as adult (`+18`, `ADULT`, ...; `hidden: true`) | not shown unless `showHidden` is on; then last, as "Yetişkin" |
 
 Rule behind the ULUSAL 4K row: a group whose name is another group's name plus a quality word
 (4K, UHD, FHD, HD, RAW) is merged into that group. Its entries become versions of the channels
 with the same name; an entry with no match is appended to the end of the base group as its own
-channel (in the fixture: `NOV`, the provider's misspelling of NOW).
+channel.
 
 ### 10.3 Guide
 
-"Now" exists for about 5 % of channels. It appears only as the plate sub-line and the banner's
-last row. No guide grid, no empty placeholder when there is no data.
+Providers often send "now" for only a small share of channels. It appears only as the plate
+sub-line and the banner's last row. No guide grid, no empty placeholder when there is no data.
 
 ## 11. Never do
 
@@ -744,9 +734,9 @@ last row. No guide grid, no empty placeholder when there is no data.
 - Drawn only in D-pad mode with a channel or film focused. Not drawn: the plate on a group, on
   a version, on the star; pointer mode and its row plates; the switcher's versions view; toasts;
   empty and error states; phone tabs other than Kumanda; the picture-window card.
-- The name ladder was rendered for the live plate only (longest real name). The switcher and
+- The name ladder was rendered for the live plate only (the 30-character name above). The switcher and
   card ladders are computed, not rendered.
-- Digit keys (keyCodes 48 to 57) are unconfirmed on the owner's remote; the feature stays hidden
+- Digit keys (keyCodes 48 to 57) are unconfirmed on the LG remote; the feature stays hidden
   until a digit arrives.
 - The television pairing step (QR code or short code on the band) has no design yet.
 - "LG Smart UI" as the webOS fallback family name needs to be confirmed on the device.

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Packs the television app. The home server's address is baked in, because a
 # television has no comfortable way to type one.
-#   tv/webos/build.sh http://192.168.1.31:8780 [http://second-address:8780 ...]
+#   tv/webos/build.sh http://192.168.1.10:8780 [http://second-address:8780 ...]
 # Result: tv/webos/out/tv.bam.app_<version>_all.ipk
 set -euo pipefail
 cd "$(dirname "$0")"

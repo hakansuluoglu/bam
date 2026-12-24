@@ -20,10 +20,10 @@ Why this shape wins:
 
 | Fact | Consequence |
 |---|---|
-| `max_connections = 1` (measured) plus four competing clients (TV, phone, Mac, voice) | Something must own the slot. A relay on the Pi is the only owner that can enforce it [pi-relay, webos-playback]. |
+| `max_connections = 1` on the account plus four competing clients (TV, phone, Mac, voice) | Something must own the slot. A relay on the Pi is the only owner that can enforce it [pi-relay, webos-playback]. |
 | webOS 26 opens extra requests to a raw TS URL and kills one-connection accounts [webos-playback, gap-webos26] | A relay that answers the probes from held bytes is one of the two known fixes. |
 | The assistant can only launch the app by name, with no params | The server must hold a pending command that the TV app pulls on start [control-pairing, webos-install-launch]. |
-| The owner does not write code | One language (TypeScript), one repo, no database server, no second native codebase. |
+| A small project, kept by people who are not full-time developers | One language (TypeScript), one repo, no database server, no second native codebase. |
 | The TV model is unknown | Build to a Chromium 53 floor until the user agent is read, then relax. |
 
 The three largest unknowns are all cheap to settle on day one: the TV's Chromium major version, how the provider behaves at the connection limit, and whether native TS through the relay is stable for hours on this TV.
@@ -105,7 +105,7 @@ Decision: a per-title block cache with a single upstream reader in the Pi server
 
 - Who won: gap-vod replaces the pass-through in pi-relay and webos-playback. ffmpeg 5.1 opens the new connection before closing the old one at every seek and goes back to the entry URL. Safari probes with `bytes=0-1` and may use a second connection. Dispatcharr shipped three fixes in 2026 for exactly this.
 - Range semantics are the opposite of live: VOD answers `HEAD` and ranges with a correct 206 and `Content-Range`, never 200.
-- Rules: follow the provider redirect once per title and keep the final URL; one request in flight; sparse file plus block bitmap; keep head and tail blocks; bounded read-ahead (16 MB) so the provider never sees a line-speed download; ffmpeg and ffprobe read only `http://127.0.0.1/...`.
+- Rules: follow the provider redirect once per title and keep the final URL; one request in flight; sparse file plus block bitmap; keep head and tail blocks; bounded read-ahead (16 MB) so the panel is never asked for a line-speed download; ffmpeg and ffprobe read only `http://127.0.0.1/...`.
 - TV: native progressive `<video>` from the cache with an explicit MIME type. DTS and TrueHD on 2020 to 2022 models need an audio-only transcode. Subtitles: extract text subtitles to WebVTT on the Pi and add them with `addTextTrack()`. Bitmap subtitles are not deliverable without video transcoding.
 - iPhone and Mac: `.mp4` direct from the cache; `.mkv` and `.avi` as an HLS copy-remux with a playlist built from the Matroska Cues. That remux-seek plan is a proposal nobody has run.
 - VOD is P1, not P0, because of that unproven part.
@@ -205,7 +205,7 @@ Decision: the epg-metadata model. Drop control-pairing's grouping by `(kind, bas
 | Small-caps table before the final strip, and NFKC for superscripts | epg-metadata verification 6a |
 | Fold in code with explicit Turkish i handling; never rely on the FTS5 tokenizer | epg-metadata 3.2 |
 
-- Resolver order: alias exact, compact-key exact, then guarded fuzzy. For 2,382 channels the resolver can run over an in-memory copy of the channel table. Add `fuzzball` 2.2.6 only if the fuzzy tier proves weak.
+- Resolver order: alias exact, compact-key exact, then guarded fuzzy. For a few thousand channels the resolver can run over an in-memory copy of the channel table. Add `fuzzball` 2.2.6 only if the fuzzy tier proves weak.
 - Read `miguelglopes/iptv` `server/src/canonical.rs` and Stream-Mapparr's rules before writing the parser. Do not copy either (PolyForm Noncommercial; Python).
 - A spoken-variant test file is a build-step-one deliverable.
 - Confidence: medium. Test: Pi, against the real catalogue names.
@@ -223,7 +223,7 @@ Default variant order: four reports gave four orders and none was measured. Do n
 |---|---|---|---|
 | Guide sources | Load two ready-made XMLTV files: open-epg `turkey.xml.gz` and epgshare01 `epg_ripper_TR3.xml.gz`. Choose the source per channel in the override table. beIN SPORTS from open-epg | The verification overrules "open-epg alone": it found a stale TRT 1 prime-time listing in open-epg and found TR3 as good or better for general channels. | Medium |
 | Fetching | Twice a day around 10:00 and 22:00 Turkish time with conditional requests. open-epg allows 20 downloads a day per file. Strip the `.tr` suffix from open-epg display names and ignore `nologo.png`. Parse the offset per programme | [epg-metadata verification]. | Medium |
-| Matching | On logical channels, Turkish groups and favourites only: manual override, exact id, exact folded name, guarded fuzzy with the digit rule | Only about 5% of provider channels carry an `epg_channel_id`. | Medium |
+| Matching | On logical channels, Turkish groups and favourites only: manual override, exact id, exact folded name, guarded fuzzy with the digit rule | Only a small share of provider channels carry an `epg_channel_id`. | Medium |
 | Fallbacks | Provider `get_short_epg` per channel (titles are base64). The iptv-org/epg grabber stays a documented recipe, not a running service | Its Turkish scrapers were down for months twice [epg-metadata]. | Medium |
 | Logos | tv-logos by folded name, iptv-org `logos.json` by id or name, open-epg icon, provider icon, monogram tile. Cached on the Pi, never hot-linked | tv-logos has no beIN SPORTS 1 to 4 in its Turkey folder. | Medium |
 | VOD metadata | Xtream API, not the M3U. Show provider posters and plots first. TMDB enrichment is deferred | Whether this panel fills `tmdb_id` is unmeasured. TMDB's terms forbid use "in connection with" AI applications, so TMDB content must never reach the voice assistant. | Medium |
@@ -315,7 +315,7 @@ DTS: off on 2020 to 2022 model years whatever the OS version, per TiviBro.
 
 ## 6. Ordered test plan (before and during the first build)
 
-Pi and provider, no TV needed. The owner's request allows using the account for tests; run these while nobody is watching.
+Pi and provider, no TV needed. They use the account's one connection, so run them only with the account holder's consent and while nobody at home is watching.
 
 | Step | What | Settles |
 |---|---|---|
@@ -414,7 +414,7 @@ Licence rule that keeps every door open: depend only on MIT, Apache-2.0, ISC, BS
 | # | Risk | Evidence | Mitigation |
 |---|---|---|---|
 | 1 | The provider, not the player, causes the stalls | Unmeasured. A relay hides seconds, not an overloaded source | Test P2 first; failover between variants; tell the owner plainly if the source is the problem |
-| 2 | Provider behaviour at the limit is unknown (evict, refuse, placeholder clip, flood limits, User-Agent rules, replay on reconnect) | XUI.one 1.5.13 is closed; all evidence is from XC_VM, which shares no code | Tests P3 to P5; always close before open; debounce; capped retries; one User-Agent |
+| 2 | Provider behaviour at the limit is unknown (evict, refuse, placeholder clip, flood limits, User-Agent rules, replay on reconnect) | XUI.one is closed; all evidence is from XC_VM, which shares no code | Tests P3 to P5; always close before open; debounce; capped retries; one User-Agent |
 | 3 | webOS 26 native TS relies on an undocumented transport and a single-source proxy result | lennylxx only; LG has shipped no fix as of 2026-12-15 | Relay and `PLEX` together; mpegts.js and copy-HLS rungs built; server-side switch |
 | 4 | The relay is more code than "small" | Splice layer 500 to 800 lines; VOD block cache; no project does either for our case | Start with `close` mode; fixtures before features; VOD after live is stable |
 | 5 | Developer Mode: the app can vanish | Removed after expiry, ten offline reboots, or sign-in on another TV; unexplained early loss reported; install and sign-in failures on webOS 26 | Daily renewal by two methods, daily install check, auto-reinstall, `app_missing` state |
@@ -436,7 +436,7 @@ P0, must ship:
 
 1. Playlist link pasted once into the Pi setup page. No typing on the TV. A QR code on the TV opens the phone page.
 2. TV app opens into the last channel, or into the pending command if one exists.
-3. Channel list by provider group with hidden groups, virtualised for 2,382 channels, served from the Pi's cached catalogue.
+3. Channel list by provider group with hidden groups, virtualised for a few thousand channels, served from the Pi's cached catalogue.
 4. One card per logical channel with its variants (RAW, UHD, FHD, HD, SD, HEVC, 50 FPS), a per-device preferred order, a per-channel pin, and sequential failover to the next variant.
 5. Zapping with Up and Down in the player, an over-video channel list with group switcher, and a last-channel toggle. Channel keys and digits only as optional accelerators.
 6. Search across live channels on the TV and the phone.
@@ -459,7 +459,7 @@ Not in version 1: multiview and previews, recording, catch-up, profiles, TMDB en
 
 ---
 
-## 10. One-time things only the owner can do
+## 10. One-time things only the household can do
 
 At the TV:
 
@@ -488,7 +488,7 @@ Only if chosen later: a TMDB account for an API key; the Apple Developer Program
 ## 11. Still not confirmed after all thirteen reports
 
 - The TV's model, webOS version and firmware. Almost every version-dependent line branches on it.
-- XUI.one 1.5.13 behaviour: limit enforcement, redirect tokens, slot release time, flood limits, blocked User-Agents, replay on reconnect, VOD range handling.
+- XUI.one behaviour: limit enforcement, redirect tokens, slot release time, flood limits, blocked User-Agents, replay on reconnect, VOD range handling.
 - What the RAW, UHD and HEVC channels contain (bitrate, codec, scan type, audio).
 - How any LG native player reacts to an in-band TS splice.
 - Native multi-hour stability on raw TS; `PLEX` on firmware after 43.21.96; live fMP4 HLS on webOS 26.

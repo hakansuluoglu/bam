@@ -100,7 +100,7 @@ Data: caniuse feature JSON (https://github.com/Fyrd/caniuse/tree/main/features-j
 Recommendation (my judgement, not a sourced fact):
 - Floor: webOS 4.x / Chromium 53. Below that (webOS 3.x, Chromium 38) there are no CSS variables and ES5 only; the only public measurement I found of a DOM screen on such a set shows 887 ms key-to-screen and freezes (section 2.3). Not reasonable.
 - The floor costs little if adopted on day one: flexbox with margins, fixed pixel/rem sizes, class-based focus styling, a legacy bundle. It costs a lot to retrofit.
-- First action tomorrow: read the TV's webOS version (TV Information screen, or log the User-Agent when the TV's browser opens any page on the Pi). If the TV is webOS 22+ (Chromium 87+), drop the legacy bundle and raise the CSS floor; if it is 24+ (Chromium 108+), most of 1.2 stops mattering.
+- First action: read the TV's webOS version (TV Information screen, or log the User-Agent when the TV's browser opens any page on the Pi). If the TV is webOS 22+ (Chromium 87+), drop the legacy bundle and raise the CSS floor; if it is 24+ (Chromium 108+), most of 1.2 stops mattering.
 
 ---
 
@@ -226,7 +226,7 @@ Library API facts are from the Norigin core 4.2.1 type definitions: https://unpk
 ### 4.1 Do not send the catalogue to the TV
 
 - Keep the catalogue on the Pi and page it: Samsung's guide says to use paging, return only needed fields, and notes a 200 KB JSON string becomes an object tree several times larger (2.2 source).
-- Recommendation: the Pi exposes category lists, windowed item ranges (`offset`/`limit`) and search; the client holds only the windows it has shown, in an LRU. 2,382 channels can be held as one compact array (id, name, logo id, group); the 31k VOD items should stay server-side.
+- Recommendation: the Pi exposes category lists, windowed item ranges (`offset`/`limit`) and search; the client holds only the windows it has shown, in an LRU. A few thousand channels can be held as one compact array (id, name, logo id, group); tens of thousands of VOD items should stay server-side.
 
 ### 4.2 Virtualisation that works with D-pad focus
 

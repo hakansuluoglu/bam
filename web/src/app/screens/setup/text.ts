@@ -68,7 +68,7 @@ export const text = {
     'Developer Mode kurulmuyor ya da giriş olmuyorsa televizyonun yazılımını güncelle ve önce LG geliştirici sitesinde bir kez giriş yap. Bunları bir kez yaparsın; gerisini sunucu halleder.',
   tvCodeHeading: 'Televizyondaki şifreyi yaz',
   hostLabel: 'Televizyonun adresi',
-  hostPlaceholder: 'örnek: 192.168.1.26',
+  hostPlaceholder: 'örnek: 192.168.1.20',
   codeLabel: 'Şifre',
   codePlaceholder: 'altı karakter',
   install: 'Kur',

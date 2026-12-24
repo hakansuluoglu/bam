@@ -186,7 +186,7 @@ Why: it works on every webOS version from 4.x to 26 regardless of firmware, uses
 
 **Shell app.** One IPK, a few files: `appinfo.json` (unique `title`, `disableBackHistoryAPI: true`, `handlesRelaunch: false`, `resolution: "1920x1080"`), icons, and an ES5 `index.html` that probes the Pi and then navigates to `http://PI:PORT/tv/` (shape A), showing a local retry screen if the Pi is unreachable. Keep the iframe + `postMessage` bridge (shape B, Jellyfin's pattern) as the fallback if Luna access is needed. The real app is served by the Pi over plain HTTP and updates without reinstalling.
 
-**One-time steps for the owner.**
+**One-time steps for the household.**
 1. On a phone or Mac: create an LG Developer account at https://webostv.developer.lge.com.
 2. On the TV: install "Developer Mode" from the LG content store.
 3. Open it, sign in with that account, switch "Dev Mode Status" on; the TV reboots.
@@ -208,7 +208,7 @@ Why: it works on every webOS version from 4.x to 26 regardless of firmware, uses
 
 ## Not confirmed
 
-- The owner's TV model, webOS version and firmware; every version-dependent statement above branches on this.
+- The TV's model, webOS version and firmware; every version-dependent statement above branches on this.
 - Whether `@webos-tools/cli` 3.2.6 actually runs on Raspberry Pi OS/Debian arm64 with Node 24 (metadata says it should; not executed).
 - Whether the `ResetDevModeSession.dev` endpoint reliably extends sessions in December 2026 (maintained tools use it; one 2022 report says it returned 200 without effect).
 - Whether `ares-launch com.palmdts.devmode -p extend=true` works on all webOS versions.
@@ -274,7 +274,7 @@ Adversarial check of the eleven load-bearing claims, done 2026-12-23 by a second
   - Issue #51 (2026-10-02): one report on macOS with CLI 3.2.6 (Node 26, also reproduced on Node 22) of "Callback was already called" from the connection probe; the reporter says `ares-device`, `ares-install` and `ares-launch` work after a one-line guard in `lib/base/novacom.js` (https://github.com/webos-tools/cli/issues/51). A single unanswered report, CPU architecture not stated, no Linux data. It is a reason to test the Mac too before assuming it works, and a reason to prefer the Pi as the one place that talks to the TV.
   - Issue #27 (2025-04-21): `ares-novacom --getkey` "Failed to get ssh private key" on webOS 24 (9.2.1); a commenter traced a related failure to an absolute key path being joined twice (https://github.com/webos-tools/cli/issues/27). Keep the key path relative.
   - Issue #54 (2026-12-17): request to drop Node 20; backlog (https://github.com/webos-tools/cli/issues/54).
-- Missed, and it makes owner step 5 feasible: `ares-novacom` has an undocumented `--passphrase` (`-pass`) option, so the key fetch can be scripted with no terminal prompt: `ares-novacom --device tv --getkey --passphrase ABC123`. The CLI logs the passphrase at info level (`bin/ares-novacom.js` in https://github.com/webos-tools/cli). LG's CLI guide does not document the flag.
+- Missed, and it makes household step 5 feasible: `ares-novacom` has an undocumented `--passphrase` (`-pass`) option, so the key fetch can be scripted with no terminal prompt: `ares-novacom --device tv --getkey --passphrase ABC123`. The CLI logs the passphrase at info level (`bin/ares-novacom.js` in https://github.com/webos-tools/cli). LG's CLI guide does not document the flag.
 - Missed fallback: `webosbrew/ares-cli-rs` (Rust, Apache-2.0), single native binaries with Linux aarch64 archives and arm64 `.deb` packages, implementing `ares-setup-device`, `ares-novacom`, `ares-package`, `ares-install`, `ares-launch`, `ares-shell`, `ares-push`/`ares-pull`, and sharing the device list file with the official CLI (https://github.com/webosbrew/ares-cli-rs). No `ares-inspect`. Latest release version and date not visible: UNCONFIRMED.
 - No report of anyone running the official CLI on a Raspberry Pi was found. It remains the first smoke test, with ares-cli-rs and plain `ssh -p 9922` as fallbacks.
 
@@ -328,7 +328,7 @@ Yes. Developer Mode plus a thin shell IPK plus Pi automation is still the right 
 1. Renewal: run both methods, not one with a fallback. Daily: call `ResetDevModeSession.dev`, then confirm with `CheckDevModeSession.dev` (server side). Whenever the TV is on: `ares-launch com.palmdts.devmode -p '{"extend":true}'`. Never judge success by the TV's on-screen counter.
 2. Shell: have the shell forward `window.launchParams` in the redirect URL, and have the hosted page pull the pending command on plain page load as well as on `webOSRelaunch` and `visibilitychange`. Evaluate `webOSUserScripts/userScript.js` as a lighter alternative to the iframe shell before committing to shape B.
 3. CLI: pin `@webos-tools/cli` >= 3.2.4 on the Pi; use `ares-novacom --getkey --passphrase`; keep the key path relative; have `webosbrew/ares-cli-rs` (arm64 `.deb`) ready if the SSH handshake fails (issue #32). One macOS report (issue #51) says 3.2.6 needs a local patch there, so make the Pi the default place for device work and treat the Mac as untested.
-4. Owner steps: add "if the Developer Mode app will not install or sign in, update the TV firmware and sign in on the LG developer website first" (threads 19563 and 28037). Add "never sign in to Developer Mode on a second TV with the same account".
+4. Household steps: add "if the Developer Mode app will not install or sign in, update the TV firmware and sign in on the LG developer website first" (threads 19563 and 28037). Add "never sign in to Developer Mode on a second TV with the same account".
 5. Security: keep the TV on current firmware and on the trusted LAN; do not freeze firmware for a root exploit while the 2026-10-12 pairing bypass is unpatched on old builds.
 6. Background: design as "media stopped at once, JS stopped after an unknown delay", and release the provider connection on hide.
 

@@ -36,7 +36,7 @@ export function tidyWord(input: string): string {
   const short = SHORT_WORDS.has(word)
   if (letters.length < 4 && !short) return word
   if (KEEP.has(word) || (!short && !VOWEL.test(word))) return word
-  // Each part of a hyphenated word is capitalised: D-SMART becomes D-Smart.
+  // Each part of a hyphenated word is capitalised: ANADOLU-HABER becomes Anadolu-Haber.
   const calm = word
     .split(/([-/&.])/)
     .map((part) => (part.length > 1 && (short || VOWEL.test(part)) ? part.charAt(0) + lower(part.slice(1)) : part))

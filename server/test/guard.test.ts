@@ -92,8 +92,8 @@ test('a page of another website can neither change things nor read them nor touc
     const own = `http://127.0.0.1:${t.bam.port}`
     assert.equal((await raw(t.bam, 'POST', '/api/settings', { ...json, origin: own }, '{"showHidden":false}')).status, 200)
     assert.equal((await raw(t.bam, 'POST', '/api/settings', json, '{"showHidden":false}')).status, 200)
-    assert.equal((await raw(t.bam, 'GET', '/api/status', { host: 'naber.local:8780' })).status, 200)
-    assert.equal((await raw(t.bam, 'GET', '/api/status', { host: 'naber' })).status, 200)
+    assert.equal((await raw(t.bam, 'GET', '/api/status', { host: 'evsunucu.local:8780' })).status, 200)
+    assert.equal((await raw(t.bam, 'GET', '/api/status', { host: 'evsunucu' })).status, 200)
     // The television app's reachability check comes from the app's own local page.
     assert.equal((await raw(t.bam, 'GET', '/ping.png', { origin: 'null', 'sec-fetch-site': 'cross-site' })).status, 200)
     // What the page was able to read is not offered to other sites either.

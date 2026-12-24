@@ -170,7 +170,7 @@ export class WebosInstaller {
     }
   }
 
-  /** Televisions on the same network as `likeHost` (an address such as 192.168.1.31). */
+  /** Televisions on the same network as `likeHost` (an address such as 192.168.1.10). */
   async scan(likeHost: string): Promise<Array<{ host: string; developerMode: boolean }>> {
     const m = /^(\d+\.\d+\.\d+)\.\d+$/.exec(likeHost)
     if (!m) return []
@@ -246,7 +246,7 @@ export class WebosInstaller {
     /** The stored key opened the set at its new address in the reach step. */
     let keyOpened = false
     await run('reach', async () => {
-      if (!/^[A-Za-z0-9.-]+$/.test(host)) throw 'Televizyonun adresi geçersiz görünüyor (örnek: 192.168.1.26).'
+      if (!/^[A-Za-z0-9.-]+$/.test(host)) throw 'Televizyonun adresi geçersiz görünüyor (örnek: 192.168.1.20).'
       if (!this.toolsAvailable) throw 'Bu sunucuda LG kurulum araçları yok. Sunucunun yeniden kurulması gerekiyor.'
       const probe = this.opt.probe ?? tcpOpen
       if (!(await probe(host, 9922, 3000))) {

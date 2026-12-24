@@ -1,5 +1,5 @@
 // The name ladder for category names (DESIGN.md 3: a name never changes its box; take the first
-// width step that fits). The server's group names run to "2026 Amazon Prime dizileri", wider than
+// width step that fits). The server's group names run to "2026 yeni yerli dizi tekrarları", wider than
 // the category plate and the band at full width. Measured once per name with canvas, cached.
 
 /** Fonts as the TV build names its width families (no font-stretch on Chromium 53). */

@@ -35,7 +35,7 @@ export interface BamOptions {
   /** Never fetch pictures from outside (the demo server). */
   picturesFromCacheOnly?: boolean
   ffmpeg?: string
-  /** How devices at home reach this server, e.g. `http://192.168.1.31:8780`; packed into the television app. */
+  /** How devices at home reach this server, e.g. `http://192.168.1.10:8780`; packed into the television app. */
   addresses?: string[]
   /** Extra host names this server may be asked for, besides addresses on the home network. */
   allowedHosts?: string[]
