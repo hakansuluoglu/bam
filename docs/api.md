@@ -467,6 +467,20 @@ person wins, and an automatic retry never does.** The server enforces it; a scre
    fetched within 6 s; the television asks once more after that). Apart from those refusals the
    server decides none of this; the television's player does it.
 
+   Known limits of rule 6, measured and left as they are. In each the television shows the state
+   of rule 3 although nobody watches, and stays there until something is started on it again:
+   * two starts inside one cut: the first play's own request, when the server still has it open,
+     counts as another screen's (or the television joins the first version, not the chosen one);
+   * on the other channel let go of, an offline screen's last report or an unused packager there
+     makes the television count its own open request as another screen's, against the sentence
+     above;
+   * the 7 s wait runs from the first sighting and does not start again after the television was
+     hidden: a phone that fetched within 6 s before it is shown again counts as surely there;
+   * a phone that hands its channel over with `"handover": true` plays on until the television
+     shows a picture, so when the television's move to a version it can play gets no answer (its
+     network dropped just then), the phone still counts as surely there: the television says the
+     phone has the channel, and the phone keeps it.
+
 A stream address without `s` works (for VLC and the like) while the connection is free or the
 same stream is already running, and never pushes another stream out (409 instead). A player that
 should be able to take the connection sends a token like everybody else.
