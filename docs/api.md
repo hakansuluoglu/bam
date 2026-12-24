@@ -219,24 +219,35 @@ person wins, and an automatic retry never does.** The server enforces it; a scre
    must come back like the token of rule 5: with the same token, and only into a free connection or
    onto its channel on the version another screen is on (through the channel's address, asking for
    that version first, so that the server joins it instead of moving the channel). While another
-   screen plays something else, or a version of this channel this screen cannot play, show the state
-   of rule 3; while another stream is still held with nobody watching it, wait and ask again. What
-   this screen let go of itself does not count, and neither does a version of its channel nobody is
-   on now: the start then asks for what it asked for. Another screen is on a version when a phone
-   fetched it from the packager within the last 6 s (as in rule 2), when a player other than the
-   server's own packager watches it, or when a screen that is online reports that very version (or
-   no version) as loading, playing, buffering or paused. A packager unused for longer, the last report
-   of a screen that is offline (a closed page and a locked phone look the same), or a report naming
-   another version is nobody, and never keeps the start away. `GET /api/relay/status` counts viewers
-   without saying whose they are, and this screen's own request may still be open at the server after
-   the cut: so on the very version this screen let go of, and on a version this start was given and
-   walked away from (it showed no picture of it), a viewer does not count; a packager or a report there
-   still does. Where the start walked away, the server knows its token and refuses the next version's
-   own address while anybody else watches (rule 2): another screen there ends the start as it would
-   without a cut, refused twice, the television says it cannot play the channel, and that screen keeps
-   it. On the version let go of, a player with neither a packager nor a report (VLC and the like)
-   cannot be told from this screen and is pushed out by the start's own request. Apart from that
-   refusal the server decides none of this; the television's player does it.
+   screen plays something else, or is surely on a version of this channel this screen cannot play,
+   show the state of rule 3; while another stream is still held with nobody watching it, wait and ask
+   again. What this screen let go of itself does not count, and neither does a version of its channel
+   nobody is on now: the start then asks for what it asked for. Another screen is **surely** on a
+   version when a player other than the server's own packager watches it, or when a screen that is
+   online reports this channel as loading, playing, buffering or paused and names that very version,
+   no version, or any version while the packager runs on this one (a phone the server gave another
+   version than the one it asked for keeps naming the one it asked for). It **may** be on it when the
+   only sign is the packager, fetched by a phone within the last 6 s (as in rule 2): that phone may be
+   watching or may have stopped a moment ago, as one does after handing the channel to the
+   television. On a version this screen cannot play, such a start then waits until 6 s more have
+   passed since it first saw this (7 s) and asks again; a packager still fetched from then has a phone
+   behind it (show the state of rule 3), an idle one is nobody. A packager unused for longer, the last
+   report of a screen that is offline (a closed page and a locked phone look the same), or a report
+   naming another version while no packager runs on this one is nobody, and never keeps the start
+   away. `GET /api/relay/status` counts viewers without saying whose they are, and this screen's own
+   request may still be open at the server after the cut: so on the very version this screen let go
+   of, and on a version this start was given and walked away from (it showed no picture of it), a
+   viewer does not count; a packager or a report there still does. Where the start walked away, the
+   server knows its token and refuses the next version's own address while anybody else watches
+   (rule 2): another screen there ends the start as it would without a cut, refused twice, the
+   television says it cannot play the channel, and that screen keeps it. On the version let go of, a
+   player with neither a packager nor a report (VLC and the like) cannot be told from this screen and
+   is pushed out by the start's own request. A play the server has seen, shown again after the
+   television was hidden, joins whichever version of its channel runs when it can play it; a version
+   it cannot play keeps it away (the state of rule 3) only while another screen is surely on it, and
+   otherwise it asks for its own version and the server answers as in rule 2 (refused while a phone
+   fetched within 6 s; the television asks once more after that). Apart from those refusals the
+   server decides none of this; the television's player does it.
 
 A stream address without `s` works (for VLC and the like) while the connection is free or the
 same stream is already running, and never pushes another stream out (409 instead). A player that

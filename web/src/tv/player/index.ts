@@ -157,6 +157,13 @@ interface Play {
   deliberate: boolean
   /** A request of this start got no answer before any picture: it asks again only through `rejoin`. */
   cutOff: boolean
+  /**
+   * When `rejoin` first found the version of this channel the server runs to be one this set cannot
+   * play, with nothing on it but a packager a phone fetched from within the phone window (a phone
+   * that may have stopped just now); 0 when not. The asking waits until a full window has passed
+   * since; a packager still fresh then has a phone on it.
+   */
+  quietSince: number
 }
 
 /** The television's player: the shared contract, and what only the television's shell calls. */
@@ -348,7 +355,7 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
       engine: choice.engine, reason: choice.reason, retries: 0, reloads: 0, everPlayed: false, shownOnce: false, firstFrameAt: 0,
       earlyNativeFails: 0, coldNativeFails: 0, failing: false, streamEnded: false,
       resumeAt: live ? 0 : item.position || 0, lastPosition: live ? 0 : item.position || 0, duration: 0,
-      userPaused: false, pauseKicked: false, deliberate: true, cutOff: false,
+      userPaused: false, pauseKicked: false, deliberate: true, cutOff: false, quietSince: 0,
     }
     play = p
     set({
@@ -718,13 +725,16 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
    * The way back for a start the server may never have seen (`cutOff`), the way the server lets back
    * the token of a stream that ended by itself (docs/api.md, rules 5 and 6): only into a free
    * connection, or onto its channel on the version another screen is on, which it joins. Another
-   * screen on air with something else, or on a version of this channel this set cannot play, means
-   * taken. Another channel still held with nobody watching (kept open after its last viewer, a phone
-   * gone quiet, warmed by the voice assistant) is waited out, since its viewer may be coming back to
-   * it; the screen keeps what it shows meanwhile. A version of this channel nobody is on now is not:
-   * the start asks for its own (`comeback` says what counts as on it; what only may be somebody, such
-   * as a quiet packager or an offline screen's report, never ends in taken). No answer is one more
-   * unanswered try.
+   * screen on air with something else, or surely on a version of this channel this set cannot play,
+   * means taken. Another channel still held with nobody watching (kept open after its last viewer, a
+   * phone gone quiet, warmed by the voice assistant) is waited out, since its viewer may be coming
+   * back to it; the screen keeps what it shows meanwhile. A version of this channel nobody is on now
+   * is not: the start asks for its own. On a version this set cannot play, a packager a phone fetched
+   * from within the phone window and nothing else may be a phone that stopped a moment ago (one that
+   * handed the channel over): the asking waits until a full window has passed since this start first
+   * found it so, and asks again; still fresh then, a phone is on it. `comeback` says what counts as
+   * on a version; what only may be somebody (a quiet packager, an offline screen's report, a viewer
+   * that may be this screen's own) never ends in taken. No answer is one more unanswered try.
    */
   const rejoin = (p: Play) => {
     if (play !== p) return
@@ -734,12 +744,12 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
     rejoinId += 1
     const ask = rejoinId
     const current = () => play === p && epoch === mine && ask === rejoinId
-    comeback(p, current, (lingering, join) => {
-      if (lingering) {
+    comeback(p, current, (wait, join) => {
+      if (wait > 0) {
         retryTimer = setTimeout(() => {
           retryTimer = null
           rejoin(p)
-        }, LINGER_CHECK_MS)
+        }, wait)
         return
       }
       // The stream is asked for only when the screen is seen (a set runs no script while hidden).
@@ -756,6 +766,7 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
       p.unanswered = 0
       p.delivered = null
       p.refusedOnce = false
+      p.quietSince = 0
       // What this check found: the version another screen is on, or (none) what the start asked for.
       if (join !== null) joinVersion(p, join)
       else {
@@ -1206,16 +1217,20 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
       rejoin(p)
       return
     }
-    comeback(p, () => suspended === p && !play, (_lingering, join) => go(join), (by) => restore({ state: 'taken', takenBy: by }),
+    // The server knows this token: it decides itself about a channel still held, and refuses a version's
+    // own address while a phone fetched within the phone window (retryLiveStart asks once more after it).
+    comeback(p, () => suspended === p && !play, (_wait, join) => go(join), (by) => restore({ state: 'taken', takenBy: by }),
       // The server cannot be reached: start anyway; the watchdog keeps trying until it is back.
       () => go(null))
   }
 
   /**
-   * Whether `p` may come back by itself (shown again, the server back): `free(lingering, join)` when
-   * nobody else has the connection, `held(by)` when someone does, `unreachable()` when the server does
-   * not say; nothing once `current()` is false. `lingering`: another channel is still held although
-   * nobody watches it; the server decides about a token it knows, one it may not know waits it out.
+   * Whether `p` may come back by itself (shown again, the server back): `free(wait, join)` when nobody
+   * else has the connection, `held(by)` when someone does, `unreachable()` when the server does not
+   * say; nothing once `current()` is false. `wait` (ms, 0 for none): ask again that much later instead
+   * of coming back now; the server decides about a token it knows, so only `rejoin` waits. It waits out
+   * another channel still held although nobody watches it, and, on a version of this channel this set
+   * cannot play, a packager fresh from a phone that may have stopped a moment ago (see below).
    * `join`: the version of this channel another screen runs, which the caller asks for first when it
    * attaches; null: the one this play asks for.
    * The relay's `holding` alone cannot tell: it also lists channels the server keeps warm with
@@ -1229,21 +1244,34 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
    * whatever version, is no reason to stay away: the server lets this token join the version that
    * runs (docs/api.md, rule 5). The channel's address then asks for that version first, so that even
    * a token the server no longer knows, or never saw, joins it instead of moving the channel. Only a
-   * version this set showed no picture of keeps it away: joining that would reload for ever. One it
-   * never tried is judged as at a start until it shows a picture. For a start the server may not have
-   * seen, a version of this channel counts only while another screen is on it now: a phone fetched
-   * from its packager within the phone window, it has a viewer besides the server's packager, or an
-   * online screen's report names that very version. One nobody is on (what this screen let go of or
-   * walked away from, what another screen left, what only a quiet packager, an offline screen's report
-   * or a report of another version points to) is neither joined nor a reason to stay away, and the
-   * start asks for what it asked for. On the version this screen let go of, and on those this start
-   * walked away from, a viewer may be this screen's own request, still open at the server after a cut,
-   * and the relay cannot tell whose it is: there only a packager or a report counts. Where this start
-   * walked away the server knows its token and refuses the next version while anybody else watches
-   * (another screen there ends this start as without a cut: this set cannot play the channel); on the
-   * one let go of a player with neither (VLC) is pushed out.
+   * version this set showed no picture of, with another screen surely on it, keeps it away: joining
+   * that would reload for ever. One it never tried is judged as at a start until it shows a picture.
+   * How sure it is that another screen is on a version (`onIt`):
+   *   sure:  a viewer besides the server's packager that cannot be this screen's own request, or a
+   *          screen that is online and reports this channel in a state that may hold it, naming that
+   *          very version or none, or with a packager on that version (the server gave its phone
+   *          another version than the one it asked for, which its report keeps naming);
+   *   fresh: only a packager a phone fetched from within the phone window (docs/api.md, rule 2): a
+   *          phone that watches, or one that stopped a moment ago (handed the channel over);
+   *   none:  anything else, such as a packager quiet for longer (its phone stopped or sleeps), the
+   *          report of a screen that is offline (closed or locked: the two look the same), a report
+   *          naming another version with no packager there, or a viewer that may be this screen's own.
+   * A version this set cannot play keeps the start away only when another screen is surely on it. With
+   * only a fresh packager, a start the server knows comes back and the server decides (it refuses a
+   * version's own address while that phone counts, and `retryLiveStart` asks once more after the
+   * window); `rejoin` asks again once a full window has passed since this start first found it so,
+   * and a packager still fresh then counts as sure. With nobody on it, it is not joined either.
+   * For a start the server may not have seen, a version of this channel counts at all only while
+   * another screen is on it now, sure or fresh: one nobody is on (what this screen let go of or walked
+   * away from, what another screen left) is neither joined nor a reason to stay away, and the start
+   * asks for what it asked for. On the version this screen let go of, and on those this start walked
+   * away from, a viewer may be this screen's own request, still open at the server after a cut, and
+   * the relay counts viewers without saying whose they are: there only a packager or a report counts.
+   * Where this start walked away the server knows its token and refuses the next version while
+   * anybody else watches (another screen there ends this start as without a cut: this set cannot play
+   * the channel); on the one let go of a player with neither (VLC) is pushed out.
    */
-  const comeback = (p: Play, current: () => boolean, free: (lingering: boolean, join: number | null) => void, held: (by: StreamRef | null) => void, unreachable: () => void) => {
+  const comeback = (p: Play, current: () => boolean, free: (wait: number, join: number | null) => void, held: (by: StreamRef | null) => void, unreachable: () => void) => {
     Promise.all([api.streamCheck(p.token), api.relayStatus().then((status) => status, () => null)]).then(
       ([check, status]) => {
         if (!current()) return
@@ -1257,7 +1285,7 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
         const state = session.state.get()
         const me = state.device ? state.device.id : null
         // A start the server may not have seen: what this screen let go of just before (another channel;
-        // this channel's own versions are judged by `someoneOn` below) is its own, not another screen's
+        // this channel's own versions are judged by `onIt` below) is its own, not another screen's
         // (still held after its last request, or still counted as watched while the server has not yet
         // seen a cut-off request end), unless another screen came to it: a packager on it (a television
         // never uses one), or another screen's report naming it with a state that may hold it (a phone
@@ -1286,24 +1314,26 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
           : null
         const mayBeOwn = (key: string) => key === ownVersion || !!p.walkedFrom[Number(key)]
         const packagerOn = (key: string) => packagers.some((h) => String(h.entryId) === key)
-        // Another screen is on this version of the channel now: a phone fetched from its packager within
-        // the phone window (docs/api.md, rule 2), a viewer that is neither the server's packager nor maybe
-        // this screen's own, or the report of a screen that is online naming this very version (or none)
-        // in a state that may hold it. Not counted: a packager quiet for longer (its phone stopped or
-        // sleeps), the report of a screen that is offline (closed or locked: the two look the same), a
-        // report naming another version. Those alone never keep this start away; it asks for its own.
-        const someoneOn = (key: string) => (packagerOn(key) && !idlePackager(key)) ||
-          (!!status && !mayBeOwn(key) && status.live.some((s) => s.key === key && s.state !== 'closed' && s.viewers - (packagerOn(key) ? 1 : 0) > 0)) ||
-          state.devices.some((d) => {
-            const item = d.state ? d.state.item : null
-            return d.id !== me && d.online && !!item && !!d.state && d.state.status !== 'idle' && d.state.status !== 'error' && same(item.kind, item.id) &&
-              (item.variantId === undefined || String(item.variantId) === key)
+        // Screens that are online and report this channel in a state that may hold it.
+        const reporting = state.devices.filter((d) => {
+          const item = d.state ? d.state.item : null
+          return d.id !== me && d.online && !!item && !!d.state && d.state.status !== 'idle' && d.state.status !== 'error' && same(item.kind, item.id)
+        })
+        // How sure it is that another screen is on this version of the channel now (the docstring above).
+        const onIt = (key: string): 'sure' | 'fresh' | '' => {
+          const viewer = !!status && !mayBeOwn(key) && status.live.some((s) => s.key === key && s.state !== 'closed' && s.viewers - (packagerOn(key) ? 1 : 0) > 0)
+          const reported = reporting.some((d) => {
+            const named = d.state && d.state.item ? d.state.item.variantId : undefined
+            return named === undefined || String(named) === key || packagerOn(key)
           })
+          if (viewer || reported) return 'sure'
+          return packagerOn(key) && !idlePackager(key) ? 'fresh' : ''
+        }
         // The version of this channel the server runs now, when it runs one. For a start the server may not
         // have seen, only one another screen is on: a version nobody is on (the one this screen let go of or
         // walked away from, one another screen left) is no reason to join it or to stay away from it.
         const running = p.live
-          ? check.holding.filter((h) => same(h.kind, h.id) && typeof h.entryId === 'number' && (!p.cutOff || someoneOn(String(h.entryId))))[0] || null
+          ? check.holding.filter((h) => same(h.kind, h.id) && typeof h.entryId === 'number' && (!p.cutOff || onIt(String(h.entryId)) !== ''))[0] || null
           : null
         const others = check.holding.filter((h) => !same(h.kind, h.id) && !own(h.kind, h.id))
         const watched = status
@@ -1320,10 +1350,26 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
         // joined at an earlier one may be gone.
         const entry = p.entry !== null ? p.entry : p.prefer !== null && !p.cutOff ? p.prefer : p.asked.variantId
         const joined = running && running.entryId !== undefined && running.entryId !== entry ? running.entryId : null
-        const cannot = joined !== null && (!!badVersions[joined] || !!p.skip[joined])
+        const bad = joined !== null && (!!badVersions[joined] || !!p.skip[joined])
+        // On a version this set cannot play: who is on it, and whether that keeps the start away now.
+        const grade = bad && joined !== null ? onIt(String(joined)) : ''
+        let cannot = grade === 'sure'
+        if (!cannot && grade === 'fresh' && p.cutOff) {
+          // Perhaps a phone that stopped a moment ago: ask again once a full window has passed since
+          // this start first found it so; a packager still fresh then has a phone behind it.
+          const now = Date.now()
+          if (!p.quietSince) p.quietSince = now
+          cannot = now - p.quietSince >= REFUSED_AGAIN_MS
+          if (!cannot && !check.taken && !watched.length && !elsewhere && !film) {
+            free(p.quietSince + REFUSED_AGAIN_MS - now, null)
+            return
+          }
+        }
         if (!check.taken && !watched.length && !elsewhere && !film && !cannot) {
-          // The caller joins it right before it attaches, not when it waits instead.
-          free(others.length > 0, joined)
+          // The caller joins it right before it attaches, not when it waits instead. A version this set
+          // cannot play is never joined: nobody (or, for a start the server knows, perhaps a phone that
+          // just stopped, which the server judges) is on it, and the start asks for its own.
+          free(others.length > 0 ? LINGER_CHECK_MS : 0, bad ? null : joined)
           return
         }
         let by: StreamRef | null = null
