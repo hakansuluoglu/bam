@@ -46,7 +46,7 @@ try {
       ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
       : undefined,
   })
-  // The demo's picture proxy would fetch from the catalogue's real picture hosts.
+  // A demo started with PICTURES=1 and a DEMO_CATALOG file would fetch from that catalogue's picture hosts.
   await guardPictures(context)
   const page = await context.newPage()
   const errors = []

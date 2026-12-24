@@ -99,10 +99,10 @@ export async function installFloor(context) {
 }
 
 /**
- * Pictures never reach the server from a script. The demo's /img proxy fetches any picture it has
- * not cached from the catalogue's real picture hosts, which a script must never cause; the page
- * answers a 404 with its typographic stand-in by design. Installed on the context before any page
- * of it loads.
+ * Pictures never reach the server from a script. The made-up demo catalogue names no picture, and the
+ * demo serves only cached ones, but a demo started with PICTURES=1 and a DEMO_CATALOG file would fetch
+ * from that catalogue's picture hosts, which a script must never cause; the page answers a 404 with
+ * its typographic stand-in by design. Installed on the context before any page of it loads.
  */
 export async function guardPictures(context) {
   await context.route(

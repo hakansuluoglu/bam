@@ -70,7 +70,7 @@ pages: a television page and a phone and desktop page.
 
 ## Try it with the demo
 
-The demo is the whole server running against a stand-in provider with a made-up catalogue (330
+The demo is the whole server running against a stand-in provider with a made-up catalogue (339
 channels, 96 films, 40 series). Channels show a moving test picture, and every film is the same
 two-minute test film. No real provider is contacted. Run from the repository root:
 
@@ -82,11 +82,21 @@ cd ../server
 npm run demo
 ```
 
-Then open http://localhost:8790 for the phone and desktop page, and http://localhost:8790/tv for the
-television page. The first start is slower (11 s on the machine this README was written on) while
-ffmpeg makes the test film; later starts reuse it from `server/dev/.cache/`, which git ignores. A
-desktop window 1100 px or wider shows the television stage; narrow the window, or use
-`/?layout=phone`, for the phone layout.
+Then open http://localhost:8790 for the phone and desktop page, and
+http://localhost:8790/tv?shell=test for the television page. `shell=test` makes the page count as
+the television, as it does when LG's app opens it, so it is the screen that the phone's remote
+(Kumanda) and `POST /api/play` with `"device":"tv"` control. Plain `/tv` in a desktop browser counts
+as a computer ("Bilgisayar"): a play request for the television then plays nothing and answers that
+it will start when the Bam app opens.
+
+The first start is slower (11 s on the machine this README was written on) while ffmpeg makes the
+test film; later starts reuse it from `server/dev/.cache/`, which git ignores. A desktop window
+1100 px or wider shows the television stage; narrow the window, or use `/?layout=phone`, for the
+phone layout.
+
+Half of the demo films are marked as MKV files, to show the television-only path: on a computer or
+a phone they say "Bu film yalnızca televizyonda açılır" (this film opens only on the television).
+Pick another film there, or play it on the television page.
 
 | Setting | Effect |
 |---|---|
@@ -224,9 +234,24 @@ Use a VPN into your home network, such as a tailnet. Never forward port 8780 on 
 
 The server needs LG's `ares-*` tools for this. The Docker image has them. For a plain Node install,
 put `@webos-tools/cli` on the PATH or point `WEBOS_TOOLS` at it. Without them the setup page says
-the server cannot install. `tv/webos/build.sh` packs the app by hand, if you want to install it
-yourself with LG's tools. Neither the install nor the manual packing was run while this README was
+the server cannot install. Neither the install nor a real packing was run while this README was
 written.
+
+To pack the app by hand and install it yourself with LG's tools:
+
+```
+tv/webos/build.sh http://192.168.1.10:8780
+```
+
+- Give the server's address (an example here), or several; the app tries them in order. With no
+  address the script stops with a usage line.
+- The address goes into `build/server.js`. The package lands in
+  `tv/webos/out/tv.bam.app_0.1.0_all.ipk` (the version comes from `tv/webos/shell/appinfo.json`).
+- The script fetches LG's packer with `npx` (`@webos-tools/cli@3.2.6`) unless `ARES_PACKAGE` names an
+  `ares-package` command you already have.
+- Installing the `.ipk` is up to LG's CLI: register the set with `ares-setup-device`, then
+  `ares-install`. See LG's CLI guide: https://webostv.developer.lge.com/develop/tools/cli-dev-guide.
+  This route was checked only with a stand-in for `ares-package`.
 
 LG turns Developer Mode off when the session runs out, after some firmware updates, or when the same
 LG account turns it on at another set, and the app goes with it. Bam then reports the app as gone,
@@ -242,6 +267,7 @@ supported.
 curl -s -X POST http://localhost:8790/api/play -H 'content-type: application/json' -d '{"query":"trt 1","device":"tv"}'
 ```
 
+On the demo, keep http://localhost:8790/tv?shell=test open: that page is the television there.
 The query is what the person said, unchanged. Every answer carries `say`, a ready Turkish sentence
 to speak. The flags `delivered`, `launched` and `needsLaunch` say whether the television had the app
 open, whether the server started it, or whether someone has to switch the set on. A 409 asks which
@@ -280,7 +306,7 @@ A few words you will meet in the code and the docs:
 | Tamam, Geri | OK, Back (remote keys) |
 | kurulum | setup |
 | sürüm | version (of a channel) |
-| kadran, bant, fildişi, mürekkep, satır, sis, kehribar | the colour tokens of `web/DESIGN.md` section 2: background, the focus band, the plate, text on the plate, row text, secondary text, the on-air lamp |
+| kadran, bant, fildisi, murekkep, satir, sis, kehribar | the colour tokens of `web/DESIGN.md` section 2 and `web/src/shared/tokens.css` (`--kadran` ...), spelled without Turkish letters (fildişi, mürekkep, satır): background, the focus band, the plate, text on the plate, row text, secondary text, the on-air lamp |
 
 ## Project layout
 
@@ -337,8 +363,9 @@ Third-party parts:
   (`web/src/shared/fonts/OFL.txt`).
 - The packages in `web/package.json` are installed by `npm ci`, not kept here. The ones the pages
   use are bundled only into the built `web/dist`, which is not committed: React, the spatial
-  navigation packages, `@tanstack/react-virtual` and `qrcode-generator` are under MIT, and hls.js and
-  mpegts.js under Apache-2.0.
+  navigation packages, `@tanstack/react-virtual`, `qrcode-generator` and core-js (the television
+  build's polyfills, through `@vitejs/plugin-legacy`) are under MIT, and hls.js and mpegts.js under
+  Apache-2.0.
 - LG's `@webos-tools/cli` is fetched from npm by the Docker build and by `tv/webos/build.sh`; it is
   not part of this repository.
 

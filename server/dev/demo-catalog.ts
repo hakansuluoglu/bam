@@ -70,7 +70,7 @@ export function demoCatalog(): FakeCatalog {
   return {
     groups: [
       ...[...groupIds].map(([name, id]) => ({ id, kind: 'live', name })),
-      { id: 'f1', kind: 'movie', name: 'YERLİ FİLMLER' }, { id: 'f2', kind: 'movie', name: 'YENİ EKLENENLER' },
+      { id: 'f1', kind: 'movie', name: 'YERLİ FİLMLER' }, { id: 'f2', kind: 'movie', name: 'KLASİKLER' },
       { id: 's1', kind: 'series', name: 'YERLİ DİZİLER' },
     ],
     live: live.map((e) => ({ id: e.id, name: e.name, groupId: groupIds.get(e.group)!, logo: '', epgId: e.group === guided ? e.name : null })),

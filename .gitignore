@@ -8,7 +8,7 @@ data/
 .DS_Store
 test-results/
 
-# demo server cache (real catalog copy, generated film, pictures)
+# demo server cache (generated test film, data folders; a private DEMO_CATALOG file if you keep one here)
 server/dev/.cache/
 
 # television app build output
