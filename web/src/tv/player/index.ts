@@ -1119,21 +1119,29 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
         const entry = p.entry !== null ? p.entry : p.asked.variantId
         const joins = (kind: string, id: string, entryId: number | undefined) =>
           kind === p.item.kind && String(id) === String(p.item.id) && (!p.live || entryId === undefined || entryId === entry)
-        // A start the server may not have seen: what this screen let go of just before is its own,
-        // not another screen's (still held after its last request, or still counted as watched while
-        // the server has not yet seen a cut-off request end). Another screen on it says so in its report.
-        const own = (kind: string, id: string) => p.cutOff && !!released && released.kind === kind && String(released.id) === String(id)
-        const others = check.holding.filter((h) => !joins(h.kind, h.id, h.entryId) && !own(h.kind, h.id))
-        const ownKeys = check.holding.filter((h) => own(h.kind, h.id)).map((h) => String(h.entryId))
         // A packager nobody fetched from lately has no phone behind it; it lingers for 30 s.
         const packagers = status ? (status.hls as Array<{ entryId?: number; idleSeconds?: number }>) : []
         const idlePackager = (key: string) => packagers.some((h) => String(h.entryId) === key && (h.idleSeconds || 0) >= HLS_IDLE_S)
+        const state = session.state.get()
+        const me = state.device ? state.device.id : null
+        // A start the server may not have seen: what this screen let go of just before is its own,
+        // not another screen's (still held after its last request, or still counted as watched while
+        // the server has not yet seen a cut-off request end), unless another screen came to it: a
+        // packager on it (a television never uses one), or another screen's report naming it.
+        const releasedKeys = released && p.cutOff
+          ? check.holding.filter((h) => !!released && h.kind === released.kind && String(h.id) === String(released.id)).map((h) => String(h.entryId))
+          : []
+        const reached = !!released && (packagers.some((h) => releasedKeys.indexOf(String(h.entryId)) >= 0) || state.devices.some((d) => {
+          const item = d.state ? d.state.item : null
+          return d.id !== me && !!item && !!released && !!d.state && d.state.status !== 'idle' && item.kind === released.kind && String(item.id) === String(released.id)
+        }))
+        const ownKeys = reached ? [] : releasedKeys
+        const own = (kind: string, id: string) => !reached && !!released && p.cutOff && released.kind === kind && String(released.id) === String(id)
+        const others = check.holding.filter((h) => !joins(h.kind, h.id, h.entryId) && !own(h.kind, h.id))
         const watched = status
           ? status.live.filter((s) => s.viewers > 0 && s.state !== 'closed' && !(p.live && s.key === String(entry)) && !(s.viewers === 1 && idlePackager(s.key)) &&
             ownKeys.indexOf(s.key) < 0)
           : []
-        const state = session.state.get()
-        const me = state.device ? state.device.id : null
         const elsewhere = state.devices.filter((d) => {
           const item = d.state ? d.state.item : null
           return d.id !== me && d.online && !!item && !!d.state && onAirStatus(d.state.status) && !joins(item.kind, item.id, item.variantId)
