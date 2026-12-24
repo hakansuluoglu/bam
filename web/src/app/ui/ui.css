@@ -153,6 +153,10 @@
 /* A section head (19 / 24, 800): 22 above, 8 below. */
 .ui-head { margin: 22px 0 8px; font-size: 19px; line-height: 24px; font-weight: 800; color: var(--fildisi); }
 .ui-head--first { margin-top: 4px; }
+.ui-head-line { display: flex; align-items: baseline; justify-content: space-between; margin: 22px 0 8px; }
+.ui-head-line--first { margin-top: 4px; }
+.ui-head-line .ui-head { margin: 0; }
+.ui-head-aside { flex: none; margin-left: 12px; font-size: 15px; line-height: 20px; font-weight: 500; color: var(--sis); }
 .ui-note { padding: 14px 0; font-size: 15px; line-height: 22px; font-weight: 500; color: var(--sis); }
 
 .ui-row { border-bottom: 1px solid var(--bant); }
@@ -308,7 +312,10 @@
 .ui-sheet-wrap--shown .ui-sheet-scrim { opacity: 1; }
 .ui-sheet-wrap--shown .ui-sheet { transform: translate(-50%, 0); transition: transform 160ms var(--ease-out); }
 .ui-sheet-head { display: flex; align-items: center; height: 64px; border-bottom: 1px solid var(--bant); }
-.ui-sheet-title { flex: 1 1 auto; min-width: 0; font-size: 22px; line-height: 28px; font-weight: 800; font-stretch: semi-expanded; letter-spacing: -.012em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-sheet-title { flex: 1 1 auto; min-width: 0; font-size: 22px; line-height: 28px; font-weight: 800; font-stretch: semi-expanded; letter-spacing: -.012em; white-space: nowrap; overflow: hidden; }
+/* The ladder: condensed, then condensed on two lines (56 in the 64 head) rather than cut. */
+.ui-sheet-title--1, .ui-sheet-title--2 { font-stretch: condensed; letter-spacing: 0; }
+.ui-sheet-title--2 { white-space: normal; max-height: 56px; }
 .ui-sheet-close { flex: none; height: 44px; padding: 0 4px 0 16px; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--fildisi); }
 /* A choice row of a sheet (SPEC 6.3): at least 72 high, label 18 / 23 700, sub 15 / 20 sis. */
 .ui-pick { display: flex; align-items: center; width: 100%; min-height: 72px; border-bottom: 1px solid var(--bant); text-align: left; }
@@ -319,6 +326,13 @@
 .ui-pick .ui-ver-facts { color: var(--sis); }
 .ui-pick-go { display: flex; flex: none; margin-right: 6px; color: var(--sis); }
 .ui-pick-on { display: inline-flex; align-items: center; flex: none; margin-right: 6px; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--fildisi); }
+/* A channel in "Kanal seç" (SPEC 4.7): name 18 / 23 700, sub 15 / 20 sis, its two buttons 10 below. */
+.ui-chpick { padding: 12px 0; border-bottom: 1px solid var(--bant); }
+.ui-chpick-name { display: block; font-size: 18px; line-height: 23px; font-weight: 700; color: var(--fildisi); }
+.ui-chpick-sub { display: block; font-size: 15px; line-height: 20px; font-weight: 500; color: var(--sis); }
+.ui-chpick-acts { margin-top: 10px; }
+.ui-sheet-end { padding: 14px 0 6px; font-size: 15px; line-height: 21px; font-weight: 500; color: var(--sis); }
+.ui-sheet-more { margin: 12px 0 8px; }
 /* A sentence in a sheet (15 / 22, satir; the name in it fildisi 700), and its buttons on a line. */
 .ui-sheet-say { padding: 14px 0 8px; font-size: 15px; line-height: 22px; font-weight: 500; color: var(--satir); }
 .ui-sheet-say b { color: var(--fildisi); font-weight: 700; }

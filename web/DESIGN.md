@@ -645,8 +645,8 @@ Sentence case. `{}` marks a value. `[ ]` marks a key cap (6.10); the brackets ar
 | Strip where line | Telefonda açık / Televizyonda açık / Duraklatıldı / TV'ye geçiyor / Buffer doluyor / Yeniden bağlanıyor / Küçük pencerede |
 | Strip, failed | Bu kanal şu an / açılmıyor |
 | Strip `aria-label` | Görüntüyü büyüt (on air here) / Kumandayı aç (elsewhere) / Durdur / Önceki kanal / Sonraki kanal |
-| Rule sentences | removed. The question sheet: "Tek bağlantımız var. Telefonda açarsan televizyondaki {maç} kapanır." |
-| Question sheet choices | Telefonda aç, "{kanal}, televizyon kapanır" / Televizyonda aç, "Televizyonda {kanal} açılır" / Vazgeç |
+| Rule sentences | removed. The question sheet: "Tek bağlantımız var. Telefonda açarsan televizyondaki {maç} kapanır." (another phone: "telefondaki"; a named screen: "{ad} ekranındaki") |
+| Question sheet choices | Telefonda aç, "{kanal}, televizyon kapanır" (another screen: "{kanal}, {yer}ki yayın kapanır") / Televizyonda aç, "Televizyonda {kanal} açılır" / Vazgeç |
 | Television off sheet | Televizyon kapalı görünüyor / Televizyonu açıp Bam'ı başlatınca {maç} orada açılır. O ana kadar bu telefonda sürer. / Televizyonu bekle / Vazgeç |
 | Buttons on the Kumanda plate | "Telefona al" and "Sürüm: {sürüm}" |
 | Plate, a film on another screen this device cannot open (no "Telefona al") | Bu film telefonda açılmıyor; {yer} izleniyor. (an episode: "Bu bölüm"; on a computer: "bilgisayarda"; on an iPad: "iPad'de"; {yer}: "televizyonda", "Salon TV ekranında") |
@@ -659,10 +659,12 @@ Sentence case. `{}` marks a value. `[ ]` marks a key cap (6.10); the brackets ar
 | Time-led row sub | {lig}, {kanal} / {lig}, muhtemelen {a} ya da {b} / {lig}, kanal belli değil / {lig}, bitti. Tekrarı {saat}, {kanal}. |
 | Night row | gece |
 | Empty day | Bugün maç yok / İlk maç yarın, saat {saat}. Favorilerin aşağıda. |
-| Score source down | Skorlar şu an gelmiyor / Yayın akışındaki maçlar skorsuz görünüyor. Akışta olmayan maçlar skorlar gelince geri gelir. / Son skor: {saat}. Yeniden deneniyor. |
-| Source line | Maç saatleri ve kanallar sağlayıcının yayın akışından, skorlar skor servisinden gelir. Son skor {saat}. |
-| Kanal seç, likely | Bu maç yayın akışında yok. Yayın hakkı {hak sahibi} kanallarında, muhtemelen bu ikisinden birinde. / pick sub "Yayın akışı boş" / Seçtiğin kanal bu maç için hatırlanır. / Kapat |
-| Kanal seç, unknown | Bu maçın kanalı belli değil: yayın akışında yok, yayın hakkı da listedeki bir kanalda görünmüyor. Yayın akışı şu an boş olan spor kanalları: / Spor gruplarına bak |
+| Score source down | Skorlar şu an gelmiyor / Yayın akışındaki maçlar skorsuz görünüyor. Akışta olmayan maçlar skorlar gelince geri gelir. / Son skor: {saat}. Yeniden deneniyor. (only once a score service exists and stops answering; none is chosen yet) |
+| No score service (today) | no band; a live band's state "Başlangıç {saat}", no score column; source line "Maç saatleri ve kanallar sağlayıcının yayın akışından gelir." |
+| Source line | Maç saatleri ve kanallar sağlayıcının yayın akışından, skorlar skor servisinden gelir. Son skor {saat}. (with a score service) |
+| Bugün foot lines | {the guide's own error sentence} / Bu kanal listesinin yayın akışı yok; maçlar burada görünmez. / Bugünün maçları şu an alınamadı. Birazdan yeniden denenir. |
+| Kanal seç, likely | Bu maç yayın akışında yok. Yayın hakkı {hak sahibi} kanallarında, muhtemelen bu ikisinden birinde. ({hak sahibi}: the words the channels' names share, else "{a} ve {b}"; one channel: "… kanalında, muhtemelen orada."; three: "bunlardan birinde") / pick sub "Yayın akışı boş" (the household's pick: "Seçtiğin kanal") / Seçtiğin kanal bu maç için hatırlanır. / Kapat |
+| Kanal seç, unknown | Bu maçın kanalı belli değil: yayın akışında yok, yayın hakkı da listedeki bir kanalda görünmüyor. Yayın akışı şu an boş olan spor kanalları: (none: "… Bir spor grubuna bakabilirsin.") / Spor gruplarına bak |
 | Search placeholder | Takım, kanal, film ya da dizi ara |
 | Search clear `aria-label` | Aramayı temizle |
 | Search result sections | Maçlar, Kanallar, Filmler, Diziler |

@@ -118,6 +118,26 @@ export function playChannelHere(channel: Channel, options?: PlayChannelOptions):
   openPlayer()
 }
 
+/**
+ * Plays a channel here unless that would end what another screen plays (docs/api.md, "Who gets the
+ * connection"): then nothing is requested, the player holds the channel for a person to confirm
+ * (`idle` with an item), the player is not opened, and false comes back so the caller can ask the
+ * question of SPEC 4.8. A switch on this device never waits. Call it inside the tap.
+ */
+export function playChannelHereOrHold(channel: Channel): boolean {
+  player.playChannel(channel)
+  const now = player.getSnapshot()
+  if (now.state === 'idle' && now.item) return false
+  openPlayer()
+  return true
+}
+
+/** "Telefonda aç" in that question: the held start goes ahead, taking the connection, and the player opens. Inside the tap. */
+export function confirmHeldHere(): void {
+  player.restart()
+  openPlayer()
+}
+
 /** Plays a film on this device (from where the household stopped, unless `position`) and opens the player. Same rule: inside the tap. */
 export function playMovieHere(movie: Movie, position?: number): void {
   player.playMovie(movie, position === undefined ? undefined : { position })

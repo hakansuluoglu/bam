@@ -29,7 +29,7 @@ export {
 } from './tv'
 export {
   tvDeviceOf, tvItemKeyOf, tvItemOf, useTv, useTvItemKey, useTvItem, positionNow, controlOnAir, takeHere, sendHereToTv, useChannelDetail,
-  playChannelHere, playMovieHere, playEpisodeHere,
+  playChannelHere, playChannelHereOrHold, confirmHeldHere, playMovieHere, playEpisodeHere,
 } from './remote'
 export { useFavorite, useFavoriteChanges, toggleFavorite } from './favorites'
 export { useOffline, retryConnection } from './connection'
@@ -38,7 +38,9 @@ export { words, placeOf, selfPlace, itemTitle, capitalised } from './words'
 export { useFontsReady } from './fonts'
 export { useNowNext, nowNextOf, type NowNext } from './guide'
 export {
-  useToday, todayStore, findEvents, foldText, eventName, eventLine, eventChannel, eventOn, eventChannelWords, eventSub, useChannelOf, type TodayState,
+  useToday, useTodayRefresh, nextAskIn, todayStore, findEvents, foldText, eventName, eventLine, eventChannel, eventOn, eventChannelWords, eventSub, useChannelOf,
+  liveLineOn, scoreOf, eventTop, eventState, eventTitleLine, eventRowName, eventRowSub, eventChannelSentence, dayMonth, chooseChannel, pickStore, openPick,
+  closePick, askStore, openEventHere, answerAsk, type TodayState, type EventScore, type AskState,
 } from './today'
 
 export function useRoute(): AppRoute {

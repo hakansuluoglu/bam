@@ -1,14 +1,21 @@
 // The day's sports events on the phone (GET /api/today, docs/api.md): read once and kept for every
 // screen that shows them (Kanallar's search finds matches by team; Bugün lists them). A pick made on
 // any screen arrives as the `today` event and changes that one event in place. Also the words an
-// event is said with, so every screen names it the same way (DESIGN.md 9, "Phone").
+// event is said with, so every screen names it the same way (DESIGN.md 9, "Phone"), the household's
+// channel choice (SPEC 4.3, 4.7) and the one-connection question (SPEC 4.8).
 import { useEffect, useState } from 'react'
 import { api } from '../../shared/api'
 import { clockAt } from '../../shared/format'
 import { useStore } from '../../shared/react'
+import { onAirOf } from '../../shared/session'
+import { MONTHS } from '../../shared/source'
 import { createStore, type ReadStore } from '../../shared/store'
-import type { ChannelDetail, TodayEvent, TodayView } from '../../shared/types'
-import { session } from './runtime'
+import type { ChannelDetail, Device, TodayEvent, TodayView } from '../../shared/types'
+import { confirmHeldHere, playChannelHereOrHold } from './remote'
+import { player, session } from './runtime'
+import { toast } from './toast'
+import { openOnTv } from './tv'
+import { capitalised, itemTitle } from './words'
 
 /** An answer older than this is asked for again when a screen that shows events opens. */
 const FRESH_MS = 60000
@@ -45,15 +52,18 @@ function ask(): void {
   )
 }
 
+/** One event's household choice changed (here, or on any screen through the `today` event). */
+function patchChosen(id: string, chosen: TodayEvent['chosen']): void {
+  const now = store.get()
+  if (!now.view || !now.view.events.some((e) => e.id === id)) return
+  const events = now.view.events.map((e) => (e.id === id ? Object.assign({}, e, { chosen }) : e))
+  store.patch({ view: Object.assign({}, now.view, { events }) })
+}
+
 function follow(): void {
   if (listening) return
   listening = true
-  session.on('today', (event) => {
-    const now = store.get()
-    if (!now.view) return
-    const events = now.view.events.map((e) => (e.id === event.id ? Object.assign({}, e, { chosen: event.chosen }) : e))
-    store.patch({ view: Object.assign({}, now.view, { events }) })
-  })
+  session.on('today', (event) => patchChosen(event.id, event.chosen))
   // A new catalogue may name other channels: the next screen that shows events asks again.
   session.on('catalog', () => store.patch({ at: 0 }))
 }
@@ -70,6 +80,64 @@ export function useToday(): TodayState {
     if (Date.now() - store.get().at > FRESH_MS) ask()
   }, [])
   return state
+}
+
+// --- keeping the day fresh while Bugün shows it (SPEC 11) -----------------------------------------
+
+/** While an event is live, the day is asked for again this often; otherwise every 10 minutes. */
+const LIVE_EVERY_MS = 30000
+const QUIET_EVERY_MS = 10 * 60000
+/** After a failed answer (what is shown stays), the next try. */
+const FAILED_EVERY_MS = 60000
+/** An event moves into Az sonra this long before it starts. */
+const SOON_MS = 30 * 60000
+
+/**
+ * How long until the day should be asked for again: 30 s after the last answer while an event is
+ * live, else 10 minutes, and no later than the next moment an event changes its section (30 minutes
+ * before a start, a start, a stop), so a band moves up into Şimdi canlı at kick-off.
+ */
+export function nextAskIn(state: Pick<TodayState, 'view' | 'error' | 'at'>, now: number): number {
+  const view = state.view
+  let every = QUIET_EVERY_MS
+  let edge = Infinity
+  if (view) {
+    // The server's clock, as this device reads it: event times are the server's.
+    const skew = view.now - state.at
+    for (const e of view.events) {
+      if (e.state === 'live') every = LIVE_EVERY_MS
+      const at = e.state === 'later' ? e.start - SOON_MS : e.state === 'soon' ? e.start : e.state === 'live' ? e.stop : Infinity
+      if (at - skew > now) edge = Math.min(edge, at - skew + 2000)
+    }
+  }
+  if (state.error) every = Math.min(every, FAILED_EVERY_MS)
+  return Math.max(1000, Math.min(state.at + every, edge) - now)
+}
+
+/**
+ * Keeps the day fresh while the screen that calls it is shown (Bugün): asks again on the cadence of
+ * `nextAskIn`, only while the page is visible, and soon after it becomes visible again. A failed
+ * answer keeps what is shown (`useToday` keeps the last view).
+ */
+export function useTodayRefresh(): void {
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const plan = () => {
+      if (timer) clearTimeout(timer)
+      timer = null
+      // An answer on its way plans the next ask when it lands.
+      if (document.hidden || asking) return
+      timer = setTimeout(ask, nextAskIn(store.get(), Date.now()))
+    }
+    const unsubscribe = store.subscribe(plan)
+    document.addEventListener('visibilitychange', plan)
+    plan()
+    return () => {
+      if (timer) clearTimeout(timer)
+      unsubscribe()
+      document.removeEventListener('visibilitychange', plan)
+    }
+  }, [])
 }
 
 // --- finding events by name --------------------------------------------------------------------
@@ -181,6 +249,102 @@ export function eventSub(event: TodayEvent): string {
   return [league, when(event), eventChannelWords(event)].filter(Boolean).join(', ')
 }
 
+/** The live event a channel shows now, said on one line (a favourite's sub-line); else undefined. */
+export function liveLineOn(events: TodayEvent[], channelId: string): string | undefined {
+  const event = events.filter((e) => e.state === 'live' && eventOn(e, channelId))[0]
+  return event ? eventLine(event) : undefined
+}
+
+// --- how Bugün draws an event (SPEC 4.2, 4.4) ---------------------------------------------------
+
+/**
+ * A score as the phone would draw it (SPEC 4.2): a match's two numbers, a tennis match's games per
+ * set (the last one the set in play), a race's first two and the gap; `state` is the top line's
+ * right end ("65'", "Devre arası", "3. çeyrek 4:21", "2. set", "Tur 55 / 71", "Q2").
+ *
+ * No score service is chosen: the server sends `score: null` on every event, and its seam
+ * (server/src/today/sources.ts) leaves the shape open. This union is the phone's own assumption, fed
+ * only by checks with invented data until a service fills it.
+ */
+export type EventScore =
+  | { kind: 'match'; state: string; home: number; away: number }
+  | { kind: 'tennis'; state: string; home: number[]; away: number[] }
+  | { kind: 'race'; state: string; first: string; second: string; gap: string }
+
+/** The event's score while it is live; null before, after, and always until a score service exists. */
+export function scoreOf(event: TodayEvent): EventScore | null {
+  if (event.state !== 'live' && event.state !== 'done') return null
+  return (event.score as unknown as EventScore | null) || null
+}
+
+/** "16. Hafta" -> "16. hafta": a round inside a line. */
+const lower = (text: string | null) => (text ? text.toLocaleLowerCase('tr') : '')
+
+/**
+ * The band's top line, left: "Süper Lig, 16. hafta"; a race with its order "Formula 1, sıralama",
+ * without it "Formula 1, Kuzey Denizi Grand Prix" (its title line then says the session); an event
+ * of a multi-sport channel its competition, else its title ("Kayaklı Koşu Dünya Kupası").
+ */
+export function eventTop(event: TodayEvent): string {
+  const league = event.competition ? event.competition.name : ''
+  if (event.kind === 'race') return [league, scoreOf(event) ? lower(event.round) : event.title].filter(Boolean).join(', ')
+  if (!event.sides) return league || event.title || ''
+  return [league, lower(event.round)].filter(Boolean).join(', ')
+}
+
+/**
+ * The band's top line, right: the score service's state while it has one; without it a live event
+ * says when it began, "Başlangıç 20:00" (SPEC 4.5), and one starting soon its time, "20:30".
+ */
+export function eventState(event: TodayEvent): string {
+  const score = scoreOf(event)
+  if (event.state === 'live') return score ? score.state : `Başlangıç ${clockAt(event.start)}`
+  return clockAt(event.start)
+}
+
+/**
+ * The one line of an event without two sides to draw, or of a race without its order: "Kuzey Denizi
+ * Grand Prix, yarış"; an event of a multi-sport channel its stage, "Kadınlar 10 km, Karlıtepe".
+ */
+export function eventTitleLine(event: TodayEvent): string {
+  if (event.kind === 'race') return [event.title || (event.competition ? event.competition.name : ''), lower(event.round)].filter(Boolean).join(', ')
+  if (event.competition) return [event.title, event.round].filter(Boolean).join(', ') || event.competition.name
+  return event.round || event.title || ''
+}
+
+/**
+ * A time-led row's name (SPEC 4.4): "Northbridge – Westhaven"; a finished match with its score,
+ * "Sierra CF 3–1 Costa Azul" (only when a score service gave one); a race or another event by its line.
+ */
+export function eventRowName(event: TodayEvent): string {
+  const score = scoreOf(event)
+  if (event.sides && score && score.kind === 'match') return `${event.sides.home} ${score.home}–${score.away} ${event.sides.away}`
+  if (event.sides) return eventName(event)
+  return event.kind === 'race' ? eventTitleLine(event) : event.title || eventTitleLine(event)
+}
+
+/**
+ * A time-led row's sub-line: "Süper Lig, Zirve Spor 1", "La Liga, muhtemelen A ya da B", "NBA, kanal
+ * belli değil"; a finished one "La Liga, bitti. Tekrarı 23:00, Zirve Spor."
+ */
+export function eventRowSub(event: TodayEvent): string {
+  if (event.state === 'done') return eventSub(event)
+  const stage = !event.sides && event.kind === 'other' && event.title ? event.round : null
+  return [event.competition ? event.competition.name : '', stage, eventChannelWords(event)].filter(Boolean).join(', ')
+}
+
+/** The channel words on a band (SPEC 4.3) when nobody picked one: "Zirve Spor 1", "Muhtemelen A ya da B", "Kanal belli değil". */
+export function eventChannelSentence(event: TodayEvent): string {
+  return capitalised(eventChannelWords(event))
+}
+
+/** "2026-12-25" -> "25 Aralık". */
+export function dayMonth(day: string): string {
+  const parts = day.split('-')
+  const month = MONTHS[Number(parts[1]) - 1]
+  return month ? `${Number(parts[2])} ${month}` : day
+}
+
 // --- the channel behind an event's buttons --------------------------------------------------------
 
 /** A channel read here is kept this long. */
@@ -215,4 +379,87 @@ export function useChannelOf(id: string | null): ChannelDetail | null {
     }
   }, [id])
   return id ? data : null
+}
+
+// --- the household's channel for an event (SPEC 4.3, 4.7) ----------------------------------------
+
+/**
+ * Stores `channel` as the household's channel for the event (null forgets it). The event changes at
+ * once on this screen; the server tells every other screen (`today` event). A refusal puts the old
+ * choice back and says why.
+ */
+export function chooseChannel(event: Pick<TodayEvent, 'id' | 'chosen'>, channel: { channelId: string; name: string } | null): Promise<void> {
+  const before = event.chosen
+  patchChosen(event.id, channel ? { channelId: channel.channelId, name: channel.name } : null)
+  return api.chooseTodayChannel(event.id, channel ? channel.channelId : null).then(
+    (answer) => patchChosen(event.id, answer.chosen),
+    (error: unknown) => {
+      patchChosen(event.id, before)
+      toast(error instanceof Error ? error.message : String(error))
+    },
+  )
+}
+
+/** "Kanal seç" (SPEC 4.7): the event whose sheet is open, or null. The shell draws the sheet. */
+const pick = createStore<{ id: string | null }>({ id: null })
+
+export const pickStore: ReadStore<{ id: string | null }> = pick
+
+export function openPick(id: string): void {
+  pick.set({ id })
+}
+
+export function closePick(): void {
+  if (pick.get().id !== null) pick.set({ id: null })
+}
+
+// --- the one-connection question (SPEC 4.8) -----------------------------------------------------
+
+export interface AskState {
+  open: boolean
+  /** The event, as the title says it. */
+  title: string
+  /** The channel a start here would open. */
+  channel: { id: string; name: string } | null
+  /** The screen whose stream a start here would end, and what it plays ("Karadağ Spor – Liman Gücü", "Atlas Spor"). */
+  device: Pick<Device, 'name' | 'kind'> | null
+  what: string
+}
+
+const askState = createStore<AskState>({ open: false, title: '', channel: null, device: null, what: '' })
+
+export const askStore: ReadStore<AskState> = askState
+
+/**
+ * "Telefonda aç" on an event: plays `channel` here and opens the player, unless that would end what
+ * another screen plays; then nothing starts and the question of SPEC 4.8 is asked. It is never asked
+ * for a switch on this screen. Call it inside the tap (an iPhone starts video only from a touch).
+ */
+export function openEventHere(title: string, channel: ChannelDetail): void {
+  if (playChannelHereOrHold(channel)) return
+  const state = session.state.get()
+  const onAir = onAirOf(state.devices, state.device ? state.device.id : null)
+  const events = store.get().view ? store.get().view!.events : []
+  const shown = onAir && onAir.item.kind === 'live' ? events.filter((e) => e.state === 'live' && eventOn(e, onAir.item.id))[0] : undefined
+  askState.set({
+    open: true,
+    title,
+    channel: { id: channel.id, name: channel.name },
+    device: onAir ? onAir.device : { name: '', kind: 'tv' },
+    what: shown ? eventName(shown) : onAir ? itemTitle(onAir.item) : '',
+  })
+}
+
+/**
+ * The answer to the question: 'here' takes the connection and plays here (inside the tap), 'tv'
+ * sends the channel to the television instead, null ("Vazgeç") lets the other screen play on.
+ */
+export function answerAsk(choice: 'here' | 'tv' | null): void {
+  const state = askState.get()
+  if (!state.open) return
+  askState.set(Object.assign({}, state, { open: false }))
+  if (choice === 'here') return confirmHeldHere()
+  // The held start is dropped: nothing of it was ever requested.
+  player.stop()
+  if (choice === 'tv' && state.channel) void openOnTv({ channel: { id: state.channel.id, name: state.channel.name, variants: [], preferred: 0 } })
 }

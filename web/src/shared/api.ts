@@ -41,6 +41,9 @@ export const api = {
   // --- Bugün ---
   /** Today's and tomorrow's sports events. The first request of a run waits for the provider's guide: allow a few seconds. */
   today: (): Promise<TodayView> => get('/api/today', undefined, { timeout: 30000 }),
+  /** The household's channel for an event (any channel of the list); null forgets it. Every connected screen gets a `today` event. */
+  chooseTodayChannel: (id: string, channelId: string | null): Promise<{ ok: true; id: string; chosen: { channelId: string; name: string } | null }> =>
+    post(`/api/today/${encodeURIComponent(id)}/channel`, { channelId }),
 
   // --- playing on a screen ---
   /** "Play this on that screen." Screens pass their device id as `from` (Session.play does it for you). */

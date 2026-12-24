@@ -301,8 +301,30 @@ Single instances and hooks: `session`, `player`, `nav`, `video` (the page's one
   (Ayarlar) keeps the tab it was opened from marked. `player`, `setup` and `remote` (the Kumanda layer) get no shell frame. The header is the wordmark and a 48 x 48 Ayarlar
   button; Ayarlar draws its own top (Geri and the title) instead. `setup` takes `adim` (`baglanti` |
   `televizyon`) to open on one step from settings.
-- **Bugün** (`TodayScreen`): the place of the day's events (`[data-slot="today-events"]`, empty
-  until the events are drawn) and the first four favourite channels.
+- **Bugün** (`TodayScreen`, `screens/today/`, SPEC 4): the day's events in `[data-slot="today-events"]`
+  (empty until they are drawn), each section a `section.today-sec[data-section]`: Şimdi canlı
+  (`today-live`, what is on air in the house first) and Az sonra (`today-soon`) as bands
+  (`EventBand`, `.today-band[data-event][data-state]`: competition and state on top, the sides on the
+  name ladder, the foot's channel words `EventChannelWords` and `EventActions`), then Daha sonra,
+  Yarın and Bitenler as time-led rows (`EventRow`, `.today-row`); then the first four favourite
+  channels and the source line (`.today-source`). No score service is chosen (`scores: null`) and
+  that is no fault: no alarm band; a live band says "Başlangıç 20:00", draws no score column, and
+  the source line is "Maç saatleri ve kanallar sağlayıcının yayın akışından gelir." Scores are drawn
+  only from `scoreOf(event)` (match, tennis by sets, a race's first two and gap: the phone's own
+  assumed shape, `EventScore`), which today feeds only the gate's invented answers. A day with no
+  matches opens with `.today-say[data-say="quiet"]`, then five favourites, then Yarın with its date.
+  `useTodayRefresh()` asks again while Bugün is shown and the page visible: every 30 s with a live
+  event, else every 10 minutes, and at each section edge (30 minutes before a start, a start, a
+  stop); a failed answer keeps what is shown and tries again in a minute.
+- **An event's sheets** (`ui/EventSheets.tsx`, drawn once by the shell): "Kanal seç" (`PickSheet`,
+  `openPick(id)`, `.ui-chpicks[data-pick]` with one `.ui-chpick[data-channel]` per channel) for a
+  guessed or unknown channel: the guesses, or for an unknown one the list channels whose guide is
+  empty then (`emptyChannelsAt`, from `guide.holes`); "Telefonda aç" or "TV'de aç" there opens it and
+  stores it (`chooseChannel`: patched at once, `POST /api/today/<id>/channel`, put back with a toast
+  on refusal). The question (`AskSheet`, `.ui-ask`, SPEC 4.8): `openEventHere(title, channel)` plays
+  here through `playChannelHereOrHold`, which leaves the player holding the channel when a start
+  would end another screen's stream; the sheet then asks, `answerAsk('here' | 'tv' | null)` goes
+  ahead (`confirmHeldHere`), sends it to the television, or drops the held start.
 - **Kanallar and its search** (`LiveScreen`, `screens/live/`, SPEC 5): `/kanallar` without a group
   and `/ara?q=` are one screen. The shell draws the field (`SearchTop`) and keeps it mounted across
   both, and the screen under it too (one React key, `live`, shared with the group pages), so the
@@ -317,11 +339,12 @@ Single instances and hooks: `session`, `player`, `nav`, `video` (the page's one
   (`?group=`) is the plain list with its back arrow.
 - **The day's events** (`core/today.ts`): `useToday()` keeps one `/api/today` answer for the app,
   asks again when it is a minute old or the catalogue changed, and patches `chosen` from the `today`
-  server event. `findEvents(events, text)` matches folded word prefixes (two letters at least) of
+  server event (Bugün's refresh is `useTodayRefresh`, above). `findEvents(events, text)` matches folded word prefixes (two letters at least) of
   the sides and the title; there is no table of short club names. `eventName`, `eventLine`,
   `eventSub` ("{lig}, canlı|20:00|gece 02:30|yarın 13:00, {kanal}"; a finished one "{lig}, bitti.
   Tekrarı 23:00, {kanal}."), `eventChannelWords`, `eventChannel` (the household's pick, else the
-  guide's channel; none for a guess), `eventOn`. `useChannelOf(id)` reads a channel ahead of the tap
+  guide's channel; none for a guess), `eventOn`, `liveLineOn`; for Bugün `eventTop`, `eventState`,
+  `eventTitleLine`, `eventRowName`, `eventRowSub`, `eventChannelSentence`, `dayMonth`. `useChannelOf(id)` reads a channel ahead of the tap
   (kept 5 minutes), so a start on an iPhone happens inside the tap.
 - **The on-air strip** (`OnAirStrip`, `screens/player/strip.tsx`, SPEC 2): above the tab bar on
   every page with tabs whenever something is on air, nothing otherwise. `stripKindOf(snapshot,
@@ -480,7 +503,8 @@ proxy would otherwise fetch from the catalogue's real picture hosts; the open he
 `press(page, "ArrowDown,Enter,Back,Hold:Enter:700,Wait:500")`, `videoState`, `waitForPlaying`,
 `api(base, path, { method, body })`, `deviceId`, `waitFor`, `domCounts`, `floorRemoved`, `expect`.
 The gates add `gate-lib.mjs` (phone player page, `toKumanda` through the strip, `toSearch` on
-Kanallar, `toTabs`, hiding the page, relay counts, `noConsoleErrors`)
+Kanallar, `toTabs`, hiding the page, relay counts, `noConsoleErrors`, and the phone audit of SPEC
+12: `standalone(page)` for an installed app's insets, `audited(page, where, { cutAllowed })`)
 and `tv-player-lib.mjs` (player state, picture moves, relay watch). Chrome plays MPEG-TS only
 through MSE, so browser tests exercise the TV fallback engine, never the native path; never
 reorder engines to make a test pass. Start the demo with outbound traffic refused as well

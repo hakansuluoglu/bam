@@ -1,6 +1,7 @@
 // The phone and desktop kit (DESIGN.md 6.11 to 6.14). Screens import from here ('../../ui').
 export { Button, TvButton, OnTv, OnHere, Lamp, type ButtonProps } from './Button'
-export { EventActions, FoundEvent } from './Events'
+export { EventActions, EventChannelWords, FoundEvent } from './Events'
+export { PickSheet, AskSheet, emptyChannelsAt } from './EventSheets'
 export { ChannelMark } from './ChannelMark'
 export { SearchField, type SearchFieldProps } from './SearchField'
 export { ToastHost, type ToastPlace } from './Toast'

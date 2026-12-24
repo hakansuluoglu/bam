@@ -10,7 +10,7 @@ import { copy } from '../../shared/copy'
 import { useStore } from '../../shared/react'
 import { VideoPlace } from '../screens/player/place'
 import { OnAirStrip, useStripKind } from '../screens/player/strip'
-import { BandSentence, ChannelsGlyph, FilmsGlyph, SearchTop, SeriesGlyph, SlidersGlyph, TodayGlyph, ToastHost, TvOffSheet } from '../ui'
+import { AskSheet, BandSentence, ChannelsGlyph, FilmsGlyph, PickSheet, SearchTop, SeriesGlyph, SlidersGlyph, TodayGlyph, ToastHost, TvOffSheet } from '../ui'
 import { reloadStatus, startApp } from './boot'
 import type { AppRoute, AppScreen, AppScreenProps, AppTab } from './contracts'
 import { useRoute } from './index'
@@ -147,6 +147,9 @@ export function App() {
         <OnAirStrip />
         <TabBar current={ownTab ?? lastTab.current} />
       </div>
+      {/* An event's "Kanal seç" and the one-connection question, from Bugün's bands or a match found by search. */}
+      <PickSheet />
+      <AskSheet />
       <TvOffSheet />
       <ToastHost place={strip ? 'strip' : 'tabs'} />
     </>

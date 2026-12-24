@@ -27,7 +27,8 @@ export function sourceText(source: string | null | undefined): string {
   return parts.account ? `${parts.host}, hesap ${parts.account}` : parts.host
 }
 
-const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık']
+/** The months in Turkish, January first. */
+export const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık']
 const two = (n: number) => (n < 10 ? `0${n}` : String(n))
 const DAY = 24 * 3600 * 1000
 

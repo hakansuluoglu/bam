@@ -101,6 +101,18 @@ export const words = {
   tvWait: 'Televizyonu bekle',
   tvWaitToast: 'Televizyon açılınca yayın oraya geçer.',
   cancel: 'Vazgeç',
+  /**
+   * The question of SPEC 4.8, asked only when a start here would end what another screen plays:
+   * "Tek bağlantımız var. Telefonda açarsan televizyondaki " + {what} + " kapanır."
+   */
+  askBefore: (device: Pick<Device, 'name' | 'kind'>, selfKind: DeviceKind) =>
+    `Tek bağlantımız var. ${capitalised(selfShort(selfKind))} açarsan ${placeOf(device)}ki `,
+  askAfter: ' kapanır.',
+  /** Under "Telefonda aç" in the question: "Zirve Spor 1, televizyon kapanır"; another screen by its place. */
+  askHereSub: (channel: string, device: Pick<Device, 'name' | 'kind'>) =>
+    `${channel}, ${placeOf(device) === 'televizyonda' ? 'televizyon' : `${placeOf(device)}ki yayın`} kapanır`,
+  askTv: 'Televizyonda aç',
+  askTvSub: (channel: string) => `Televizyonda ${channel} açılır`,
   /** The rule sentence under the plate's name (DESIGN.md 9): who has the one connection and what a start here does. */
   rule: (device: Pick<Device, 'name' | 'kind'>, here: boolean, selfKind: DeviceKind) => {
     const self = selfKind === 'phone' ? 'Telefonda' : env.ipad ? "iPad'de" : 'Bilgisayarda'

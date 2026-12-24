@@ -1,6 +1,7 @@
 // Helpers for the behaviour gates (g01 to g10, run together by gates.mjs). They add to lib.mjs and
 // tv-player-lib.mjs what more than one gate needs: the phone page as Chrome can play it, hiding the
-// television page, the relay's upstream count, and the console-error check every gate ends with.
+// television page, the relay's upstream count, the console-error check every gate ends with, and
+// the phone audit of SPEC 12 the phone screens' gates run on every state.
 // Only ever point them at a demo server you started yourself.
 import { api, expect, openPhone, unexpectedErrors, waitFor } from './lib.mjs'
 import { upstreams } from './tv-player-lib.mjs'
@@ -89,4 +90,75 @@ export async function otherChannel(base, not, { group } = {}) {
   const list = (await api(base, `/api/channels?group=${encodeURIComponent(from.id)}&limit=30`)).body.items
   const found = list.find((c) => c.id !== not && c.variants.some((v) => !v.resting && !String(v.id).endsWith('404')))
   return { group: from, channel: found }
+}
+
+// --- the phone audit (SPEC 12) -------------------------------------------------------------------
+
+/** An installed iPhone app: the status bar and the home indicator take their room (DESIGN.md 8). */
+const STANDALONE = ':root{--status:54px!important;--home:34px!important}'
+
+/** Emulates an installed iPhone app's insets on a page already open. */
+export async function standalone(page) {
+  await page.addStyleTag({ content: STANDALONE })
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+}
+
+/**
+ * The phone audit (SPEC 12) on what is visible and not covered: text under 15 px, tap targets under
+ * 44 px, text below the top of the home area outside the tab bar, ellipsis-cut text, and a page wider
+ * than the window. Cut text is kept apart where it is allowed: the strip's lines are the strip's own
+ * business, and `cutAllowed` names elements whose ellipsis the SPEC asks for (a band's competition).
+ */
+export function phoneAudit(page, cutAllowed = '') {
+  return page.evaluate((allowed) => {
+    const out = { small: [], targets: [], home: [], cut: [], stripCut: [], allowedCut: [], sideways: [] }
+    const H = innerHeight
+    const homeH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--home')) || 0
+    const visible = (el) => {
+      const r = el.getBoundingClientRect()
+      if (r.width < 1 || r.height < 1) return false
+      const s = getComputedStyle(el)
+      return s.visibility !== 'hidden' && s.display !== 'none' && r.bottom > 0 && r.top < H
+    }
+    const covered = (el) => {
+      const r = el.getBoundingClientRect()
+      const x = Math.min(innerWidth - 1, Math.max(0, r.left + Math.min(r.width / 2, 20)))
+      const y = Math.min(H - 1, Math.max(0, r.top + r.height / 2))
+      const top = document.elementFromPoint(x, y)
+      return !!top && !el.contains(top) && !top.contains(el) && top.id !== 'video'
+    }
+    for (const el of document.querySelectorAll('#app *, .ui-toast-wrap *')) {
+      if (el.closest('.lib-poster') || el.closest('svg') || !visible(el) || covered(el)) continue
+      const s = getComputedStyle(el)
+      const r = el.getBoundingClientRect()
+      const label = (el.getAttribute('aria-label') || el.textContent.trim()).slice(0, 28)
+      if ([...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) {
+        if (parseFloat(s.fontSize) < 15) out.small.push(`${label} ${s.fontSize}`)
+        if (homeH && r.bottom > H - homeH + 1 && !el.closest('.app-tabs')) out.home.push(`${label} ${Math.round(r.bottom)}`)
+        if (s.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1) {
+          if (el.closest('.strip')) out.stripCut.push(label)
+          else if (allowed && el.matches(allowed)) out.allowedCut.push(label)
+          else out.cut.push(label)
+        }
+      }
+      if (el.tagName === 'BUTTON' || el.tagName === 'INPUT' || el.getAttribute('role') === 'button') {
+        if (r.width < 44 || r.height < 44) out.targets.push(`${label} ${Math.round(r.width)}x${Math.round(r.height)}`)
+      }
+    }
+    if (document.documentElement.scrollWidth > innerWidth + 1) out.sideways.push(`${document.documentElement.scrollWidth} > ${innerWidth}`)
+    return out
+  }, cutAllowed)
+}
+
+/** The audit as checks: each rule passes or the gate fails, naming what broke it. */
+export async function audited(page, where, { cutAllowed = '' } = {}) {
+  const found = await phoneAudit(page, cutAllowed)
+  const list = (xs) => (xs.length ? ` (${xs.slice(0, 4).join(', ')})` : '')
+  expect(found.small.length === 0, `${where}: no text under 15 px${list(found.small)}`)
+  expect(found.targets.length === 0, `${where}: no tap target under 44 px${list(found.targets)}`)
+  expect(found.home.length === 0, `${where}: nothing but the tab bar in the home area${list(found.home)}`)
+  expect(found.cut.length === 0, `${where}: no text cut with an ellipsis${list(found.cut)}`)
+  expect(found.sideways.length === 0, `${where}: no sideways scroll${list(found.sideways)}`)
+  if (found.stripCut.length) console.log(`  ..  ${where}: the strip cuts its own line (${found.stripCut.length})`)
+  if (found.allowedCut.length) console.log(`  ..  ${where}: cut where the SPEC asks for an ellipsis${list(found.allowedCut)}`)
 }

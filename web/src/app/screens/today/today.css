@@ -1,2 +1,57 @@
-/* Bugün. Text at x 28, buttons 12 from the right edge, as on the other list screens. */
-.today { padding: 0 12px 0 28px; }
+/* Bugün (SPEC 4). Bands and time-led rows run the width of the column with their text at x 28; the
+   section heads, the favourites and the source line keep x 28 and 12 from the right. */
+.today-pad { padding: 0 12px 0 28px; }
+
+/* --- the band with a sentence (SPEC 4.6): 19 / 25 700, then 15 / 21 satir -------------------------- */
+.today-say { margin: 4px 0 0; padding: 18px 12px 20px 28px; background: var(--bant); }
+.today-say-big { font-size: 19px; line-height: 25px; font-weight: 700; color: var(--fildisi); }
+.today-say-small { margin-top: 6px; font-size: 15px; line-height: 21px; font-weight: 500; color: var(--satir); }
+
+/* --- a live or coming event on its band (SPEC 4.2): 160 tall with two sides, 2 apart ------------- */
+.today-band { position: relative; margin-bottom: 2px; padding: 12px 12px 10px 28px; background: var(--bant); }
+.today-band-top { display: flex; align-items: center; justify-content: space-between; height: 20px; }
+.today-comp { min-width: 0; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--fildisi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.today-state { flex: none; margin-left: 12px; font-size: 16px; line-height: 20px; font-weight: 800; color: var(--fildisi); white-space: nowrap; }
+.today-sides { margin-top: 4px; }
+.today-side { display: flex; align-items: center; height: 32px; }
+/* A side's name: 21 / 28 800 on the ladder (normal, condensed, then an ellipsis). */
+.today-side-name { flex: 1 1 auto; min-width: 0; font-size: 21px; line-height: 28px; font-weight: 800; color: var(--fildisi); white-space: nowrap; overflow: hidden; }
+.today-side-name--1, .today-side-name--2 { font-stretch: condensed; }
+.today-side-name--2 { text-overflow: ellipsis; }
+/* A race's position number: a 24-wide satir 700 column. */
+.today-pos { display: inline-block; width: 24px; color: var(--satir); font-weight: 700; }
+/* Only when a score service gives one: the score 30 / 32 900 expanded, at least 44 wide; a race's gap
+   21 / 28 800; tennis one 30-wide satir column per finished set, the set in play 44 wide. */
+.today-score { flex: none; min-width: 44px; margin-left: 12px; text-align: right; font-size: 30px; line-height: 32px; font-weight: 900; font-stretch: expanded; letter-spacing: -.01em; color: var(--fildisi); }
+.today-score--gap { font-size: 21px; line-height: 28px; font-weight: 800; font-stretch: normal; letter-spacing: 0; }
+.today-set { flex: none; width: 30px; text-align: right; font-size: 21px; line-height: 28px; font-weight: 700; color: var(--satir); }
+.today-set--now { width: 44px; font-size: 30px; line-height: 32px; font-weight: 900; font-stretch: expanded; color: var(--fildisi); }
+/* The foot, 6 under the sides: the channel words on the left, the actions on the right, 8 apart. */
+.today-foot { display: flex; align-items: center; min-height: 44px; margin-top: 6px; }
+.today-ch { flex: 1 1 auto; min-width: 0; padding-right: 10px; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--fildisi); }
+.today-ch--soft { font-weight: 600; color: var(--satir); }
+.today-ch small { display: block; font-size: 15px; line-height: 20px; font-weight: 500; color: var(--satir); }
+button.today-ch { display: flex; align-items: center; min-height: 44px; text-align: left; }
+.today-ch-box { display: block; min-width: 0; width: 100%; }
+/* The channel's name on the ladder: normal, condensed, then condensed on two lines rather than cut. */
+.today-ch-name { display: block; white-space: nowrap; overflow: hidden; }
+.today-ch-name--1, .today-ch-name--2 { font-stretch: condensed; }
+.today-ch-name--2 { white-space: normal; }
+button.today-ch:focus-visible { outline-offset: 0; }
+.today-acts { flex: none; flex-wrap: nowrap; }
+
+/* --- later, tomorrow, finished: time-led rows (SPEC 4.4), information, not buttons ---------------- */
+.today-row { display: flex; align-items: flex-start; min-height: 68px; padding: 12px 12px 12px 28px; border-bottom: 1px solid var(--bant); }
+.today-row:last-child { border-bottom: 0; }
+.today-time { flex: none; width: 68px; font-size: 19px; line-height: 24px; font-weight: 800; color: var(--fildisi); }
+.today-time small { display: block; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--sis); }
+.today-row-main { flex: 1 1 auto; min-width: 0; }
+/* The name: 18 / 24 700, normal, then condensed, then condensed on two lines rather than cut. */
+.today-row-name { display: block; font-size: 18px; line-height: 24px; font-weight: 700; color: var(--fildisi); white-space: nowrap; overflow: hidden; }
+.today-row-name--1, .today-row-name--2 { font-stretch: condensed; }
+.today-row-name--2 { white-space: normal; }
+.today-row-sub { display: block; margin-top: 2px; font-size: 15px; line-height: 20px; font-weight: 500; color: var(--sis); }
+
+/* --- the source line (15 / 21, sis), 22 under the last section ---------------------------------- */
+.today-source { margin: 22px 12px 0 28px; font-size: 15px; line-height: 21px; font-weight: 500; color: var(--sis); }
+.today-source + .today-source { margin-top: 8px; }

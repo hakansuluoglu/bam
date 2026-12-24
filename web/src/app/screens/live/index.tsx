@@ -6,9 +6,8 @@
 // list (no drums on touch, DESIGN.md 8); "Yurt dışı" opens the countries, a country its channels.
 // Every channel row plays here on a tap of its name and has "TV'de aç".
 import type { Channel, Group } from '../../../shared/types'
-import type { TodayEvent } from '../../../shared/types'
 import {
-  api, eventLine, eventOn, nav, session, useChannelOf, useFavoriteChanges, useLoad, useOnAir, useServerEvent, useToday, words, type AppScreenProps,
+  api, liveLineOn, nav, session, useChannelOf, useFavoriteChanges, useLoad, useOnAir, useServerEvent, useToday, words, type AppScreenProps,
 } from '../../core'
 import { ChannelRow, ChevronLeftGlyph, GroupList, ListHead, ListNote } from '../../ui'
 import { SearchResults } from './search'
@@ -65,12 +64,6 @@ function useOnAirGroups(): string[] {
   return channel ? channel.groups : []
 }
 
-/** The live event a channel shows now, said on one line; else undefined. */
-function liveOn(events: TodayEvent[], channel: Channel): string | undefined {
-  const event = events.filter((e) => e.state === 'live' && eventOn(e, channel.id))[0]
-  return event ? eventLine(event) : undefined
-}
-
 /** Kanallar itself: Favoriler (when there are any) with the hint, then Gruplar. */
 function Home({ favorites, groups, onPick }: { favorites: Channel[]; groups: { data: Group[] | null; error: Error | null }; onPick: (id: string) => void }) {
   const lit = useOnAirGroups()
@@ -85,7 +78,7 @@ function Home({ favorites, groups, onPick }: { favorites: Channel[]; groups: { d
           </ListHead>
           <div>
             {favorites.map((channel) => (
-              <ChannelRow key={channel.id} channel={channel} groupId="favorites" guide onNow={liveOn(events, channel)} />
+              <ChannelRow key={channel.id} channel={channel} groupId="favorites" guide onNow={liveLineOn(events, channel.id)} />
             ))}
           </div>
           <p className="live-hint">{words.channelsHint(session.kind)}</p>

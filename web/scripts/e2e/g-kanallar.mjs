@@ -20,69 +20,9 @@
 //
 // The favourites it adds are taken off again. The team names come from the demo's made-up events.
 import { api, expect, launch, openDesktop, openPhone, run, waitFor } from './lib.mjs'
-import { idleRelay, noConsoleErrors, openPhonePlayer } from './gate-lib.mjs'
+import { audited, idleRelay, noConsoleErrors, openPhonePlayer, standalone } from './gate-lib.mjs'
 
-/** An installed iPhone app: the status bar and the home indicator take their room (DESIGN.md 8). */
-const STANDALONE = ':root{--status:54px!important;--home:34px!important}'
 const PLACEHOLDER = 'Takım, kanal, film ya da dizi ara'
-
-/**
- * The phone audit (SPEC 12) on what is visible and not covered: text under 15 px, tap targets under
- * 44 px, text below the top of the home area outside the tab bar, ellipsis-cut text (the strip's
- * apart: its lines are the strip's own business), and a page wider than the window.
- */
-function audit(page) {
-  return page.evaluate(() => {
-    const out = { small: [], targets: [], home: [], cut: [], stripCut: [], sideways: [] }
-    const H = innerHeight
-    const homeH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--home')) || 0
-    const visible = (el) => {
-      const r = el.getBoundingClientRect()
-      if (r.width < 1 || r.height < 1) return false
-      const s = getComputedStyle(el)
-      return s.visibility !== 'hidden' && s.display !== 'none' && r.bottom > 0 && r.top < H
-    }
-    const covered = (el) => {
-      const r = el.getBoundingClientRect()
-      const x = Math.min(innerWidth - 1, Math.max(0, r.left + Math.min(r.width / 2, 20)))
-      const y = Math.min(H - 1, Math.max(0, r.top + r.height / 2))
-      const top = document.elementFromPoint(x, y)
-      return !!top && !el.contains(top) && !top.contains(el) && top.id !== 'video'
-    }
-    for (const el of document.querySelectorAll('#app *, .ui-toast-wrap *')) {
-      if (el.closest('.lib-poster') || el.closest('svg') || !visible(el) || covered(el)) continue
-      const s = getComputedStyle(el)
-      const r = el.getBoundingClientRect()
-      const label = (el.getAttribute('aria-label') || el.textContent.trim()).slice(0, 28)
-      if ([...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) {
-        if (parseFloat(s.fontSize) < 15) out.small.push(`${label} ${s.fontSize}`)
-        if (homeH && r.bottom > H - homeH + 1 && !el.closest('.app-tabs')) out.home.push(`${label} ${Math.round(r.bottom)}`)
-        if (s.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1) (el.closest('.strip') ? out.stripCut : out.cut).push(label)
-      }
-      if (el.tagName === 'BUTTON' || el.tagName === 'INPUT' || el.getAttribute('role') === 'button') {
-        if (r.width < 44 || r.height < 44) out.targets.push(`${label} ${Math.round(r.width)}x${Math.round(r.height)}`)
-      }
-    }
-    if (document.documentElement.scrollWidth > innerWidth + 1) out.sideways.push(`${document.documentElement.scrollWidth} > ${innerWidth}`)
-    return out
-  })
-}
-
-async function audited(page, where) {
-  const found = await audit(page)
-  const list = (xs) => (xs.length ? ` (${xs.slice(0, 4).join(', ')})` : '')
-  expect(found.small.length === 0, `${where}: no text under 15 px${list(found.small)}`)
-  expect(found.targets.length === 0, `${where}: no tap target under 44 px${list(found.targets)}`)
-  expect(found.home.length === 0, `${where}: nothing but the tab bar in the home area${list(found.home)}`)
-  expect(found.cut.length === 0, `${where}: no text cut with an ellipsis${list(found.cut)}`)
-  expect(found.sideways.length === 0, `${where}: no sideways scroll${list(found.sideways)}`)
-  if (found.stripCut.length) console.log(`  ..  ${where}: the strip cuts its own line (${found.stripCut.length})`)
-}
-
-async function standalone(page) {
-  await page.addStyleTag({ content: STANDALONE })
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-}
 
 /** Where things are on the screen, to see that focusing the field moves none of them. */
 const boxes = (page) =>
@@ -282,7 +222,10 @@ run('kanallar: the search field on top, favourites and groups; search finds team
       const e = document.querySelector('[data-player]')
       return e ? e.getAttribute('data-player') : null
     })
-    const opened = await waitFor(playerState, (s) => !!s && s !== 'empty' && s !== 'idle', { timeout: 10000, what: 'the player' })
+    // Another screen on air would bring the question first (SPEC 4.8): its "Telefonda aç" goes ahead.
+    const asked = async () => ((await page.locator('.ui-sheet-wrap--shown .ui-ask').count()) ? 'ask' : playerState())
+    const opened = await waitFor(asked, (s) => !!s && s !== 'empty' && s !== 'idle', { timeout: 10000, what: 'the player' })
+    if (opened === 'ask') await page.locator('.ui-ask .ui-pick', { hasText: 'Telefonda aç' }).click()
     if (opened === 'hold') await page.getByRole('button', { name: 'Telefonda aç' }).click()
     await page.waitForFunction(() => document.getElementById('video').currentTime > 1.5, null, { timeout: 30000 })
     const versions = detail.variants.map((v) => `live:${v.id}`)

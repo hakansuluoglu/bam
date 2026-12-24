@@ -14,8 +14,21 @@ import './ui.css'
 
 const join = (parts: Array<string | null | undefined | false>) => parts.filter(Boolean).join(', ')
 
-/** A section of a list: "Favoriler", "Son izlenenler", "Gruplar". `first`: the first on its page, 4 under what is above it. */
-export function ListHead({ children, id, first = false }: { children: ReactNode; id?: string; first?: boolean }) {
+/**
+ * A section of a list: "Favoriler", "Son izlenenler", "Gruplar". `first`: the first on its page, 4
+ * under what is above it. `aside`: a few words at the right end in sis ("25 Aralık" after "Yarın").
+ */
+export function ListHead({ children, id, first = false, aside }: { children: ReactNode; id?: string; first?: boolean; aside?: string }) {
+  if (aside) {
+    return (
+      <div className={first ? 'ui-head-line ui-head-line--first' : 'ui-head-line'}>
+        <h2 className="ui-head" id={id}>
+          {children}
+        </h2>
+        <span className="ui-head-aside">{aside}</span>
+      </div>
+    )
+  }
   return (
     <h2 className={first ? 'ui-head ui-head--first' : 'ui-head'} id={id}>
       {children}

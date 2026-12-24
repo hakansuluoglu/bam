@@ -89,8 +89,10 @@ function useUntil(until: number): void {
  *
  * While the server is out of reach nobody knows what the television shows: no lamp (it means "on
  * air now" only), and a plain "TV'de aç" that does nothing until the server answers again.
+ *
+ * `onPress` runs in the tap, just before the command goes (Kanal seç stores the choice with it).
  */
-export function TvButton({ target, exact = false, here = false, className }: { target: TvTarget; exact?: boolean; here?: boolean; className?: string }) {
+export function TvButton({ target, exact = false, here = false, className, onPress }: { target: TvTarget; exact?: boolean; here?: boolean; className?: string; onPress?: () => void }) {
   const key = targetKey(target)
   const variant = targetVariant(target)
   const tvItem = useTvItem()
@@ -120,7 +122,14 @@ export function TvButton({ target, exact = false, here = false, className }: { t
       type="button"
       className={`ui-btn ui-btn--line ui-tvbtn${opening ? ' ui-tvbtn--opening' : ''}${className ? ` ${className}` : ''}`}
       aria-busy={opening ? true : undefined}
-      onClick={opening ? undefined : () => void openOnTv(target)}
+      onClick={
+        opening
+          ? undefined
+          : () => {
+              if (onPress) onPress()
+              void openOnTv(target)
+            }
+      }
     >
       {opening ? words.opening : words.tvOpen}
     </button>

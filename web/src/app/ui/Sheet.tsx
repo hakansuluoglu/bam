@@ -2,6 +2,7 @@
 // Opaque kadran over a murekkep scrim; it slides in with a transform and closes on the scrim, its
 // close word, Esc or Back.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useFitStep } from './fit'
 import './ui.css'
 
 export interface SheetProps {
@@ -15,6 +16,16 @@ export interface SheetProps {
 }
 
 const CLOSE_MS = 120
+
+/** The title on the ladder (SPEC 4.7): semi-expanded, then condensed, then condensed on two lines. */
+function Title({ text }: { text: string }) {
+  const [ref, step] = useFitStep<HTMLHeadingElement>(text, 3)
+  return (
+    <h2 ref={ref} className={`ui-sheet-title ui-sheet-title--${step}`}>
+      {text}
+    </h2>
+  )
+}
 
 export function Sheet({ open, onClose, title, close = 'Kapat', children }: SheetProps) {
   // Kept mounted for the closing motion; `shown` drives the transform.
@@ -46,7 +57,7 @@ export function Sheet({ open, onClose, title, close = 'Kapat', children }: Sheet
       <div className="ui-sheet-scrim" onClick={onClose} aria-hidden="true" />
       <div className="ui-sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel}>
         <div className="ui-sheet-head">
-          <h2 className="ui-sheet-title">{title}</h2>
+          <Title text={title} />
           {close ? (
             <button type="button" className="ui-sheet-close" onClick={onClose}>
               {close}
