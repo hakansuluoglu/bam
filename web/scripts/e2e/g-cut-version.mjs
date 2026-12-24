@@ -25,14 +25,21 @@
 //      set cannot play: an offline screen's report is nobody, so it plays the version it walked to;
 //   7. as 1, while a screen that is online reports it plays the channel on a third version the server
 //      does not hold: a report naming another version is nobody on the one let go of, so the version
-//      asked for plays.
+//      asked for plays;
+//   8. as 2, while the server's side of the television's own last request for the version it walked away
+//      from is still open after the cut (its close lost with the network): a viewer there may be this
+//      screen's own, so it plays the version it walked to, then and after that request is gone;
+//   9. as 2, while another screen opens the channel on that version during the cut and stays: the relay
+//      cannot tell that viewer from 8's, the server can (it knows the television's token there), and
+//      refuses the version walked to, so the television says "Bu yayın bu ekranda açılamıyor" as without
+//      a cut, sends nothing more, and the other screen keeps the channel.
 //
 //   node scripts/e2e/g-cut-version.mjs --url http://localhost:8880
 //
 // The cut aborts the television's stream requests and checks for 8 s while its event stream stays up
 // (as in gate cut-off, leg 4), so a command still reaches it. "Cannot play" is made in its browser as in
 // gate version-join: the server sees the very request from Node, the browser gets bytes that are no
-// video. The other screen of leg 3 is a request from here with a token of this server's key, read from
+// video. The other screen of legs 3 and 9 is a request from here with a token of this server's key, read from
 // the television's token; the screens of legs 6 and 7 are records registered from here with a report,
 // leg 7's with its event stream held open. The channel (three or more working versions, near the top of its group) is
 // picked at run time. Chrome plays MPEG-TS only through mpegts.js, which never runs on Chromium 53: no
@@ -70,10 +77,13 @@ const shown = (url) => `${url.pathname}${url.search.replace(/s=[^&]*/, 's=..')}`
  * What the television's browser gets. `cut`: nothing (aborted). `learning`: what the channel's address
  * opens is a version this set cannot play (`cannot`), and from then on that version, by either address,
  * gets bytes that are no video while the server still sees the request. `cutOnWalk`: the first request
- * for a version's own address starts a cut of CUT_MS.
+ * for a version's own address starts a cut of CUT_MS. `linger` (ms): the server's side of the browser's
+ * last such request stays open until that long after the cut, as when the browser's close of it is lost
+ * with the network and reaches the server only later (an older one closes when the browser makes a newer one).
  */
 async function control(tv) {
-  const c = { cut: false, learning: false, cutOnWalk: false, walked: null, cutAt: 0, cannot: new Set(), unanswered: 0, asked: [] }
+  const c = { cut: false, learning: false, cutOnWalk: false, linger: 0, walked: null, cutAt: 0, cannot: new Set(), unanswered: 0, asked: [] }
+  const copies = []
   await tv.context.route((url) => CUT.test(url.pathname), (route) => {
     const url = new URL(route.request().url())
     const version = /^\/live\/e\/(\d+)\.ts$/.exec(url.pathname)
@@ -83,6 +93,8 @@ async function control(tv) {
       c.cut = true
       c.cutAt = Date.now()
       setTimeout(() => { c.cut = false }, CUT_MS)
+      const last = copies[copies.length - 1]
+      if (c.linger && last) setTimeout(() => last.abort(), CUT_MS + c.linger)
     }
     if (c.cut) {
       if (url.pathname === '/api/stream/check') c.unanswered += 1
@@ -94,11 +106,22 @@ async function control(tv) {
     if ((channelAddress && (c.learning || c.cannot.has(prefer))) || (version && c.cannot.has(Number(version[1])))) {
       // The server sees the very request; the browser gets no video.
       const stop = new AbortController()
-      fetch(url.toString(), { signal: stop.signal }).then((res) => {
+      if (c.linger) for (const old of copies.splice(0)) old.abort()
+      copies.push(stop)
+      fetch(url.toString(), { signal: stop.signal }).then(async (res) => {
         const entry = Number(res.headers.get('x-bam-entry'))
         c.asked.push(`${shown(url)} ${res.status}${entry ? ` (${entry})` : ''}, no video here`)
         if (c.learning && res.status === 200 && entry) c.cannot.add(entry)
-        setTimeout(() => stop.abort(), 1500)
+        if (!c.linger) {
+          setTimeout(() => stop.abort(), 1500)
+          return
+        }
+        // Read until stopped: a body nobody reads may be closed from here before that.
+        try {
+          for await (const _ of res.body) { /* read */ }
+        } catch {
+          // stopped
+        }
       }, () => {})
       return route.fulfill({ status: 200, contentType: 'video/mp2t', body: junk })
     }
@@ -320,6 +343,96 @@ async function switchWithReport(base, browser, pages, channel, versions) {
   await seven.context.close()
 }
 
+/** Leg 8: leg 2 while this screen's own last request for the version it walked away from is still open at the server. */
+async function walkOwnRequest(base, browser, pages, channel) {
+  await idleRelay(base)
+  const eight = await openTv(browser, base, { floor: false, name: 'tv walk own request' })
+  pages.push(eight)
+  const c8 = await control(eight)
+  const id8 = await tvOnline(base, eight.page)
+  c8.learning = true
+  c8.cutOnWalk = true
+  c8.linger = 6000
+  await playOn(base, id8, { channelId: channel.id, warm: false })
+  await waitFor(async () => c8.walked, (w) => w !== null, { what: 'the television to move to another version', timeout: 60000, every: 100 })
+  const bad = [...c8.cannot][0]
+  const walked = c8.walked
+  const token = (await playerState(eight.page)).token
+  await eight.page.waitForTimeout(Math.max(0, c8.cutAt + CUT_MS - Date.now()))
+  await waitFor(async () => c8.cut, (cut) => !cut, { what: 'the cut to end', timeout: 5000, every: 50 })
+  const st = await relay(base)
+  const left = st.live.filter((s) => s.key === String(bad) && s.state !== 'closed')[0]
+  expect(bad !== undefined && walked !== bad && c8.unanswered > 0 && !!left && left.viewers === 1 && st.hls.length === 0,
+    `it cannot play ${bad} and moves to ${walked}, which gets no answer for 8 s (${c8.unanswered} checks unanswered); the server still feeds ${bad} to one viewer, its own last request for it, still open (viewers ${left ? left.viewers : '-'}, no packager)`)
+  const from = c8.asked.length
+  const end = await settle(eight.page, 'the television after the cut')
+  const on = await fed(base)
+  console.log(`  ..  television: ${end.seen}; its stream requests since: ${c8.asked.slice(from).join(', ')}`)
+  expect(end.s.state === 'playing' && end.s.token === token && on.length === 1 && on[0] === String(walked),
+    `it plays ${walked} ${(end.ms / 1000).toFixed(1)} s after the cut with the same token, not "başka ekranda açıldı" (${end.s.state}${end.s.row ? ` "${end.s.row}"` : ''}; the relay feeds ${on.join(', ') || 'nothing'})`)
+  await eight.page.waitForTimeout(Math.max(0, c8.cutAt + CUT_MS + c8.linger + 3000 - Date.now()))
+  const later = await playerState(eight.page)
+  expect(!!later && later.state === 'playing', `and once its old request is gone too it still plays (${later && later.state})`)
+  await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: id8 } })
+  forgetCut(eight)
+  await eight.context.close()
+}
+
+/** Leg 9: leg 2 while another screen opens the channel on the version this set cannot play during the cut, and stays. */
+async function walkOtherScreen(base, browser, pages, channel) {
+  await idleRelay(base)
+  const nine = await openTv(browser, base, { floor: false, name: 'tv walk other screen' })
+  pages.push(nine)
+  const c9 = await control(nine)
+  const id9 = await tvOnline(base, nine.page)
+  c9.learning = true
+  c9.cutOnWalk = true
+  await playOn(base, id9, { channelId: channel.id, warm: false })
+  await waitFor(async () => c9.walked, (w) => w !== null, { what: 'the television to move to another version', timeout: 60000, every: 100 })
+  const bad = [...c9.cannot][0]
+  const walked = c9.walked
+  const token = (await playerState(nine.page)).token
+  const key = String(token || '').split('.')[0]
+  const stays = new AbortController()
+  const res = await fetch(`${base}/live/c/${encodeURIComponent(channel.id)}.ts?prefer=${bad}&s=${key}.gate${Date.now().toString(36)}`, { signal: stays.signal })
+  let bytes = 0
+  const reading = (async () => {
+    try {
+      for await (const chunk of res.body) bytes += chunk.length
+    } catch {
+      // stopped
+    }
+  })()
+  try {
+    await nine.page.waitForTimeout(Math.max(0, c9.cutAt + CUT_MS - Date.now()))
+    await waitFor(async () => c9.cut, (cut) => !cut, { what: 'the cut to end', timeout: 5000, every: 50 })
+    const st = await relay(base)
+    const left = st.live.filter((s) => s.key === String(bad) && s.state !== 'closed')[0]
+    expect(bad !== undefined && walked !== bad && c9.unanswered > 0 && res.status === 200 && res.headers.get('x-bam-entry') === String(bad) && !!left && left.viewers === 1,
+      `it cannot play ${bad} and moves to ${walked}, which gets no answer for 8 s (${c9.unanswered} checks unanswered); meanwhile another screen opened the channel on ${bad} (${res.status}) and stays, one viewer the relay cannot tell from this screen's own request (viewers ${left ? left.viewers : '-'})`)
+    const watch = watchRelay(base)
+    const from = c9.asked.length
+    const end = await settle(nine.page, 'the television after the cut')
+    const since = c9.asked.slice(from)
+    console.log(`  ..  television: ${end.seen}; its stream requests since: ${since.join(', ')}`)
+    expect(end.s.state === 'failed' && end.s.row === 'Bu yayın bu ekranda açılamıyor' && since.some((a) => a.indexOf(`/live/e/${walked}.ts`) === 0 && / 409/.test(a)),
+      `the server refuses ${walked} while the other screen watches ${bad}, and the television says "${end.s.row}" as it does when nothing was cut (${end.s.state})`)
+    const requestsAtEnd = c9.asked.length
+    const bytesAtEnd = bytes
+    await nine.page.waitForTimeout(5000)
+    const watched = await watch.stop()
+    const moved = watched.samples.filter((x) => x.holding.length !== 1 || x.holding[0] !== `live:${bad}`)
+    expect(c9.asked.length === requestsAtEnd && bytes > bytesAtEnd, `no further stream request in 5 s, and the other screen keeps receiving (${bytes - bytesAtEnd} bytes)`)
+    expect(moved.length === 0 && watched.maxUp <= 1, `the relay held the other screen's version all along (other: ${moved.slice(0, 3).map((x) => x.holding.join('+') || 'none').join(', ') || 'none'}; most upstreams ${watched.maxUp})`)
+  } finally {
+    stays.abort()
+    await reading
+  }
+  await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: id9 } })
+  forgetCut(nine)
+  await nine.context.close()
+}
+
 async function legs(base, browser, pages) {
   const { group, channel } = await channelWithVersions(base)
   expect(!!channel, `a channel with ${channel && channel.variants.length} working versions (group "${group && group.name}")`)
@@ -501,6 +614,10 @@ async function legs(base, browser, pages) {
   await handOver(base, browser, pages, group, channel)
   await walkWithReport(base, browser, pages, channel)
   await switchWithReport(base, browser, pages, channel, versions)
+  // 8. and 9. A viewer on the version the start walked away from may be its own request: the server,
+  // which knows the token there, decides.
+  await walkOwnRequest(base, browser, pages, channel)
+  await walkOtherScreen(base, browser, pages, channel)
   noConsoleErrors()
 }
 
