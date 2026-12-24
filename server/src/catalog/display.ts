@@ -52,7 +52,7 @@ export const ABROAD = /^([A-Z]{2,3})\s*:\s*(?=\S)/
 
 export interface ShownName {
   name: string
-  /** What the provider put in brackets after the name ("Maç Saati Açık"), shown small under it. */
+  /** What the provider put in brackets after the name ("Yalnız Hafta Sonu"), shown small under it. */
   remark: string
   /** For a channel the provider marks as another country's ("DE: ZDF"): the country in Turkish, else empty. */
   country: string

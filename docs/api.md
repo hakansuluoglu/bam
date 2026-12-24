@@ -65,7 +65,7 @@ channel several times in different qualities; those are its **versions**.
 type Channel = {
   id: string            // "bein-spor-1"
   name: string          // "BeIN Spor 1": ready to show (prefixes dropped, capitals calmed)
-  remark: string        // what the provider wrote in brackets, e.g. "Maç Saati Açık"; usually ""
+  remark: string        // what the provider wrote in brackets, e.g. "Yalnız Hafta Sonu"; usually ""
   country: string       // "Almanya" for a channel of another country, else ""
   logo: string          // "/img?u=..." or ""  (often missing: design for no logo)
   groups: string[]      // group ids this channel appears in
@@ -281,11 +281,11 @@ id that matches no screen answers 404 (below) before anything is sent or any str
   channel of another country is named with it: `"Liman TV (Bulgaristan)"`); send the chosen one back as
   `channelId`. With more than three, `say` names the first three and asks for the channel's full name.
   When the text is the very name of one of the tied channels, that one plays and there is no 409:
-  `"ES TV"` plays ES TV although the Spanish "Baby TV" (provider name `ES: BABY TV`) fits it just as
+  `"UK TV"` plays UK TV although the British "Baby TV" (provider name `UK: BABY TV`) fits it just as
   well; the 200 then has `ambiguous: true` and the others in `alternatives`. Names count as the same
   when they sound the same: case, accents, punctuation, spaces and number words do not matter
   (`"tv iki"` is `"TV 2"`, `"tv2"` too), and words that are in none of the tied channels' names are
-  left out (`"ES TV aç"`, `"ES TV lütfen"` play ES TV as well). The same goes for channels that share
+  left out (`"UK TV aç"`, `"UK TV lütfen"` play UK TV as well). The same goes for channels that share
   one name (the same channel listed twice): they are no choice, and the first of them plays, as before.
 * The server starts fetching the channel immediately, so the picture is ready when the screen asks.
 

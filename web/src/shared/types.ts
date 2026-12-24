@@ -98,7 +98,7 @@ export interface Channel {
   id: string
   /** Ready to show. Screens never tidy names. */
   name: string
-  /** What the provider wrote in brackets ("Maç Saati Açık"); usually "". Goes to the plate sub-line. */
+  /** What the provider wrote in brackets ("Yalnız Hafta Sonu"); usually "". Goes to the plate sub-line. */
   remark: string
   /** "Almanya" for a channel of another country, else "". */
   country: string

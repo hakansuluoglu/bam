@@ -31,7 +31,7 @@ export interface Channel {
   id: string
   /** As shown: "BeIN Spor 1" (see display.ts). */
   name: string
-  /** What the provider wrote in brackets after the name, e.g. "Maç Saati Açık". */
+  /** What the provider wrote in brackets after the name, e.g. "Yalnız Hafta Sonu". */
   remark: string
   /** For another country's channel ("DE: ZDF" is shown as "ZDF"): the country in Turkish, else empty. */
   country: string

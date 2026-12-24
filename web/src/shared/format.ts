@@ -114,7 +114,7 @@ export function episodeLabel(season: number, episode: number): string {
   return `S${two(season)} B${two(episode)}`
 }
 
-/** A thousands-separated count for the setup sentences: 2169 -> "2.169". */
+/** A thousands-separated count for the setup sentences: 1250 -> "1.250". */
 export function count(n: number): string {
   return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
 }

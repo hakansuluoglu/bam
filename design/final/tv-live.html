@@ -117,7 +117,7 @@ body{font-family:var(--font);color:var(--fildisi);font-variant-numeric:tabular-n
 <div class="abs band"></div>
 
 <div class="g" id="g"></div>
-<div class="abs online g">BeIN Spor</div>
+<div class="abs online g">Spor Paketi</div>
 <div class="abs scrim down" style="left:96px;top:916px;width:330px;height:110px"></div>
 
 <div class="c" id="c"></div>
@@ -150,7 +150,7 @@ body{font-family:var(--font);color:var(--fildisi);font-variant-numeric:tabular-n
 <script>
 /* An invented line-up of public channel names, collapsed by the rules in web/DESIGN.md.
    Lists have a first and a last item: they never wrap. */
-var GROUPS=['Favoriler','Son izlenenler','Ulusal','Haber','BeIN Spor','Spor','Belgesel','Sinema','Film kanalları','Çocuk','Müzik','Yerel','Yurt dışı'];
+var GROUPS=['Favoriler','Son izlenenler','Ulusal','Haber','Spor','Spor Paketi','Sinema','Belgesel','Çocuk','Müzik','Yerel','Yurt dışı'];
 var CHANNELS=[['BeIN Spor Haber',1],['BeIN Spor 1',9],['BeIN Spor 2',3],['BeIN Spor 3',3],['BeIN Spor 4',1],['BeIN Spor 5',1],['BeIN Spor Max 1',1],['BeIN Spor Max 2',1],['BeIN Series 1',1],['BeIN Series 2',1],['BeIN Gurme',1],['BeIN H&D',1]];
 /* heaviest stream first: measured bitrate, then nominal rank for versions never opened */
 var VERSIONS=[['4K','2160p50','HEVC','16,4 Mbit/sn'],['UHD','2160p25','HEVC','10,2 Mbit/sn'],['Feed 10k','1080p50','H.264','9,6 Mbit/sn'],['RAW','1080p50','H.264','8,8 Mbit/sn'],['50 fps','1080p50','H.264','7,4 Mbit/sn'],['FHD','1080p25','H.264','5,1 Mbit/sn'],['HD','720p50','H.264','3,6 Mbit/sn'],['HD yedek'],['SD','576p25','H.264','2,1 Mbit/sn']];
@@ -170,7 +170,7 @@ function drum(id,n,sel,o,html){
   document.getElementById(id).innerHTML=h;
 }
 var WIDE={pitch:72,firstAbove:440,firstBelow:680,above:5,below:5};
-drum('g',GROUPS.length,4,WIDE,function(i){return (EXTRA[GROUPS[i]]||'')+GROUPS[i]});
+drum('g',GROUPS.length,5,WIDE,function(i){return (EXTRA[GROUPS[i]]||'')+GROUPS[i]});
 drum('c',CHANNELS.length,1,WIDE,function(i){var c=CHANNELS[i];return c[0]+(c[1]>1?'<span class="n">'+c[1]+' sürüm</span>':'')});
 drum('v',VERSIONS.length,3,{pitch:56,firstAbove:442,firstBelow:678,above:2,below:5},function(i){
   var v=VERSIONS[i];

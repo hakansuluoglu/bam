@@ -325,7 +325,7 @@ Held arrow: after the third repeat event, steps happen every 90 ms with no trans
   has more than one version; nothing otherwise.
 - The channel that is on air shows a 16 px lamp at x 423 and "açık" in place of the count.
 - A parenthetical in the provider name is not part of the name: it moves to the plate sub-line
-  ("NBA League Pass 1", sub-line "Maç Saati Açık").
+  ("Atlas Spor 1", sub-line "Yalnız Hafta Sonu").
 
 ### 6.3 Channel mark (the no-logo default)
 
@@ -669,7 +669,7 @@ Vocabulary: a channel is "açık", never "oynuyor". The centre key is "Tamam". V
   written (TV, TRT, ATV, NOW, A2, TV8.5, BeIN). A misspelt word stays misspelt: the rules calm
   capitals, they correct no spelling beyond the table.
 - A trailing parenthetical that is not a version word leaves the name and is shown, as written,
-  in the plate sub-line: `SPOR 1 (Maç Saati Açık)` → "Spor 1" + "Maç Saati Açık".
+  in the plate sub-line: `ATLAS SPOR 1 (Yalnız Hafta Sonu)` → "Atlas Spor 1" + "Yalnız Hafta Sonu".
 - Prefixes `YEREL | ` and `TR: ` / `TR : ` and the small-caps tag `ʜᴅ` are dropped.
 - Entries named `DUYURU` or ending in `INFO` are provider notices and are not listed.
 
@@ -680,20 +680,21 @@ Each provider group becomes one drum entry, in the order its channels first appe
 | Provider group | Shown as |
 |---|---|
 | (pinned) | Favoriler, Son izlenenler |
-| ULUSAL | Ulusal |
-| ULUSAL 4K | not shown as a group: merged into Ulusal (rule below) |
-| HABER | Haber |
-| SPOR | Spor |
-| BELGESEL | Belgesel |
-| ÇOCUK | Çocuk |
-| a name in the display table, e.g. `KURDISH` | the table's name: Kürtçe |
+| ULUSAL KANALLAR | Ulusal kanallar |
+| 4K VE RAW | not shown as a group: its channels are all in Ulusal kanallar already (rule below) |
+| Haber Kanalları | Haber kanalları |
+| Spor Paketi | Spor Paketi |
+| Belgesel Kanalları | Belgesel kanalları |
+| Çocuk Kanalları | Çocuk kanalları |
+| a name in the display table (`GROUP_NAMES` in server/src/catalog/display.ts) | the table's name |
 | every group named `XX:` or `XXX:` | one entry, Yurt dışı, opening a list of countries (Almanya, Hollanda, Fransa, İngiltere, ...) |
 | a group named as adult (`+18`, `ADULT`, ...; `hidden: true`) | not shown unless `showHidden` is on; then last, as "Yetişkin" |
 
-Rule behind the ULUSAL 4K row: a group whose name is another group's name plus a quality word
-(4K, UHD, FHD, HD, RAW) is merged into that group. Its entries become versions of the channels
-with the same name; an entry with no match is appended to the end of the base group as its own
-channel.
+Rule behind the 4K VE RAW row: entries of one channel name are versions of one channel, whichever
+group they come in, and a channel belongs to every group it has an entry in. A group none of whose
+channels is new (every one already appeared in an earlier group, as when a group holds only the
+RAW and 4K versions of the national channels) is not listed. A group with even one channel of its
+own is listed.
 
 ### 10.3 Guide
 

@@ -1,4 +1,4 @@
-// A long server list read a page at a time: the 5,700 films, the 970 series, a group of channels.
+// A long server list read a page at a time: thousands of films, hundreds of series, a group of channels.
 // Sparse, so an index that is not loaded yet is simply undefined; a screen draws a placeholder for
 // it and asks for the pages around the index it shows. No UI here; React reads it through
 // `subscribe` and `getVersion` (useSyncExternalStore).

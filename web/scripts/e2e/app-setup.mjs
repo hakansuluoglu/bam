@@ -10,10 +10,10 @@
 // Exit code 0 when it passes, 1 when it fails.
 import { api, arg, expect, launch, openPhone, run, waitFor } from './lib.mjs'
 
-/** "2.169" -> 2169: the page groups thousands with dots (Turkish). */
+/** "1.250" -> 1250: the page groups thousands with dots (Turkish). */
 const number = (text) => Number(String(text).replace(/\./g, ''))
 
-/** The count before `word` in a sentence like "Hazır. 2.169 kanal, 5.688 film, 969 dizi."; a part the page leaves out is zero. */
+/** The count before `word` in a sentence like "Hazır. 1.250 kanal, 3.400 film, 610 dizi."; a part the page leaves out is zero. */
 const countBefore = (sentence, word) => {
   const match = new RegExp(`([\\d.]+) ${word}`).exec(sentence)
   return match ? number(match[1]) : 0
