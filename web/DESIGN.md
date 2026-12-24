@@ -660,7 +660,7 @@ Sentence case. `{}` marks a value. `[ ]` marks a key cap (6.10); the brackets ar
 | Night row | gece |
 | Empty day | Bugün maç yok / İlk maç yarın, saat {saat}. Favorilerin aşağıda. ("Favorilerin aşağıda." only when there are favourites) |
 | Score source down | Skorlar şu an gelmiyor / Yayın akışındaki maçlar skorsuz görünüyor. Akışta olmayan maçlar skorlar gelince geri gelir. / Son skor: {saat}. Yeniden deneniyor. (the foot line only once a score service has answered and stops) |
-| No score service (today) | the score-source-down band on top (SPEC 11: a day from the guide alone is that state); a live band's state "Başlangıç {saat}", no score column; source line "Maç saatleri ve kanallar sağlayıcının yayın akışından gelir." |
+| No score service (today) | no band: none was chosen, so nothing is down; a live band's state "Başlangıç {saat}", no score column; source line "Maç saatleri ve kanallar sağlayıcının yayın akışından gelir." |
 | Source line | Maç saatleri ve kanallar sağlayıcının yayın akışından, skorlar skor servisinden gelir. Son skor {saat}. (with a score service) |
 | Bugün foot lines | {the guide's own error sentence} / Bu kanal listesinin yayın akışı yok; maçlar burada görünmez. / Bugünün maçları şu an alınamadı. Birazdan yeniden denenir. |
 | Kanal seç, likely | Bu maç yayın akışında yok. Yayın hakkı {hak sahibi} kanallarında, muhtemelen bu ikisinden birinde. ({hak sahibi}: the words the channels' names share, else "{a} ve {b}"; one channel: "… kanalında, muhtemelen orada."; three: "bunlardan birinde") / pick sub "Yayın akışı boş" (the household's pick: "Seçtiğin kanal") / Seçtiğin kanal bu maç için hatırlanır. / Kapat |

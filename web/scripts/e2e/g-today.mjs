@@ -3,10 +3,8 @@
 //      sonra as bands, then Daha sonra, Yarın and Bitenler as time-led rows, each section holding the
 //      events of its state in the server's order; then Favoriler and the source line. What is on air
 //      in the house moves first in Şimdi canlı (checked in 4).
-//   2. No score service is chosen (`scores: null`): SPEC 11 makes that the score-source-down state
-//      of 4.5. The band "Skorlar şu an gelmiyor" with its sentence sits on top, before the first
-//      section; no score is drawn anywhere, a live band says "Başlangıç {saat}" and a coming one its
-//      time. A day with scores (invented, 7) has no such band.
+//   2. No score service is chosen (`scores: null`), and that is no fault: no band about scores, no
+//      score drawn anywhere, a live band says "Başlangıç {saat}" and a coming one its time.
 //   3. One tap on "Telefonda aç" on a live band whose channel the guide is sure of plays that channel
 //      here; after "Küçült" Bugün is back, the strip shows the channel and the band reads
 //      "Telefonda açık" where its buttons stood. × stops it.
@@ -47,8 +45,6 @@ const SECTIONS = [
   { state: 'done', id: 'today-done', head: 'Bitenler', bands: false },
 ]
 const SOURCE = 'Maç saatleri ve kanallar sağlayıcının yayın akışından gelir.'
-/** The score-source-down band (SPEC 4.5), which SPEC 11 shows while no score service exists. */
-const NO_SCORES = ['Skorlar şu an gelmiyor', 'Yayın akışındaki maçlar skorsuz görünüyor. Akışta olmayan maçlar skorlar gelince geri gelir.']
 /** Ellipses the SPEC asks for: a band's competition, a side's name at the end of its ladder. */
 const CUT_ALLOWED = '.today-comp, .today-side-name--2'
 
@@ -78,7 +74,6 @@ const drawn = (page) =>
       source: source.map((p) => p.textContent),
       sourceLast: source.length > 0 && after(fav || slot, source[0]),
       say: [...document.querySelectorAll('.today-say')].map((s) => [...s.children].map((c) => c.textContent).join(' / ')),
-      sayFirst: !!slot && !!slot.firstElementChild && slot.firstElementChild.classList.contains('today-say'),
       scores: document.querySelectorAll('.today-score, .today-set, .today-pos').length,
       states: [...document.querySelectorAll('.today-band')].map((b) => ({ id: b.getAttribute('data-event'), state: b.getAttribute('data-state'), text: (b.querySelector('.today-state') || {}).textContent || '' })),
     }
@@ -296,11 +291,8 @@ run('today: Bugün lists the day in page order; one tap plays; a chosen channel 
     expect(order.ok, `the sections in page order, each with the events of its state in the server's order (${summary})`)
     expect(order.page.favorites && order.page.sourceLast && order.page.source[0] === SOURCE, `then Favoriler, then the source line: "${order.page.source[0]}"`)
 
-    // --- 2. no score service: the 4.5 band on top, no score, the start time ---
-    expect(
-      order.page.say.join(' | ') === `${NO_SCORES[0]} / ${NO_SCORES[1]}` && order.page.sayFirst,
-      `the score-source-down band on top: ${order.page.say.join(' | ') || 'none'}`,
-    )
+    // --- 2. no score service: no alarm, no score, the start time ---
+    expect(order.page.say.length === 0, `no band about scores (${order.page.say.join(' | ') || 'none'})`)
     expect(order.page.scores === 0, `no score drawn anywhere (${order.page.scores})`)
     const states = order.page.states.map((b) => {
       const e = order.view.events.find((x) => x.id === b.id)
@@ -607,7 +599,7 @@ run('today: Bugün lists the day in page order; one tap plays; a chosen channel 
 
     inv = await inventedPhone(browser, base, (v) => busyDay(v, match.id, own), 'phone, a busy evening')
     const busySay = await inv.page.evaluate(() => document.querySelectorAll('.today-say').length)
-    expect(busySay === 0, `with scores there is no score-source-down band (${busySay})`)
+    expect(busySay === 0, `a busy evening with scores has no band with a sentence (${busySay})`)
     const m = await bandOf(inv.page, match.id)
     expect(m.state === "10'" && m.sides.map((x) => x.score).join(',') === '0,0', `invented: a match with its score: ${m.state}, ${m.sides.map((x) => `${x.name} ${x.score}`).join(' / ')}`)
     const tn = await bandOf(inv.page, 'invented.tennis')

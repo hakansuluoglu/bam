@@ -3,9 +3,10 @@
 // time-led rows, then the household's first four favourite channels and the source line. A section
 // with nothing in it is not drawn; a day with no matches opens with a sentence and the favourites.
 //
-// No score service is chosen (`scores: null`): SPEC 11 makes that the score-source-down state of 4.5.
-// The band "Skorlar şu an gelmiyor" sits on top, the events come from the provider's guide alone with
-// no score, and the source line says only that ("Son skor" waits for a service that once answered).
+// No score service is chosen (`scores: null`): that is no fault, so nothing alarms about it. Events
+// come from the provider's guide alone, with no score, and the source line says only that. The
+// score-source-down band of SPEC 4.5 is for a service that was chosen and stopped answering; with
+// none chosen it would stand on top of the opening screen for good and say "şu an".
 import { clockAt } from '../../../shared/format'
 import type { TodayEvent } from '../../../shared/types'
 import {
@@ -53,16 +54,6 @@ function Quiet({ tomorrow, favorites }: { tomorrow: TodayEvent[]; favorites: boo
   )
 }
 
-/** The score-source-down band (SPEC 4.5), on top while no score service answers. */
-function NoScores() {
-  return (
-    <div className="today-say" data-say="noscore">
-      <p className="today-say-big">Skorlar şu an gelmiyor</p>
-      <p className="today-say-small">Yayın akışındaki maçlar skorsuz görünüyor. Akışta olmayan maçlar skorlar gelince geri gelir.</p>
-    </div>
-  )
-}
-
 export function TodayScreen(_props: AppScreenProps<'today'>) {
   const home = useLoad(() => api.home(), [])
   const changes = useFavoriteChanges()
@@ -89,14 +80,12 @@ export function TodayScreen(_props: AppScreenProps<'today'>) {
   const guide = !!view && view.guide.available
   // A day with no matches: nothing of today at all, a guide to say so from.
   const quiet = guide && !live.length && !soon.length && !later.length && !done.length
-  // No score service: the day is the guide's alone, said by the 4.5 band on top (SPEC 11).
-  const noScores = !!view && guide && !quiet && view.scores === null && !events.some((e) => e.score)
   // A channel taken off the favourites leaves at once.
   const favorites = home.data ? home.data.favoriteChannels.filter((c) => changes[c.id] !== false).slice(0, quiet ? FAVORITES_QUIET : FAVORITES_SHOWN) : []
   const favoriteRows = favorites.length ? (
     <section className="today-sec" aria-labelledby="today-favorites">
       <div className="today-pad">
-        <ListHead id="today-favorites" first={!quiet && !noScores && !events.length}>
+        <ListHead id="today-favorites" first={!quiet && !events.length}>
           Favoriler
         </ListHead>
         <div>
@@ -140,12 +129,11 @@ export function TodayScreen(_props: AppScreenProps<'today'>) {
   return (
     <div className="today">
       <div className="today-events" data-slot="today-events">
-        {noScores ? <NoScores /> : null}
-        <Section id="today-live" title="Şimdi canlı" events={live} bands first={!noScores} />
-        <Section id="today-soon" title="Az sonra" events={soon} bands first={!noScores && !live.length} />
-        <Section id="today-later" title="Daha sonra" events={later} bands={false} first={!noScores && !live.length && !soon.length} />
-        <Section id="today-tomorrow" title="Yarın" events={tomorrow} bands={false} first={!noScores && !live.length && !soon.length && !later.length} />
-        <Section id="today-done" title="Bitenler" events={done} bands={false} first={!noScores && !live.length && !soon.length && !later.length && !tomorrow.length} />
+        <Section id="today-live" title="Şimdi canlı" events={live} bands first />
+        <Section id="today-soon" title="Az sonra" events={soon} bands first={!live.length} />
+        <Section id="today-later" title="Daha sonra" events={later} bands={false} first={!live.length && !soon.length} />
+        <Section id="today-tomorrow" title="Yarın" events={tomorrow} bands={false} first={!live.length && !soon.length && !later.length} />
+        <Section id="today-done" title="Bitenler" events={done} bands={false} first={!live.length && !soon.length && !later.length && !tomorrow.length} />
       </div>
       {favoriteRows}
       {source}
