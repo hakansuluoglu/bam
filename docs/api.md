@@ -208,6 +208,11 @@ person wins, and an automatic retry never does.** The server enforces it; a scre
    connection. Nothing changes for the screen: its automatic retries keep the token, a deliberate
    start makes a new one. The server remembers the tokens of ended and taken-over streams for a day
    after their last use, across restarts.
+6. A start whose requests got no answer (the screen or the server was cut off) may never have
+   reached the server, and a token the server has not seen counts as a new decision. Such a start
+   must come back like the token of rule 5: with the same token and only into a free connection.
+   While another screen plays, show the state of rule 3; while another stream is still held with
+   nobody watching it, wait and ask again. The server cannot tell; the television's player does this.
 
 A stream address without `s` works (for VLC and the like) while the connection is free or the
 same stream is already running, and never pushes another stream out (409 instead). A player that

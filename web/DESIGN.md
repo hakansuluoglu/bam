@@ -580,6 +580,7 @@ Sentence case. `{}` marks a value. `[ ]` marks a key cap (6.10); the brackets ar
 |---|---|
 | Provenance, voice | Sesli komutla açıldı, {s} saniyede |
 | Provenance, phone | Telefondan açıldı, {s} saniyede |
+| Provenance, computer or iPad | Bilgisayardan açıldı, {s} saniyede (an iPad: "iPad'den açıldı") |
 | Provenance, remote | {s} saniyede açıldı |
 | Provenance, while opening | Açılıyor |
 | Buffer | {n} sn tampon |

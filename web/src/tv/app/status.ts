@@ -13,8 +13,8 @@
 // A film or channel still playing from its buffer keeps its picture: the row waits until the picture
 // stops or the viewer leaves the player. While the row is up it takes every key (Tamam tries again,
 // Geri leaves the app). The screen stays as it was underneath and the player keeps retrying; both
-// come back by themselves once the server answers (a start that gave up meanwhile for lack of an
-// answer is resumed then, see player.serverBack).
+// come back by themselves once the server answers (a start that got no answer asks then whether it
+// may come back, only into a free connection: player.serverBack).
 import { api } from '../../shared/api'
 import { get, OfflineError } from '../../shared/http'
 import { reachability, type Reachability } from '../../shared/reachable'

@@ -3,6 +3,7 @@
 //
 // Screens never see play tokens or stream addresses. Every `play*` call and `restart()` is a
 // deliberate start (new token); everything the player does on its own reuses that token.
+import { IPAD_NAME } from './device'
 import type { Channel, Command, DeviceStatus, Episode, Movie, PlaybackState, PlayItem, StreamRef } from './types'
 
 export type PlayState =
@@ -20,7 +21,7 @@ export type PlayState =
   | 'failed'
 
 /** Who asked for what is playing: this screen's own keys or touches, another screen, or the voice assistant. */
-export type PlayOrigin = 'here' | 'phone' | 'desktop' | 'voice'
+export type PlayOrigin = 'here' | 'phone' | 'desktop' | 'ipad' | 'voice'
 
 export type PlayEngine =
   /** Plain <video> (television: MPEG-TS; anywhere: MP4 files; Safari: HLS). */
@@ -110,12 +111,13 @@ export const IDLE_SNAPSHOT: PlayerSnapshot = {
 
 export const ZERO_PROGRESS: PlayerProgress = { position: 0, duration: 0, bufferSeconds: 0 }
 
-/** Who a command came from, for the provenance line. `from` is a device id or "voice". */
-export function originOfCommand(command: Command, devices: Array<{ id: string; kind: string }>, selfId: string | null): PlayOrigin {
+/** Who a command came from, for the provenance line. `from` is a device id or "voice". An iPad is a desktop that still has the name it gave itself. */
+export function originOfCommand(command: Command, devices: Array<{ id: string; kind: string; name?: string }>, selfId: string | null): PlayOrigin {
   if (command.from === selfId) return 'here'
   const sender = devices.filter((d) => d.id === command.from)[0]
   if (!sender) return 'voice'
-  return sender.kind === 'desktop' ? 'desktop' : 'phone'
+  if (sender.kind !== 'desktop') return 'phone'
+  return sender.name === IPAD_NAME ? 'ipad' : 'desktop'
 }
 
 /** The player state as the server's device status. In `taken` the screen reports idle with no item: the other screen is on air now. */

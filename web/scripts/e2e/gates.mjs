@@ -29,8 +29,9 @@ const GATES = [
   { id: 'film-reload', file: 'g-film-reload.mjs', what: 'a film reloaded automatically keeps its place and resume entry' },
   { id: 'cannot-open', file: 'g-cannot-open.mjs', what: 'a film or channel that cannot open ends in a message' },
   { id: 'tv-gone', file: 'g-tv-gone.mjs', what: 'after "Bam is gone from the television" the phone\'s TV buttons work again' },
-  { id: 'phone-words', file: 'g-phone-words.mjs', what: 'an iPad says "iPad"; setup without LG tools goes to the channels' },
+  { id: 'phone-words', file: 'g-phone-words.mjs', what: 'an iPad is called "iPad", also on the television; setup without LG tools goes to the channels' },
   { id: 'server-back', file: 'g-server-back.mjs', what: 'a start cut off from the server comes back by itself, never taking the connection back' },
+  { id: 'cut-off', file: 'g-cut-off.mjs', what: 'a start that never reached the server comes back only into a free connection' },
   { id: 'take-words', file: 'g-take-words.mjs', what: 'the television names who took its channel; a plain Durdur stays silent' },
   { id: 'g10', file: 'g10-budgets.mjs', what: 'budgets on every screen; no console errors in the other gates' },
 ]

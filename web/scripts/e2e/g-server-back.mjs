@@ -2,7 +2,8 @@
 // the server, the network gone for a while). It covers the screen with "Sunucuya ulaşılamıyor", and
 // the start gives up after about 30 s without a picture. Once the server answers again:
 //   1. nobody else has started anything meanwhile: the channel comes back by itself, with the same
-//      play token (an automatic retry, not a new start), and the row is gone;
+//      play token (an automatic retry, not a new start), and the row is gone; also when its first
+//      check after the return gets no answer (that one check is made to fail);
 //   2. a phone started another channel meanwhile: the television leaves it alone and says where the
 //      stream went ("Who gets the connection": an automatic retry never takes the connection), and
 //      for 15 s the relay never holds the television's channel.
@@ -11,7 +12,8 @@
 //
 // Only the television page loses the network (the browser is put offline); the server stays up, so
 // the phone can play meanwhile. The page's console lines for the requests that fail while it is
-// offline are left out of the check; any other console error still fails it.
+// offline, and for the check this gate aborts, are left out of the check; any other console error
+// still fails it. More ways back from such a start: g-cut-off.mjs.
 import { api, expect, launch, openTv, press, run, waitFor } from './lib.mjs'
 import { idleRelay, noConsoleErrors, openPhonePlayer, otherChannel } from './gate-lib.mjs'
 import { playerState, until } from './tv-player-lib.mjs'
@@ -19,9 +21,10 @@ import { playerState, until } from './tv-player-lib.mjs'
 /** The rows on the stage: the player's own and the shell's cover. */
 const rows = (page) => page.evaluate(() => Array.from(document.querySelectorAll('.tv-row')).map((r) => r.textContent.replace(/\s+/g, ' ').trim()))
 
-/** Leaves out the requests this gate made fail by putting the page offline. */
+/** Leaves out the requests this gate made fail: by putting the page offline, and the one check it aborts. */
 function forgetOffline(opened) {
-  const kept = opened.unexpected.filter((line) => line.indexOf('ERR_INTERNET_DISCONNECTED') < 0)
+  const made = (line) => line.indexOf('ERR_INTERNET_DISCONNECTED') >= 0 || (line.indexOf('ERR_FAILED') >= 0 && line.indexOf('/api/stream/check') >= 0)
+  const kept = opened.unexpected.filter((line) => !made(line))
   opened.unexpected.splice(0, opened.unexpected.length, ...kept)
 }
 
@@ -37,12 +40,21 @@ async function nothingHeld(base, timeout = 240000) {
   if (waited > 2500) console.log(`  ..  waited ${Math.round(waited / 1000)} s until the server held nothing`)
 }
 
+/** The plate the live screen shows for its focus: "group", "channel", ... */
+const plateKind = (page) => page.evaluate(() => {
+  const p = document.querySelector('[data-plate][data-shown="1"]:not([data-plate="row"])')
+  return p ? p.getAttribute('data-plate') : null
+})
+
 /** Opens the television, starts the channel under the live screen's focus while offline, and waits for the start to give up. */
 async function startCutOff(browser, base, name) {
   const tv = await openTv(browser, base, { name })
-  await tv.page.waitForTimeout(3000)
-  await press(tv.page, 'Enter')
-  await tv.page.waitForTimeout(1000)
+  // Canlı opens on the group column; Tamam there moves to its channels.
+  const first = await waitFor(() => plateKind(tv.page), (k) => !!k, { what: 'the live screen and its plate', timeout: 20000 })
+  if (first !== 'channel') {
+    await press(tv.page, 'Enter')
+    await waitFor(() => plateKind(tv.page), (k) => k === 'channel', { what: 'the focus on a channel', timeout: 10000 })
+  }
   await tv.context.setOffline(true)
   await press(tv.page, 'Enter')
   const covered = await waitFor(() => rows(tv.page), (r) => r.indexOf('Sunucuya ulaşılamıyor') >= 0, { what: 'the shell to say the server is out of reach', timeout: 20000, every: 250 })
@@ -57,10 +69,17 @@ run('server-back: a start cut off from the server comes back by itself, and neve
   await nothingHeld(base)
   const browser = await launch()
 
-  // 1. Nobody else plays: back by itself, same token.
+  // 1. Nobody else plays: back by itself, same token, although its first check after the return fails.
   const one = await startCutOff(browser, base, 'tv 1')
+  let failedChecks = 0
+  await one.tv.page.route(/\/api\/stream\/check/, (route) => {
+    if (failedChecks) return route.continue()
+    failedChecks += 1
+    return route.abort()
+  })
   await one.tv.context.setOffline(false)
   const back = await until(() => playerState(one.tv.page), (s) => !!s && s.state === 'playing', { what: 'the channel to come back', timeout: 30000, every: 250 })
+  expect(failedChecks === 1, 'the first check after the return got no answer')
   expect(back.value.token === one.token && back.value.item === one.item, `online again: the channel plays ${Math.round(back.ms / 1000)} s later with the same token`)
   const left = await waitFor(() => rows(one.tv.page), (r) => r.length === 0, { what: 'no row on the stage', timeout: 10000 })
   expect(left.length === 0, 'neither the shell nor the player says the server is out of reach any more')

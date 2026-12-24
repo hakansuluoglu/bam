@@ -30,6 +30,8 @@ async function tvToast(page, ms) {
   return null
 }
 
+const online = async (base, id) => !!((await api(base, '/api/devices')).body.devices || []).find((x) => x.id === id && x.online)
+
 const stateOf = async (base, id) => {
   const d = ((await api(base, '/api/devices')).body.devices || []).find((x) => x.id === id)
   return d && d.state ? { status: d.state.status, item: d.state.item ? String(d.state.item.id) : null } : { status: 'none', item: null }
@@ -39,7 +41,7 @@ const stateOf = async (base, id) => {
 async function toKumanda(phone) {
   for (let i = 0; i < 3 && !(await phone.page.locator('.app-tab').count()); i++) {
     await phone.page.goBack()
-    await phone.page.waitForTimeout(800)
+    await phone.page.locator('.app-tab').first().waitFor({ timeout: 3000 }).catch(() => {})
   }
   await phone.page.locator('.app-tab', { hasText: 'Kumanda' }).first().click()
   await phone.page.waitForSelector('.ui-plate .ui-where', { timeout: 20000 })
@@ -52,7 +54,7 @@ run('take-words: the television names who took its channel; a plain Durdur stays
   const tvId = await waitFor(() => deviceId(tv.page, 'tv'), (id) => !!id, { what: 'the television id' })
   const phone = await openPhonePlayer(browser, base, '/')
   const phoneId = await waitFor(() => deviceId(phone.page, 'phone'), (id) => !!id, { what: 'the phone id' })
-  await tv.page.waitForTimeout(1500)
+  await waitFor(() => online(base, phoneId), (on) => on, { what: 'the phone connected' })
   const { group, channel } = await otherChannel(base, null)
   const tvPlays = async () => {
     await playOn(base, tvId, { channelId: channel.id })
@@ -66,12 +68,15 @@ run('take-words: the television names who took its channel; a plain Durdur stays
   const row = `.ui-row[data-key="live:${channel.id}"] .ui-row-main`
   await phone.page.waitForSelector(row, { timeout: 20000 })
   await phone.page.locator(row).first().click()
-  await phone.page.waitForTimeout(1500)
-  if (await phone.page.locator('[data-player="hold"]').count()) await phone.page.getByRole('button', { name: 'Telefonda aç' }).click()
+  // The phone asks first (the television plays something) or plays at once.
+  const opened = await waitFor(() => phone.page.evaluate(() => {
+    const p = document.querySelector('[data-player]')
+    return p ? p.getAttribute('data-player') : null
+  }), (s) => s === 'hold' || s === 'playing', { timeout: 30000, every: 200, what: 'the hold screen or the phone playing' })
+  if (opened === 'hold') await phone.page.getByRole('button', { name: 'Telefonda aç' }).click()
   await waitFor(() => stateOf(base, phoneId), (s) => s.status === 'playing' && s.item === channel.id, { timeout: 40000, every: 500, what: 'the phone playing the same channel' })
   await toKumanda(phone)
-  await phone.page.waitForTimeout(1500)
-  const where = (await phone.page.locator('.ui-plate .ui-where').first().textContent()).trim()
+  const where = await waitFor(async () => (await phone.page.locator('.ui-plate .ui-where').first().textContent()).trim(), (w) => w === 'Televizyonda açık', { timeout: 10000, every: 250, what: 'the plate aiming at the television' })
   expect(where === 'Televizyonda açık', `both play it; the phone's plate aims at the television ("${where}")`)
   await phone.page.getByRole('button', { name: 'Durdur' }).click()
   const plain = await tvToast(tv.page, 5000)
@@ -80,7 +85,7 @@ run('take-words: the television names who took its channel; a plain Durdur stays
   expect((await stateOf(base, phoneId)).status === 'playing', 'the phone still plays')
   await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: phoneId } })
   await waitFor(() => stateOf(base, phoneId), (s) => s.status === 'idle' || s.status === 'none', { timeout: 20000, every: 500, what: 'the phone idle' })
-  await tv.page.waitForTimeout(4500)
+  await waitFor(() => toastNow(tv.page), (t) => t === null, { what: 'no toast on the television', timeout: 10000 })
 
   // 2. "Telefona al" from an idle phone.
   await tvPlays()
@@ -98,7 +103,7 @@ run('take-words: the television names who took its channel; a plain Durdur stays
   await tvPlays()
   await press(tv.page, 'Back')
   await waitFor(() => playerState(tv.page), (s) => s === null, { what: 'the browse screen', timeout: 5000 })
-  await tv.page.waitForTimeout(1500)
+  await waitFor(() => online(base, deskId), (on) => on, { what: 'the computer connected' })
   // The line of step 2 may still be up: the next one must be told apart from it.
   await waitFor(() => toastNow(tv.page), (t) => t === null, { what: 'no toast on the television', timeout: 10000 })
   const shows = (await api(base, '/api/series?limit=60')).body.items

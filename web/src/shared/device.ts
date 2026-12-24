@@ -48,8 +48,11 @@ export function touchPageKind(): DeviceKind {
  * record has no name of its own (see createSession), so a name the household gives it stays.
  */
 export function ownDeviceName(kind: DeviceKind): string | undefined {
-  return kind === 'desktop' && env.ipad ? 'iPad' : undefined
+  return kind === 'desktop' && env.ipad ? IPAD_NAME : undefined
 }
+
+/** The name an iPad gives itself: a desktop record still called so is an iPad (originOfCommand). */
+export const IPAD_NAME = 'iPad'
 
 /** The server's name for a desktop nobody named. */
 export const DEFAULT_DESKTOP_NAME = 'Bilgisayar'
