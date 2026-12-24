@@ -396,7 +396,9 @@ Single instances and hooks: `session`, `player`, `nav`, `video` (the page's one
   inside a touch). `takeHere(onAir)` ("Telefona al"; the layer stops the other screen once the
   picture shows here) and `sendHereToTv()` ("TV'ye gönder" in the player). Sending what plays here to
   the television is a hand-over (`handoverStore`): this device plays on until the television reports
-  that stream playing, then stops; the strip says "TV'ye geçiyor" meanwhile.
+  that stream playing, then stops; the strip says "TV'ye geçiyor" meanwhile. A live channel is sent
+  with `handover: true`: a television that cannot play this device's version may move the channel
+  to another one, and this device then plays out what it holds (docs/api.md, rule 2).
 - **Controls**: `controlOnAir(onAir, action, value?)` goes to this device's player when the thing is
   on air here, otherwise `POST /api/control` to that device's id (a desktop showing the television
   stage is not `'tv'`).

@@ -229,6 +229,55 @@ test('a phone that watches through HLS keeps its channel; once it has stopped fe
   }
 })
 
+test('a phone that handed its channel over does not hold the television\'s walk back; its own stream ends with the move', async () => {
+  const t = await setup()
+  try {
+    let polling = true
+    const polls: number[] = []
+    const poller = (async () => {
+      while (polling) {
+        try {
+          const r = await fetch(`${t.bam.base}/hls/c/${t.channel}/index.m3u8?prefer=41&s=phone-h1`, { redirect: 'follow' })
+          polls.push(r.status)
+          await r.arrayBuffer()
+        } catch {
+          polls.push(0)
+        }
+        await sleep(1000)
+      }
+    })()
+    await until('the phone\'s playlist', () => polls.includes(200), 30_000)
+    const tv = request(`${t.bam.base}/live/c/${t.channel}.ts?prefer=41&s=tv-h1`)
+    await until('the television to join', () => tv.s.bytes > 0)
+    assert.equal(tv.s.entry, '41')
+    await tv.stop()
+    const play = (body: Record<string, unknown>) => fetch(`${t.bam.base}/api/play`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ channelId: t.channel, variantId: 41, device: 'tv', from: 'phone', launch: false, ...body }),
+    })
+
+    // Sent to the television without a hand-over (a remote's "TV'de aç"): the phone still holds the walk back.
+    assert.equal((await play({})).status, 200)
+    const refused = request(`${t.bam.base}/live/e/42.ts?s=tv-h1`)
+    await answer(refused)
+    assert.equal(refused.s.status, 409)
+    assert.equal((await check(t.bam, 'phone-h1')).taken, false)
+
+    // Handed over ("TV'ye gönder" from the player that shows it): the television may move the channel.
+    assert.equal((await play({ handover: true })).status, 200)
+    const walk = request(`${t.bam.base}/live/e/42.ts?s=tv-h1`)
+    await until('the walk to play', () => walk.s.bytes > 0 || walk.s.ended)
+    assert.deepEqual([walk.s.status, walk.s.entry], [200, '42'])
+    assert.deepEqual(t.bam.relay.gate.holding(), ['live:42'])
+    assert.equal((await check(t.bam, 'phone-h1')).taken, true, 'the phone that handed over is told its stream went')
+    await walk.stop()
+    polling = false
+    await poller
+  } finally {
+    await t.done()
+  }
+})
+
 test('the server\'s own measuring of a version is nobody watching: a television alone walks while it reads', async () => {
   // A stand-in for ffprobe: it reads the stream it is given for a long while, then describes it.
   const bin = mkdtempSync(join(tmpdir(), 'bam-walk-bin-'))

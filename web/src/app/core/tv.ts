@@ -323,6 +323,11 @@ export function openOnTv(target: TvTarget, options: { device?: string; quiet?: b
       // Another stream than the one playing here: fetched ahead, it would take the one connection
       // from this device at once, before the television shows anything (or at all, when it is off).
       if (here && here !== key) body.warm = false
+      // The very stream playing here: this device plays on until the television shows it, so it would
+      // keep the television from a version it can play when it cannot play this one. Handing over
+      // says the television may move the channel (docs/api.md, rule 2); this device then plays out
+      // what it holds.
+      if (here && here === key && key.startsWith('live:')) body.handover = true
       return session.play(body)
     })
     .then(

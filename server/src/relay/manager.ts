@@ -164,6 +164,8 @@ export class Relay {
   private readonly readerKey = randomBytes(8).toString('hex')
   /** HLS starts of an entry whose packager is not registered yet (the stream opening, the look at its picture): their tokens. */
   private hlsStarting = new Map<number, Array<string | undefined>>()
+  /** The versions of a channel a screen handed over to another just now, and until when (see handOver). */
+  private handed: { ids: number[]; until: number } | null = null
 
   constructor(deps: RelayDeps) {
     this.deps = deps
@@ -525,16 +527,29 @@ export class Relay {
    * after this screen could not play the one it got) would move the channel and push them out. That is
    * for a deliberate start (a new token) to do. Somebody else is a viewer attached now with another
    * token or none, or a phone fetching from the packager or waiting for it to start; a token that once
-   * watched is nobody, nor are this server's own readers.
+   * watched is nobody, nor are this server's own readers. A version handed over just now (handOver) is
+   * not held: the screen on it asked for the other screen to have the channel.
    */
   private refuseMove(entryIds: number[], token: string): void {
+    const handed = this.handed && Date.now() < this.handed.until ? this.handed.ids : []
     for (const [id, session] of this.sessions) {
       if (!session.active || !this.watching.get(`live:${id}`)?.has(token)) continue
       if (!entryIds.some((x) => this.sameItem(`live:${x}`, `live:${id}`))) continue
+      if (handed.indexOf(id) >= 0) continue
       const packager = this.hls.get(id)
       const phone = (!!packager && Date.now() - packager.lastHit < HLS_IDLE_MS) || !!this.hlsStarting.get(id)?.some((t) => t !== token)
       if (phone || session.viewersBesides(token) > 0) throw new TakenError(`live:${id}`)
     }
+  }
+
+  /**
+   * A screen that plays a channel sent it to another screen ("TV'ye gönder") and plays on until that
+   * one shows a picture. For `ms` the other screen may move the channel to another of its versions
+   * (`entryIds`: all of them) although the sender still watches: it cannot play the sender's version,
+   * and the sender asked for it to have the channel. The sender's stream ends with that move.
+   */
+  handOver(entryIds: number[], ms = 60_000): void {
+    this.handed = { ids: entryIds.slice(), until: Date.now() + ms }
   }
 
   /**

@@ -373,6 +373,11 @@ export interface PlayRequest {
   launch?: boolean
   /** false: the server does not start fetching the channel ahead of the screen (it would take the one connection at once). */
   warm?: boolean
+  /**
+   * true: the sender plays this very channel itself and hands it over. For a minute the target may
+   * move the channel to another version although the sender still watches (docs/api.md, rule 2).
+   */
+  handover?: boolean
 }
 
 export interface PlayResponse {

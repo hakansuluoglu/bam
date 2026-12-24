@@ -18,6 +18,10 @@
 //      version any more, so it plays the version it moved to with the same token;
 //   5. as 4, shown again after 1.5 s, while the phone's packager still counts: the server, which knows
 //      the television's token, refuses its version once more and lets it in after the phone window.
+//   6. the phone's own "TV'ye gönder": the phone plays on until the television shows a picture, so it
+//      never stops by itself here. Handing over says the television may move the channel: its first
+//      request for another version is answered, it plays that version, the phone's picture moved until
+//      then and its strip then shows the television's.
 //
 //   node scripts/e2e/g-version-handoff.mjs --url http://localhost:8880
 //
@@ -309,6 +313,47 @@ run('Version hand-over: the phone hands its channel to a television that cannot 
     await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: tvId } })
     await h.phone.page.close()
   }
+
+  // --- 6. the phone's own "TV'ye gönder": it plays on, and the television may move the channel ---
+  const six = await phoneWatches()
+  walks.length = 0
+  const watch6 = watchRelay(base)
+  // How far the phone's picture moves from the tap on.
+  await six.phone.page.evaluate(() => {
+    const v = document.getElementById('video')
+    window.__handed = { from: v.currentTime, to: v.currentTime }
+    setInterval(() => {
+      const x = document.getElementById('video')
+      if (x && x.currentTime > window.__handed.to) window.__handed.to = x.currentTime
+    }, 100)
+  })
+  await six.phone.page.locator('.player-acts button', { hasText: "TV'ye gönder" }).click()
+  const sentAt = Date.now()
+  const end6 = await outcome('the television after the phone\'s own hand-over (leg 6)')
+  const asked6 = walks.map((x) => `${x.version} ${x.status} at +${((x.at - sentAt) / 1000).toFixed(1)} s`).join(', ')
+  console.log(`  ..  6: television: ${end6.seen.join(' > ')}; other versions asked: ${asked6 || 'none'}`)
+  expect(walks.length > 0 && walks[0].status === 200 && !walks.some((x) => x.status === 409),
+    `6: the phone sent the channel with its own "TV'ye gönder" and played on; the television's first request for another version was answered (${asked6 || 'none'})`)
+  expect(end6.s.state === 'playing' && Number(end6.s.variant) !== bad[0] && !end6.seen.some((k) => k.startsWith('failed') || k.startsWith('taken')),
+    `6: the television plays version ${end6.s.variant} ${((Date.now() - sentAt) / 1000).toFixed(1)} s after the tap and never said it cannot (${end6.seen.join(' > ')})`)
+  const after6 = await until(
+    () => six.phone.page.evaluate(() => {
+      const strip = document.querySelector('.strip')
+      const v = document.getElementById('video')
+      return { tv: !!strip && strip.classList.contains('strip--tv'), here: !!document.querySelector('.strip--here'), where: strip ? (strip.querySelector('.strip-where-text') || {}).textContent || '' : '', src: v ? v.getAttribute('src') : null }
+    }),
+    (x) => x.tv && !x.here,
+    { what: 'the phone\'s strip to show the television\'s stream', timeout: 15000, every: 250 },
+  )
+  const played6 = await six.phone.page.evaluate(() => window.__handed.to - window.__handed.from)
+  expect(played6 >= 1 && after6.value.where.indexOf('Televizyonda') === 0,
+    `6: the phone's picture moved ${played6.toFixed(1)} s more after the tap, and its strip then reads "${after6.value.where}"`)
+  const on6 = await fed(base)
+  expect(on6.length === 1 && on6[0] === String(end6.s.variant), `6: and the relay feeds only the television's version (${on6.join(', ') || 'nothing'})`)
+  const up6 = await watch6.stop()
+  expect(up6.maxUp <= 1, `6: never more than one upstream connection (most seen: ${up6.maxUp})`)
+  await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: tvId } })
+  await six.phone.page.close()
 
   noConsoleErrors()
   await browser.close()

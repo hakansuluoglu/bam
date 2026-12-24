@@ -866,6 +866,9 @@ export function createApp(deps: AppDeps): Server {
     const sent = hub.send(target, { type: 'play', item, from: String(body.from ?? 'voice') })
     // Start fetching now: by the time the screen asks, the picture is already in hand.
     if (warm.length && body.warm !== false) void relay.warm(warm)
+    // The sender plays this channel itself and hands it over: its watching does not hold the target's
+    // move to another version back (rule 2).
+    if (warm.length && body.handover === true) relay.handOver(warm)
     // An open connection is not proof that the screen is there (a television switched off at the wall
     // looks connected for minutes): the screen has to say it got the command.
     if (sent.delivered) sent.delivered = await hub.confirmed(sent.command.id, 1500)

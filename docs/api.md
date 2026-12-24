@@ -395,7 +395,8 @@ person wins, and an automatic retry never does.** The server enforces it; a scre
    (`by` names the version that runs) while anybody else watches that version, a phone fetching its
    HLS playlist or a media player included (a phone counts from its first request until 6 s after its
    last). `stream/check` still says `taken: false`: nothing was taken from this screen. A screen alone
-   moves its channel.)
+   moves its channel, and so does one the channel was handed to: for a minute after a play sent with
+   `"handover": true`, the sender's watching does not refuse the move.)
 3. When another screen takes the connection:
    * every screen receives the event `taken` (see below) at once;
    * the stream of the screen that lost simply ends;
@@ -497,6 +498,10 @@ asks; that also takes the one connection from whoever holds it now, before the s
 `"warm": false` to leave it to the screen: the phone does so when it sends another stream to the
 television while it plays one itself, so it plays on until the television asks (and at all while
 the television is off).
+`"handover": true` says the sender plays this very channel itself and hands it over: the phone's
+"TV'ye gönder" sends it and plays on until the television shows a picture. For a minute the target
+may then move the channel to another version although the sender still watches (rule 2 below); the
+sender's stream ends with that move.
 
 200:
 ```json
