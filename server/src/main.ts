@@ -10,15 +10,22 @@
 //              addresses on the home network and names ending in .local or .ts.net need no entry
 //   WEBOS_TOOLS  folder with LG's ares-* commands, when not on the PATH
 //   VOD_CACHE_MAX_GB  how much of a playing film is kept on disk at most (default 16)
+//   SCORES     a score and fixture service for Bugün; unset: none. "espn": ESPN's public scoreboards,
+//              which need no key and are no league's official feed (see src/today/espn.ts)
 //   HLS_DIR, VOD_DIR, FFMPEG, APP_NAME   see server.ts
 import { networkInterfaces } from 'node:os'
 import { join, resolve } from 'node:path'
 import { startBam } from './server.ts'
+import { espn } from './today/espn.ts'
 
 const here = import.meta.dirname
 const log = (message: string) => console.log(`${new Date().toLocaleTimeString('tr-TR', { hour12: false })} ${message}`)
 
+const scores = (process.env.SCORES ?? '').trim().toLowerCase()
+if (scores && scores !== 'espn') log(`SCORES=${scores.slice(0, 20)} is not a score service this server knows ("espn"): Bugün runs without scores`)
+
 const bam = await startBam({
+  scores: scores === 'espn' ? espn() : undefined,
   port: Number(process.env.PORT ?? 8780),
   host: process.env.HOST,
   dataDir: resolve(process.env.DATA_DIR ?? join(here, '..', 'data')),

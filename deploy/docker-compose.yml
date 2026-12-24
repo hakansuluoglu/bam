@@ -26,6 +26,8 @@ services:
       ALLOWED_HOSTS: ${BAM_ALLOWED_HOSTS:-}
       # How many GB of a playing film are kept on disk at most (default 16).
       VOD_CACHE_MAX_GB: ${BAM_VOD_CACHE_MAX_GB:-}
+      # A score and fixture service for Bugün: "espn" (unofficial, no key); empty for none.
+      SCORES: ${BAM_SCORES:-}
     # A ceiling, so a fault here can never starve the other services of this machine
     # (ignored by kernels without the memory controller, like Raspberry Pi OS's default; see the Dockerfile).
     mem_limit: 1536m

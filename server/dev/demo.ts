@@ -18,11 +18,13 @@
 //   * the panel allows one connection, as many accounts do
 //   * POST http://localhost:<port+1>/stall?ms=6000   freezes the live feed for 6 s (buffering test)
 //   * POST http://localhost:<port+1>/drop            cuts the provider connection (reconnect test)
+//   * POST http://localhost:<port+1>/scores/on       turns on a stand-in score service for Bugün (see the knobs below)
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
-import { createServer } from 'node:http'
+import { type IncomingMessage, createServer } from 'node:http'
 import { join, resolve } from 'node:path'
 import { startBam } from '../src/server.ts'
+import { espn } from '../src/today/espn.ts'
 import { startFakeProvider } from '../test/helpers/fake-provider.ts'
 import { demoCatalog } from './demo-catalog.ts'
 
@@ -76,13 +78,48 @@ if (!process.env.FRESH) {
   if (!res.ok) console.log(`setup failed: ${await res.text()}`)
 }
 
+// A stand-in for the score service (today/espn.ts), on the knobs' port: scoreboards in the service's
+// shape, set by whoever tries it. Off until `POST /scores/on`; the demo never asks the real service.
+const boards = new Map<string, unknown[]>()
+let scoresFail = 0
+const usDate = (event: unknown): string => {
+  const start = Date.parse(String((event as { date?: unknown })?.date ?? ''))
+  return Number.isFinite(start) ? new Date(start - 5 * 3600_000).toISOString().slice(0, 10).replace(/-/g, '') : ''
+}
+const bodyOf = (req: IncomingMessage): Promise<string> =>
+  new Promise((done) => {
+    const parts: Buffer[] = []
+    req.on('data', (part: Buffer) => parts.push(part))
+    req.on('end', () => done(Buffer.concat(parts).toString('utf8')))
+    req.on('error', () => done(''))
+  })
+
 // Knobs for trying bad weather.
-const knobs = createServer((req, res) => {
+const knobs = createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', 'http://x')
   res.setHeader('access-control-allow-origin', '*')
+  const board = /^\/scores\/sports\/(.+)\/scoreboard$/.exec(url.pathname)
+  if (req.method === 'GET' && board) {
+    if (scoresFail) return void res.writeHead(scoresFail).end('no\n')
+    const events = (boards.get(board[1]) ?? []).filter((e) => usDate(e) === url.searchParams.get('dates'))
+    return void res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ events }))
+  }
   if (req.method === 'POST' && url.pathname === '/stall') provider.stall(Number(url.searchParams.get('ms') ?? 6000))
   else if (req.method === 'POST' && url.pathname === '/drop') provider.drop()
-  else return void res.writeHead(404).end()
+  else if (req.method === 'POST' && url.pathname === '/scores/on') bam.today.useScores(espn({ base: `http://127.0.0.1:${port + 1}/scores/sports` }))
+  else if (req.method === 'POST' && url.pathname === '/scores/off') bam.today.useScores(null)
+  else if (req.method === 'POST' && url.pathname === '/scores/fail') scoresFail = Number(url.searchParams.get('status') ?? 503)
+  else if (req.method === 'POST' && url.pathname === '/scores/board') {
+    // { "soccer/tur.1": [ …events as the service sends them… ], … }: replaces every board.
+    let next: unknown
+    try {
+      next = JSON.parse(await bodyOf(req))
+    } catch {
+      return void res.writeHead(400).end('not JSON\n')
+    }
+    boards.clear()
+    for (const [path, events] of Object.entries((next ?? {}) as Record<string, unknown>)) if (Array.isArray(events)) boards.set(path, events)
+  } else return void res.writeHead(404).end()
   res.end('ok\n')
 })
 knobs.listen(port + 1, '127.0.0.1')
@@ -90,7 +127,8 @@ knobs.listen(port + 1, '127.0.0.1')
 console.log(`\nBam demo:  http://localhost:${port}   (television screen: http://localhost:${port}/tv)`)
 console.log(`playlist link for the setup screen:  ${link}`)
 console.log(`a link the panel refuses:            ${provider.base}/get.php?username=wrong&password=wrong`)
-console.log(`freeze the feed: curl -X POST 'localhost:${port + 1}/stall?ms=6000'    cut it: curl -X POST localhost:${port + 1}/drop\n`)
+console.log(`freeze the feed: curl -X POST 'localhost:${port + 1}/stall?ms=6000'    cut it: curl -X POST localhost:${port + 1}/drop`)
+console.log(`a stand-in score service for Bugün:  curl -X POST localhost:${port + 1}/scores/on   (boards: POST /scores/board, down: POST '/scores/fail?status=503', off: POST /scores/off)\n`)
 
 const stop = async () => {
   setTimeout(() => process.exit(0), 3000).unref()

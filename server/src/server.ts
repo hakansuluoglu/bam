@@ -15,6 +15,7 @@ import { Relay } from './relay/manager.ts'
 import { probeStream } from './relay/probe.ts'
 import type { VodOptions } from './relay/vod.ts'
 import { State } from './state.ts'
+import type { OutsideSource } from './today/sources.ts'
 import { Today } from './today/today.ts'
 import { WebosInstaller } from './tv/webos.ts'
 
@@ -53,6 +54,8 @@ export interface BamOptions {
   vod?: Partial<VodOptions>
   /** The clock Bugün reads (tests set the day and hour they need). */
   now?: () => number
+  /** Bugün's score and fixture service (today/sources.ts); none when not given. */
+  scores?: OutsideSource
   log?: (message: string) => void
 }
 
@@ -157,7 +160,7 @@ export async function startBam(options: BamOptions): Promise<Bam> {
   // that is connected is never forgotten anyway).
   hub.keep = (devices) => (tv.view().installed ? devices.filter((d) => d.kind === 'tv' && !d.online).slice(0, 1).map((d) => d.id) : [])
 
-  const today = new Today({ file: join(options.dataDir, 'today.json'), catalog, fetchGuide: () => provider.guide(), now: options.now, log })
+  const today = new Today({ file: join(options.dataDir, 'today.json'), catalog, fetchGuide: () => provider.guide(), now: options.now, scores: options.scores, log })
 
   const server = createApp({
     state, catalog, hub, relay, provider, today, webDir: options.webDir, dataDir: options.dataDir, imgDir: options.imgDir, picturesFromCacheOnly: options.picturesFromCacheOnly,

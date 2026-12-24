@@ -125,6 +125,25 @@ export function holderChannel(catalog: Catalog, name: string): Channel | null {
   return null
 }
 
+/**
+ * A holder that is a family of numbered channels ("Zirve Spor Plus" for "Zirve Spor Plus 1" to "8", which
+ * share the matches of a night between them): when no channel has exactly the holder's name, the
+ * channels named by it and one number, in the number's order. A holder with a channel of its own
+ * name is that channel alone ("Zirve Spor" is not "Zirve Spor 2").
+ */
+export function holderFamily(catalog: Catalog, name: string): Channel[] {
+  const wanted = nameTokens(name)
+  if (!wanted) return []
+  const found: Array<{ channel: Channel; number: number }> = []
+  for (const channel of catalog.channels) {
+    const tokens = nameTokens(channel.name)
+    if (!tokens.startsWith(`${wanted} `)) continue
+    const rest = tokens.slice(wanted.length + 1)
+    if (/^\d{1,2}$/.test(rest)) found.push({ channel, number: Number(rest) })
+  }
+  return found.sort((a, b) => a.number - b.number).map((f) => f.channel)
+}
+
 /** Rights holders of a competition and season, split into channels in the list and names that are not. Null when the table does not know. */
 export function rightsHolders(catalog: Catalog, competition: string | null, season: string, table: RightsRow[] = RIGHTS): Holders | null {
   if (!competition) return null
@@ -134,8 +153,9 @@ export function rightsHolders(catalog: Catalog, competition: string | null, seas
   const missing: string[] = []
   for (const name of row.holders) {
     const channel = holderChannel(catalog, name)
-    if (channel && !channels.includes(channel)) channels.push(channel)
-    else if (!channel) missing.push(name)
+    const all = channel ? [channel] : holderFamily(catalog, name)
+    for (const one of all) if (!channels.includes(one)) channels.push(one)
+    if (!all.length) missing.push(name)
   }
   return { channels, missing }
 }

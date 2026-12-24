@@ -659,9 +659,10 @@ Sentence case. `{}` marks a value. `[ ]` marks a key cap (6.10); the brackets ar
 | Time-led row sub | {lig}, {kanal} / {lig}, muhtemelen {a} ya da {b} / {lig}, kanal belli değil / {lig}, bitti. Tekrarı {saat}, {kanal}. |
 | Night row | gece |
 | Empty day | Bugün maç yok / İlk maç yarın, saat {saat}. Favorilerin aşağıda. ("Favorilerin aşağıda." only when there are favourites) |
-| Score source down | Skorlar şu an gelmiyor / Yayın akışındaki maçlar skorsuz görünüyor. Akışta olmayan maçlar skorlar gelince geri gelir. / Son skor: {saat}. Yeniden deneniyor. (the foot line only once a score service has answered and stops) |
-| No score service (today) | no band: none was chosen, so nothing is down; a live band's state "Başlangıç {saat}", no score column; source line "Maç saatleri ve kanallar sağlayıcının yayın akışından gelir." |
-| Source line | Maç saatleri ve kanallar sağlayıcının yayın akışından, skorlar skor servisinden gelir. Son skor {saat}. (with a score service) |
+| Score source down | Skorlar şu an gelmiyor / Yayın akışındaki maçlar skorsuz görünüyor. Akışta olmayan maçlar skorlar gelince geri gelir. / Son skor: {saat}. Yeniden deneniyor. (the foot line only once a score service has answered and stops; while the matches it listed are still in hand the middle line is "Maçlar skorsuz görünüyor.") |
+| No score service | no band: none is on, so nothing is down; a live band's state "Başlangıç {saat}", no score column; source line "Maç saatleri ve kanallar sağlayıcının yayın akışından gelir." |
+| Source line | Maç saatleri ve kanallar sağlayıcının yayın akışından, skorlar skor servisinden gelir. Son skor {saat}. (with a score service; "Son skor" once it has answered) |
+| Likely channels of one family | muhtemelen {kanal} ya da {aile} {ilk}–{son} ("muhtemelen Zirve Spor ya da Zirve Spor Plus 1–8": three or more channels that differ only by their number are said as one) |
 | Bugün foot lines | {the guide's own error sentence} / Bu kanal listesinin yayın akışı yok; maçlar burada görünmez. / Bugünün maçları şu an alınamadı. Birazdan yeniden denenir. |
 | Kanal seç, likely | Bu maç yayın akışında yok. Yayın hakkı {hak sahibi} kanallarında, muhtemelen bu ikisinden birinde. ({hak sahibi}: the words the channels' names share, else "{a} ve {b}"; one channel: "… kanalında, muhtemelen orada."; three: "bunlardan birinde") / pick sub "Yayın akışı boş" (the household's pick: "Seçtiğin kanal") / Seçtiğin kanal bu maç için hatırlanır. / Kapat |
 | Kanal seç, unknown | Bu maçın kanalı belli değil: yayın akışında yok, yayın hakkı da listedeki bir kanalda görünmüyor. Yayın akışı şu an boş olan spor kanalları: (none: "… Bir spor grubuna bakabilirsin.") / Spor gruplarına bak |

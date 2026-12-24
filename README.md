@@ -199,6 +199,7 @@ the server's address built in, and the server finds the television by its addres
 | `ALLOWED_HOSTS` | extra host names the server answers to, when a private domain sits in front of it. Home addresses, `.local`, `.lan`, `.home.arpa` and `.ts.net` names need no entry. |
 | `SOURCE` | a playlist link to use on first start, when none is saved yet |
 | `VOD_CACHE_MAX_GB` | how much of a playing film is kept on disk at most (default 16) |
+| `SCORES` | a score and fixture service for Bugün; unset: none, and the day comes from the provider's guide alone. `espn` reads ESPN's public scoreboards: no key, not an official feed of any league, and it may stop working (docs/api.md, "The score service"). With Docker: `BAM_SCORES=espn` in `~/bam/.env`. |
 | `WEBOS_TOOLS` | folder with LG's `ares-*` commands, when they are not on the PATH |
 | `FFMPEG` | the ffmpeg to use (default `ffmpeg`; ffprobe is looked for next to it) |
 | `HLS_DIR`, `VOD_DIR` | where phone HLS segments (default: a temporary folder) and the film copy (default `DATA_DIR/vod`) go |

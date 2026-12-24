@@ -43,6 +43,7 @@ const GATES = [
   { id: 'phone-shell', file: 'g-phone-shell.mjs', what: 'the phone opens on Bugün; four tabs at the bottom; Ayarlar and its buffer; toasts above the tabs' },
   { id: 'kanallar', file: 'g-kanallar.mjs', what: 'Kanallar: the search field on top, favourites, groups; search finds a team\'s match, channels, films' },
   { id: 'today', file: 'g-today.mjs', what: 'Bugün lists the day in page order; one tap plays and the strip shows it; a chosen channel is remembered and reaches every screen' },
+  { id: 'scores', file: 'g-scores.mjs', what: 'Bugün with a score service: the score on a live band, a match the guide lacks, the band when the service is down' },
   { id: 'g10', file: 'g10-budgets.mjs', what: 'budgets on every screen; no console errors in the other gates' },
 ]
 

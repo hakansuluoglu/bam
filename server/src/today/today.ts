@@ -3,14 +3,20 @@
 // read into events (events.ts), and the events are kept in a file of their own so that a match that
 // has scrolled out of the guide, and the channel the household picked for it, survive a restart.
 // States (live, soon, later, tomorrow, done) are worked out from the clock at every request.
+//
+// A score service, when the household turned one on (sources.ts): asked when a screen asks, every
+// half hour for the fixtures of today and tomorrow and every twenty seconds for a competition with a
+// match in play. Its answers add the score to the guide's events, and a fixture the guide does not
+// have becomes an event of its own with a likely channel. Nothing of it is written to the file.
 import { mkdirSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { Catalog, Channel } from '../catalog/store.ts'
 import { writeFileSafely } from '../state.ts'
-import type { EventKind } from './competitions.ts'
+import { type EventKind, competitionByKey, seasonOf } from './competitions.ts'
 import { type Airing, type GuideEvent, type LiveMark, type Sides, type Sighting, coverageOf, covers, recognize } from './events.ts'
 import { type Hole, findHoles, holeEnd, inHole } from './holes.ts'
 import { RIGHTS_FILE, type RightsRow, loadRights, nameTokens, rightsHolders } from './rights.ts'
+import { type EventScore, type OutsideEvent, type OutsideSource, type Pair, joinOutside, swapScore } from './sources.ts'
 import { DAY, HOUR, MINUTE, bugunStart, localDate, localHour } from './time.ts'
 import { type Guide, parseXmltv } from './xmltv.ts'
 
@@ -44,8 +50,8 @@ export interface TodayEvent {
   chosen: { channelId: string; name: string } | null
   /** The next airing of it again, on a channel in the list. */
   replay: { start: number; channelId: string; name: string } | null
-  /** Until a score service is chosen (see sources.ts). */
-  score: null
+  /** From the score service, once the event started; null without one, and before the start. */
+  score: EventScore | null
 }
 
 export interface TodayHole {
@@ -74,7 +80,8 @@ export interface TodayView {
     to: number | null
     holes: TodayHole[]
   }
-  scores: null
+  /** The score service: null when none is on. `at` is its last answer, `error` why the last ask failed. */
+  scores: { source: string; at: number | null; error: string | null } | null
 }
 
 export interface TodayOptions {
@@ -87,6 +94,8 @@ export interface TodayOptions {
   /** The rights table; read from `rightsFile` (rights.json next to rights.ts) when not given. */
   rights?: RightsRow[]
   rightsFile?: string | URL
+  /** The score and fixture service (sources.ts); none when not given. */
+  scores?: OutsideSource | null
   log?: (message: string) => void
 }
 
@@ -102,6 +111,21 @@ export const SOON = 30 * MINUTE
 export const PLACEHOLDER = 6 * HOUR
 /** A rights holder is busy, so not a likely channel, when its guide has a real programme on this long after the event starts. */
 const BUSY_AFTER = 15 * MINUTE
+/** The score service's fixtures of today and tomorrow are asked for again after this. */
+export const FIXTURES_EVERY = 30 * MINUTE
+/** While a match is in play, its competition is asked for again after this. */
+export const LIVE_EVERY = 20_000
+/** After a failed ask, the next one for the fixtures. */
+export const SCORES_RETRY = 2 * MINUTE
+/** A score in play read longer ago than this is not shown: it may no longer be the score. */
+export const SCORE_STALE = 3 * MINUTE
+/** The service is said to be down when its last ask failed and its last answer is older than this. */
+export const SCORES_QUIET = MINUTE
+/** A request waits at most this long for the service: the first fixtures, and a score in play. */
+const FIRST_WAIT = 2500
+const LIVE_WAIT = 1200
+/** A match that should have started this long ago and is not said to be over may still be in play. */
+const MAY_PLAY = 5 * HOUR
 
 /** The owner's order of sports, for live events that start together. */
 const SPORT_ORDER = ['formula-1', 'super-lig', 'premier-league', 'la-liga', 'nba']
@@ -153,6 +177,19 @@ export class Today {
   private generation = 0
   private timer: NodeJS.Timeout | null = null
   private dirty = false
+  private source: OutsideSource | null
+  /** The competitions whose fixtures are listed although the guide lacks them: the ones of the rights table. */
+  private readonly follow: Set<string>
+  private outside: OutsideEvent[] = []
+  /** Outside event ref -> when it was last read. */
+  private readAt = new Map<string, number>()
+  /** The service's last answer, and its last answer to the whole day (for which Bugün day). */
+  private scoresAt: number | null = null
+  private fixturesAt: number | null = null
+  private fixturesDay = 0
+  private scoresTried = 0
+  private scoresError: string | null = null
+  private scoring: Promise<void> | null = null
 
   constructor(options: TodayOptions) {
     this.file = options.file
@@ -163,6 +200,8 @@ export class Today {
     // A broken rights file is said in the log and costs only the likely channels.
     this.rights = options.rights ?? loadRights(options.rightsFile ?? RIGHTS_FILE, (message) => this.log(message))
     this.store = this.load()
+    this.source = options.scores ?? null
+    this.follow = new Set(this.rights.map((r) => r.competition))
   }
 
   /** The day as the screens show it. Fetches the guide first when none is in hand yet; otherwise refreshes it behind. */
@@ -170,13 +209,25 @@ export class Today {
     if (this.due(this.now())) void this.refresh()
     // Before the first answer there is nothing to show: every screen asking waits for it.
     if (this.fetching && !this.attempt && !this.guide) await this.fetching
+    const ask = this.scoresDue(this.now())
+    if (ask) {
+      const first = this.fixturesAt === null
+      const run = this.readScores(ask)
+      // The service is somebody else's and may be slow: the first fixtures and a score in play are
+      // worth a moment (whichever ask brings it), anything else lands behind this answer and shows
+      // with the next one.
+      if (first || ask === 'live' || this.playing(this.now()).length) await Promise.race([run, pause(first ? FIRST_WAIT : LIVE_WAIT, run)])
+    }
     return this.build(this.now(), new Set(onAir))
   }
 
   /** Remembers the channel the household picked for an event (null forgets it). */
   choose(id: string, channelId: string | null): ChooseResult {
     const event = this.store.events.find((e) => e.id === id)
-    if (!event) return { ok: false, reason: 'no-event' }
+    // A fixture only the score service knows has an id of its own; when the guide lists the match
+    // later, the pick is read under it (see `build`).
+    const fixture = event ? undefined : this.outside.find((o) => this.outsideId(o) === id)
+    if (!event && !fixture) return { ok: false, reason: 'no-event' }
     if (channelId === null) {
       delete this.store.chosen[id]
       this.save()
@@ -185,9 +236,22 @@ export class Today {
     const channel = this.catalog.channel(channelId)
     if (!channel) return { ok: false, reason: 'no-channel' }
     this.store.chosen[id] = channel.id
-    if (event.competition) this.store.lastChosen[event.competition.key] = channel.id
+    const competition = event ? (event.competition?.key ?? this.pairOf(event)?.outside.competition) : fixture!.competition
+    if (competition) this.store.lastChosen[competition] = channel.id
     this.save()
     return { ok: true, chosen: { channelId: channel.id, name: channel.name } }
+  }
+
+  /** Turns the score service on, changes it, or (null) turns it off; what the old one said is dropped. */
+  useScores(source: OutsideSource | null): void {
+    this.source = source
+    this.outside = []
+    this.readAt.clear()
+    this.scoresAt = null
+    this.fixturesAt = null
+    this.scoresTried = 0
+    this.scoresError = null
+    this.scoring = null
   }
 
   /** Another source: its guide and channels have nothing to do with the old one's. */
@@ -204,7 +268,7 @@ export class Today {
 
   /** Resolves when no guide fetch is running (for tests and a clean stop). */
   async whenIdle(): Promise<void> {
-    while (this.fetching) await this.fetching
+    while (this.fetching || this.scoring) await (this.fetching ?? this.scoring)
   }
 
   /** Writes what changed, now. */
@@ -362,8 +426,96 @@ export class Today {
     const before = now - KEEP
     this.store.events = this.store.events.filter((e) => e.stop >= before)
     const ids = new Set(this.store.events.map((e) => e.id))
+    // A pick for a fixture of the score service stays while the service still lists the fixture (and
+    // until it has answered once after a restart).
+    if (this.source) {
+      const prefix = `${this.source.name}-`
+      if (this.fixturesAt === null) for (const id of Object.keys(this.store.chosen)) if (id.startsWith(prefix)) ids.add(id)
+      for (const o of this.outside) ids.add(this.outsideId(o))
+    }
     for (const key of Object.keys(this.store.seen)) if (this.store.seen[key].start < before) delete this.store.seen[key]
     for (const id of Object.keys(this.store.chosen)) if (!ids.has(id)) delete this.store.chosen[id]
+  }
+
+  // --- the score service --------------------------------------------------------------------
+
+  private outsideId(o: OutsideEvent): string {
+    return `${this.source?.name ?? 'x'}-${o.ref}`
+  }
+
+  /** The guide's events the day can show, paired with the service's. */
+  private joined(): { pairs: Map<GuideEvent, Pair<GuideEvent>>; alone: OutsideEvent[] } {
+    const season = (o: OutsideEvent) => seasonOf(competitionByKey(o.competition) ?? null, localDate(o.start))
+    const { pairs, alone } = joinOutside(this.store.events, this.outside, season)
+    return { pairs: new Map(pairs.map((p) => [p.guide, p])), alone }
+  }
+
+  private pairOf(event: GuideEvent): Pair<GuideEvent> | undefined {
+    return this.outside.length ? this.joined().pairs.get(event) : undefined
+  }
+
+  /** The competitions with a match in play, or one that should have started and is not said to be over. */
+  private playing(now: number): string[] {
+    const out = new Set<string>()
+    for (const o of this.outside) {
+      if (o.status === 'in' || (o.status === 'pre' && o.start - 2 * MINUTE <= now && now <= o.start + MAY_PLAY)) out.add(o.competition)
+    }
+    return [...out]
+  }
+
+  /** What to ask the service for now: the whole day, the competitions in play, or nothing. */
+  private scoresDue(now: number): 'day' | 'live' | null {
+    if (!this.source || this.scoring) return null
+    const since = now - this.scoresTried
+    const day = this.fixturesAt === null || now - this.fixturesAt >= FIXTURES_EVERY || bugunStart(now) !== this.fixturesDay
+    if (day && since >= (this.scoresError ? SCORES_RETRY : 0)) return 'day'
+    if (since >= LIVE_EVERY && this.playing(now).length) return 'live'
+    return null
+  }
+
+  /**
+   * Asks the service: for the day, every competition it knows that the household follows or the
+   * guide names in these days, from six hours before the Bugün day (a match still on at 06:00) to the
+   * end of tomorrow; for 'live', only the competitions in play, around now. A failed ask keeps what
+   * is in hand; a score in play that grows old is then left out (see `build`).
+   */
+  private readScores(ask: 'day' | 'live'): Promise<void> {
+    if (this.scoring) return this.scoring
+    const source = this.source!
+    const still = () => this.source === source
+    const at = this.now()
+    this.scoresTried = at
+    const day = bugunStart(at)
+    const from = ask === 'day' ? day - 6 * HOUR : at - MAY_PLAY
+    const to = ask === 'day' ? day + 2 * DAY : at + 10 * MINUTE
+    const named = new Set(this.store.events.filter((e) => e.competition && e.stop >= from && e.start <= to).map((e) => e.competition!.key))
+    const only = ask === 'day' ? source.competitions.filter((key) => this.follow.has(key) || named.has(key)) : this.playing(at)
+    const run = (async () => {
+      try {
+        const events = only.length ? await source.events(from, to, only) : []
+        if (!still()) return
+        const kept = ask === 'day' ? [] : this.outside.filter((o) => !(only.includes(o.competition) && o.start >= from && o.start <= to))
+        if (ask === 'day') this.readAt.clear()
+        for (const o of events) this.readAt.set(o.ref, at)
+        this.outside = [...kept, ...events]
+        this.scoresAt = at
+        if (ask === 'day') {
+          this.fixturesAt = at
+          this.fixturesDay = day
+        }
+        if (this.scoresError) this.log('scores: answering again')
+        this.scoresError = null
+      } catch (e) {
+        if (!still()) return
+        const reason = (e instanceof Error ? e.message : String(e)) || 'The score service could not be asked'
+        if (reason !== this.scoresError) this.log(`scores: ${reason}`)
+        this.scoresError = reason
+      }
+    })().finally(() => {
+      if (this.scoring === run) this.scoring = null
+    })
+    this.scoring = run
+    return run
   }
 
   // --- the day ------------------------------------------------------------------------------
@@ -405,45 +557,102 @@ export class Today {
           (this.guide?.busy.get(id) ?? []).some((p) => p.start <= at && at < p.stop && !stretched(id, p, at)),
       )
 
+    // The rights table's channels for a competition, the ones whose own guide is busy then left out.
+    const likely = (competition: string | null, season: string, start: number): { channels: TodayChannel[]; notInList: string[] } => {
+      const holders = rightsHolders(this.catalog, competition, season, this.rights)
+      if (!holders) return { channels: [], notInList: [] }
+      return { channels: holders.channels.filter((c) => !busyAt(c, start + BUSY_AFTER)).map((c) => ({ channelId: c.id, name: c.name, certainty: 'likely' })), notInList: holders.missing }
+    }
+    // The channel picked last for the competition goes first.
+    const lastFirst = (channels: TodayChannel[], competition: string | null | undefined) => {
+      const lastAt = competition ? channels.findIndex((c) => c.channelId === this.store.lastChosen[competition]) : -1
+      if (lastAt > 0) channels.unshift(...channels.splice(lastAt, 1))
+    }
+    const chosenOf = (...ids: string[]) => {
+      for (const id of ids) {
+        const picked = this.store.chosen[id] ? this.catalog.channel(this.store.chosen[id]) : undefined
+        if (picked) return { channelId: picked.id, name: picked.name }
+      }
+      return null
+    }
+    // What the score service says of an event, when it was read recently enough to be said as now.
+    const said = (o: OutsideEvent | undefined): { status: OutsideEvent['status'] | null; score: EventScore | null } => {
+      if (!o) return { status: null, score: null }
+      if (o.status === 'post') return { status: 'post', score: o.score }
+      const fresh = now - (this.readAt.get(o.ref) ?? 0) <= SCORE_STALE
+      if (o.status === 'in') return fresh ? { status: 'in', score: o.score } : { status: null, score: null }
+      return { status: fresh ? 'pre' : null, score: null }
+    }
+    const { pairs, alone } = this.outside.length ? this.joined() : { pairs: new Map<GuideEvent, Pair<GuideEvent>>(), alone: [] }
+
     const events: TodayEvent[] = []
     for (const e of this.store.events) {
       if (e.start >= dayEnd + DAY) continue
+      const pair = pairs.get(e)
+      const outside = said(pair?.outside)
+      // In play or over as the service says it (extra time runs past the guide's slot, and a match is
+      // over before its slot is); otherwise by the guide's times.
+      let state = stateOf(e, now, dayEnd)
+      if (outside.status === 'in') state = 'live'
+      else if (outside.status === 'post' && now >= e.start) state = 'done'
       // Another day's event that is over.
-      if (e.start < dayStart && e.stop <= now) continue
+      if (e.start < dayStart && (state === 'done' || (e.stop <= now && outside.status !== 'in'))) continue
+      const competition = e.competition ?? named(pair?.outside.competition)
       let channels: TodayChannel[] = channelsOf(e.channels).map((c) => ({ channelId: c.id, name: c.name, certainty: 'guide' }))
       let notInList: string[] = []
-      if (channels.length === 0) {
-        // The guide names it on a channel the household does not have: the rights table may know another.
-        const holders = rightsHolders(this.catalog, e.competition?.key ?? null, e.season, this.rights)
-        if (holders) {
-          channels = holders.channels.filter((c) => !busyAt(c, e.start + BUSY_AFTER)).map((c) => ({ channelId: c.id, name: c.name, certainty: 'likely' }))
-          notInList = holders.missing
-        }
-      }
+      // The guide names it on a channel the household does not have: the rights table may know another.
+      if (channels.length === 0) ({ channels, notInList } = likely(competition?.key ?? null, e.season, e.start))
       // Neither the guide nor the rights table knows a channel in the list: still shown, with no
       // channels, and the screens say "Kanal belli değil" (the household can pick one).
-      const last = e.competition ? this.store.lastChosen[e.competition.key] : undefined
-      const lastAt = channels.findIndex((c) => c.channelId === last)
-      if (lastAt > 0) channels.unshift(...channels.splice(lastAt, 1))
-      const pickedId = this.store.chosen[e.id]
-      const picked = pickedId ? this.catalog.channel(pickedId) : undefined
+      lastFirst(channels, competition?.key)
       events.push({
         id: e.id,
         kind: e.kind,
-        competition: e.competition,
+        competition,
         title: e.title,
         sides: e.sides,
         round: e.round,
         start: e.start,
         stop: e.stop,
-        state: stateOf(e, now, dayEnd),
+        state,
         night: localHour(e.start) < 6,
         liveMark: e.liveMark,
         channels,
         notInList,
-        chosen: picked ? { channelId: picked.id, name: picked.name } : null,
+        // A pick made while only the score service knew the match is still the pick.
+        chosen: pair ? chosenOf(e.id, this.outsideId(pair.outside)) : chosenOf(e.id),
         replay: this.replayOf(e.replays, now, channelsOf),
-        score: null,
+        score: pair?.swapped ? swapScore(outside.score) : outside.score,
+      })
+    }
+    // A fixture of a followed competition that the guide does not have (its channel has no guide, or
+    // the guide has a hole then): an event of its own, on a channel the rights table thinks likely.
+    // One that may be a guide event it could not be paired with is not among them (`joinOutside`).
+    for (const o of alone) {
+      if (!this.follow.has(o.competition) || o.start >= dayEnd + DAY) continue
+      const outside = said(o)
+      const state: EventState = outside.status === 'in' ? 'live' : outside.status === 'post' ? 'done' : stateOf(o, now, dayEnd)
+      if (o.start < dayStart && (state === 'done' || o.stop <= now)) continue
+      const entry = competitionByKey(o.competition) ?? null
+      const { channels, notInList } = likely(o.competition, seasonOf(entry, localDate(o.start)), o.start)
+      lastFirst(channels, o.competition)
+      events.push({
+        id: this.outsideId(o),
+        kind: o.kind,
+        competition: named(o.competition),
+        title: o.title,
+        sides: o.sides,
+        round: null,
+        start: o.start,
+        stop: o.stop,
+        state,
+        night: localHour(o.start) < 6,
+        liveMark: 'none',
+        channels,
+        notInList,
+        chosen: chosenOf(this.outsideId(o)),
+        replay: null,
+        score: outside.score,
       })
     }
 
@@ -478,7 +687,8 @@ export class Today {
         to: this.guide?.to ?? null,
         holes,
       },
-      scores: null,
+      // One ask gone wrong is not said: only a service that has not answered for a while.
+      scores: this.source ? { source: this.source.name, at: this.scoresAt, error: this.scoresError && (this.scoresAt === null || now - this.scoresAt > SCORES_QUIET) ? this.scoresError : null } : null,
     }
   }
 
@@ -533,6 +743,20 @@ export class Today {
 }
 
 /** A placeholder row: six hours or more, or titled with its channel's own name ("Kuzey TV Max" on Kuzey TV Max). */
+/** A competition key as the screens get it. */
+function named(key: string | undefined): { key: string; name: string } | null {
+  const entry = key ? competitionByKey(key) : undefined
+  return entry ? { key: entry.key, name: entry.name } : null
+}
+
+/** Resolves after `ms`, or as soon as `run` is settled (so no timer outlives it). */
+function pause(ms: number, run: Promise<void>): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms)
+    void run.finally(() => clearTimeout(timer))
+  })
+}
+
 function isPlaceholder(p: { start: number; stop: number; title: string }, names: string[]): boolean {
   if (p.stop - p.start >= PLACEHOLDER) return true
   const title = nameTokens(p.title)

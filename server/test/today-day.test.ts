@@ -737,7 +737,7 @@ test('the seam: an outside fixture joins the guide event with the same competiti
     { id: 'g2', competition: { key: 'formula-1' }, sides: null, title: 'Kuzey Denizi Grand Prix', start },
     { id: 'g3', competition: { key: 'super-lig' }, sides: { home: 'Dere Spor', away: 'Orman FK' }, title: null, start: start + 2 * HOUR },
   ]
-  const outside = (ref: string, competition: string, sides: OutsideEvent['sides'], minutes: number, title: string | null = null): OutsideEvent => ({ ref, kind: sides ? 'match' : 'race', competition, sides, title, start: start + minutes * MINUTE, score: null })
+  const outside = (ref: string, competition: string, sides: OutsideEvent['sides'], minutes: number, title: string | null = null): OutsideEvent => ({ ref, kind: sides ? 'match' : 'race', competition, sides, names: null, title, start: start + minutes * MINUTE, stop: start + (minutes + 120) * MINUTE, status: 'pre', score: null })
   const { pairs, alone } = joinOutside(guide, [
     outside('o1', 'super-lig', { home: 'KUZEYSPOR', away: 'Güney' }, 10),
     outside('o2', 'formula-1', null, -15, 'Kuzey Denizi Grand Prix'),

@@ -144,6 +144,7 @@ No other site is asked. A plain playlist file has no guide, so Bugün is empty t
              "holes": [ { "channelId": "zirve-spor-2", "name": "Zirve Spor 2", "from": "20:00", "to": "24:00" } ] },
   "scores": null }
 ```
+`score` and `scores` are null unless a score service is on; see "The score service" below.
 * `day` is the Bugün day, which runs from 06:00 to 06:00 Istanbul time and is named by the date it starts on.
   `tomorrowDate` names the next one. All times are ms.
 * `events` holds today's and tomorrow's events, in the order of the page:
@@ -321,15 +322,59 @@ names. `null` forgets the choice.
 * 404 when the event is no longer kept, or the channel is not in the list.
 * 400 without a `channelId`.
 
-### The seam for a score service
-`server/src/today/sources.ts` has two parts:
-* `OutsideSource { fixtures(day), live() }` returns `OutsideEvent`s: a competition key, `sides` or a
-  `title`, `start`, and `score`.
-* `joinOutside(guideEvents, outsideEvents)` pairs a fixture with the guide event of the same
-  competition and sides that starts within 15 minutes. Fixtures without a pair come back on their own.
+### The score service
+Off unless the server is started with `SCORES` set (`SCORES=espn`, see below). Then:
+* `scores` is `{ "source": "espn", "at": <ms of its last answer, or null>, "error": null }`. `error`
+  holds a plain reason once the last ask failed and the last answer is over a minute old (one ask
+  gone wrong is not said); the screens then show "Skorlar şu an gelmiyor".
+* An event that started has a `score`, null before the start:
+  * `{ "kind": "match", "state": "65'", "home": 2, "away": 1 }`: `state` is the line beside the
+    score, in the screens' words ("65'", "Devre arası", "3. çeyrek 4:21", "Uzatma 2:10", "Bitti");
+    `home` and `away` are the event's own `sides`, also when the guide writes the pair the other
+    way round than the service.
+  * `{ "kind": "tennis", "state", "home": [6, 3], "away": [4, 5] }` (games per set, the last one in
+    play) and `{ "kind": "race", "state", "first", "second", "gap" }` are drawn by the screens, but
+    no service fills them yet.
+* `state` follows the service where it knows better than the guide's slot: `live` while the match
+  is in play (added time and overtime run past the slot), `done` once it is over.
+* A fixture of a competition of the rights table that the guide does not have (its channel has no
+  guide, or the guide has a hole then) is an event of its own:
+  * `id` is the service's name and its own id ("espn-401888220"); `round` and `replay` are null,
+    `liveMark` is `none`, `stop` is the start plus the usual length of such a match;
+  * `sides` are the service's names (a Turkish club with its Turkish letters);
+  * `channels` are the rights table's, all `likely`, the ones whose own guide is busy then left
+    out. A holder with no channel of exactly its name stands for its numbered channels ("Zirve Spor
+    Plus" for "Zirve Spor Plus 1" to "8"), in order;
+  * a channel picked for it (`POST /api/today/<id>/channel`) is kept under that id, and is still
+    the pick when a later guide lists the match.
+* A fixture is the guide's event when they start within 15 minutes of each other and
+  * the guide names the same competition, one side is the same team and the other's name says
+    nothing against it ("M. City" beside "Manchester City"); or
+  * the guide names no competition and both sides are the same teams.
 
-No source is wired in. Until one is, `score` and `scores` stay null and the events come from the
-guide alone.
+  A guide that names another competition, or another season of it, never pairs, nor does an old
+  match of the same club shown again while it plays. Sides are compared by every spelling the
+  service has (long, short, nickname).
+* A pairing that fails costs the score, never a second row: a fixture without a pair gets no row of
+  its own when a guide event without a pair starts within the same 15 minutes, names no other
+  competition or season, and may be the same match by its names (one side is the same team, or
+  neither side's name says anything against it).
+* The service is asked only when a screen asks for the day: for the fixtures of today and tomorrow
+  every 30 minutes (the competitions of the rights table, and the ones the guide names in these
+  days), and every 20 seconds for a competition with a match in play. The request waits at most
+  2.5 s for the first fixtures and 1.2 s for a score in play; anything slower shows with the next
+  answer. A score in play that was read more than 3 minutes ago is left out; a final score stays.
+* Nothing about the household goes out: a call names a league and a date.
+
+`SCORES=espn` reads ESPN's public scoreboards (`server/src/today/espn.ts`): no key, no account, not
+an official feed of any league, and nobody promises it stays. It knows Süper Lig, Premier League, La
+Liga, Serie A, Bundesliga, Ligue 1, the three UEFA club competitions and the NBA. Formula 1 and
+tennis are not read yet.
+
+Another service is an adapter of `OutsideSource { name, competitions, events(from, to, only) }` in
+`server/src/today/sources.ts`, returning `OutsideEvent`s: a competition key, `sides` and their
+spellings, `start`, `stop`, `status` (`pre`, `in`, `post`) and `score`. `joinOutside` pairs them
+with the guide's events as above.
 
 ## Playing
 

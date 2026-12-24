@@ -10,7 +10,7 @@ import { clockAt } from '../../shared/format'
 import { useStore } from '../../shared/react'
 import { MONTHS } from '../../shared/source'
 import { createStore, type ReadStore } from '../../shared/store'
-import type { ChannelDetail, PlayItem, TodayEvent, TodayView } from '../../shared/types'
+import type { ChannelDetail, EventScore, PlayItem, TodayEvent, TodayView } from '../../shared/types'
 import { session } from './runtime'
 import { toast } from './toast'
 import { capitalised } from './words'
@@ -190,6 +190,29 @@ export function eventLine(event: TodayEvent): string {
   return [event.competition ? event.competition.name : '', event.title || ''].filter(Boolean).join(', ')
 }
 
+/**
+ * Channels that differ only by their number said as one: "Zirve Spor Plus 1" to "8", three or more
+ * in a row, are "Zirve Spor Plus 1–8" (a rights holder that is a family of numbered channels).
+ */
+export function families(names: string[]): string[] {
+  const out: string[] = []
+  for (let i = 0; i < names.length; ) {
+    const first = /^(.*\S) (\d{1,2})$/.exec(names[i])
+    let j = i + 1
+    if (first) {
+      while (j < names.length) {
+        const next = /^(.*\S) (\d{1,2})$/.exec(names[j])
+        if (!next || next[1] !== first[1]) break
+        j++
+      }
+    }
+    if (first && j - i >= 3) out.push(`${first[1]} ${first[2]}–${/(\d{1,2})$/.exec(names[j - 1])![1]}`)
+    else for (let k = i; k < j; k++) out.push(names[k])
+    i = j
+  }
+  return out
+}
+
 /** "a, b ya da c". */
 function orList(names: string[]): string {
   if (names.length < 2) return names.join('')
@@ -219,12 +242,12 @@ export function eventChannelWords(event: TodayEvent): string {
   const sure = eventChannel(event)
   if (sure) return sure.name
   const likely = event.channels.filter((c) => c.certainty === 'likely').map((c) => c.name)
-  if (likely.length) return `muhtemelen ${orList(likely)}`
+  if (likely.length) return `muhtemelen ${orList(families(likely))}`
   if (event.notInList.length) return `${event.notInList[0]}, kanal listende yok`
   return 'kanal belli değil'
 }
 
-/** When, in a sub-line: "canlı", "20:00", "gece 02:30", "yarın 20:00", "bitti". There is no score service yet. */
+/** When, in a sub-line: "canlı", "20:00", "gece 02:30", "yarın 20:00", "bitti". */
 function when(event: TodayEvent): string {
   const at = clockAt(event.start)
   if (event.state === 'live') return 'canlı'
@@ -299,24 +322,12 @@ export function otherLiveEvents(view: TodayView | null, not: string | null, max 
 
 // --- how Bugün draws an event (SPEC 4.2, 4.4) ---------------------------------------------------
 
-/**
- * A score as the phone would draw it (SPEC 4.2): a match's two numbers, a tennis match's games per
- * set (the last one the set in play), a race's first two and the gap; `state` is the top line's
- * right end ("65'", "Devre arası", "3. çeyrek 4:21", "2. set", "Tur 55 / 71", "Q2").
- *
- * No score service is chosen: the server sends `score: null` on every event, and its seam
- * (server/src/today/sources.ts) leaves the shape open. This union is the phone's own assumption, fed
- * only by checks with invented data until a service fills it.
- */
-export type EventScore =
-  | { kind: 'match'; state: string; home: number; away: number }
-  | { kind: 'tennis'; state: string; home: number[]; away: number[] }
-  | { kind: 'race'; state: string; first: string; second: string; gap: string }
+export type { EventScore }
 
-/** The event's score while it is live; null before, after, and always until a score service exists. */
+/** The event's score once it started (live, or done with its final score); null before, and without a score service. */
 export function scoreOf(event: TodayEvent): EventScore | null {
   if (event.state !== 'live' && event.state !== 'done') return null
-  return (event.score as unknown as EventScore | null) || null
+  return event.score || null
 }
 
 /** "16. Hafta" -> "16. hafta": a round inside a line. */

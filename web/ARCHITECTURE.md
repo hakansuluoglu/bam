@@ -307,11 +307,14 @@ Single instances and hooks: `session`, `player`, `nav`, `video` (the page's one
   (`EventBand`, `.today-band[data-event][data-state]`: competition and state on top, the sides on the
   name ladder, the foot's channel words `EventChannelWords` and `EventActions`), then Daha sonra,
   Yarın and Bitenler as time-led rows (`EventRow`, `.today-row`); then the first four favourite
-  channels and the source line (`.today-source`). No score service is chosen (`scores: null`) and
-  that is no fault: no alarm band; a live band says "Başlangıç 20:00", draws no score column, and
-  the source line is "Maç saatleri ve kanallar sağlayıcının yayın akışından gelir." Scores are drawn
-  only from `scoreOf(event)` (match, tennis by sets, a race's first two and gap: the phone's own
-  assumed shape, `EventScore`), which today feeds only the gate's invented answers. A day with no
+  channels and the source line (`.today-source`). Without a score service (`scores: null`) nothing
+  is wrong: no alarm band; a live band says "Başlangıç 20:00", draws no score column, and the
+  source line is "Maç saatleri ve kanallar sağlayıcının yayın akışından gelir." With one, scores are
+  drawn from `scoreOf(event)` (`EventScore` of shared/types: a match's two numbers, tennis by sets,
+  a race's first two and gap; the server fills only matches so far), the source line says so with
+  the time of the last score, a match the guide lacks is listed with its likely channels
+  (`families` says "Zirve Spor Plus 1–8" for a numbered family), and `.today-say[data-say="noscore"]`
+  stands on top while `scores.error` is set. A day with no
   matches opens with `.today-say[data-say="quiet"]`, then five favourites, then Yarın with its date.
   `useTodayRefresh()` asks again while Bugün is shown and the page visible: every 30 s with a live
   event, else every 10 minutes, and at each section edge (30 minutes before a start, a start, a

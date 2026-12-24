@@ -251,9 +251,19 @@ export interface TodayEvent {
   /** The channel someone in the house picked for this event. */
   chosen: { channelId: string; name: string } | null
   replay: { start: number; channelId: string; name: string } | null
-  /** Always null until a score service is chosen. */
-  score: null
+  /** From the score service, once the event started; null without one, and before the start. */
+  score: EventScore | null
 }
+
+/**
+ * A score as the screens draw it: a match's two numbers, a tennis match's games per set (the last
+ * one the set in play), a race's first two and the gap. `state` is the short line beside it, in the
+ * screens' own words: "65'", "Devre arası", "3. çeyrek 4:21", "Bitti".
+ */
+export type EventScore =
+  | { kind: 'match'; state: string; home: number; away: number }
+  | { kind: 'tennis'; state: string; home: number[]; away: number[] }
+  | { kind: 'race'; state: string; first: string; second: string; gap: string }
 
 export interface TodayView {
   /** The Bugün day (06:00 to 06:00 Istanbul time), named by the date it starts on. */
@@ -269,7 +279,8 @@ export interface TodayView {
     to: number | null
     holes: Array<{ channelId: string; name: string; from: string; to: string }>
   }
-  scores: null
+  /** The score service: null when none is on. `at` is its last answer; `error` is set once it has not answered for a while. */
+  scores: { source: string; at: number | null; error: string | null } | null
 }
 
 /** Someone picked a channel for an event (POST /api/today/<id>/channel). */

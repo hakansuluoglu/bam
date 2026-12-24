@@ -22,8 +22,8 @@
 //      channels whose guide is empty then, or none); a day with no matches, with favourites and
 //      without them (then the sentence does not point to them); a busy evening with
 //      scores as a score service would give them (a match, tennis by sets, a Formula 1 session);
-//      a live race without a score service. These check the screen's code paths only: no score
-//      service exists yet, and the score's shape is the phone's own assumption (core/today.ts).
+//      a live race without a score service. These check the screen's code paths only (tennis and
+//      a race have no score service yet); a real service's scores are the "scores" gate.
 //      An invented Az sonra band too: the run starts too late for the made-up guide's own.
 //   8. The refresh (SPEC 11): with a live event Bugün asks for the day again within 30 s; nothing
 //      while the page is hidden; shown again it asks at once, and a failed answer keeps the day.

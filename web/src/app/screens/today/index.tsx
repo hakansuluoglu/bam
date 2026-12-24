@@ -3,10 +3,11 @@
 // time-led rows, then the household's first four favourite channels and the source line. A section
 // with nothing in it is not drawn; a day with no matches opens with a sentence and the favourites.
 //
-// No score service is chosen (`scores: null`): that is no fault, so nothing alarms about it. Events
-// come from the provider's guide alone, with no score, and the source line says only that. The
-// score-source-down band of SPEC 4.5 is for a service that was chosen and stopped answering; with
-// none chosen it would stand on top of the opening screen for good and say "şu an".
+// Without a score service (`scores: null`) nothing is wrong, so nothing alarms about it: events come
+// from the provider's guide alone, with no score, and the source line says only that. With one, an
+// event that started carries its score, a match the guide lacks is listed with a likely channel, and
+// the source line says so, with the time of the last score. The score-source-down band of SPEC 4.5 stands on top only while
+// a service that is on has not answered for a while (`scores.error`).
 import { clockAt } from '../../../shared/format'
 import type { TodayEvent } from '../../../shared/types'
 import {
@@ -22,6 +23,7 @@ const FAVORITES_QUIET = 5
 
 /** Where the day's times and channels come from (SPEC 4.1, 7th item, without a score service). */
 const SOURCE = 'Maç saatleri ve kanallar sağlayıcının yayın akışından gelir.'
+const SOURCE_SCORES = 'Maç saatleri ve kanallar sağlayıcının yayın akışından, skorlar skor servisinden gelir.'
 
 /** One section of the day: its head and its events, as bands or rows; nothing when it is empty. */
 function Section({ id, title, events, bands, first = false, aside }: { id: string; title: string; events: TodayEvent[]; bands: boolean; first?: boolean; aside?: string }) {
@@ -54,6 +56,20 @@ function Quiet({ tomorrow, favorites }: { tomorrow: TodayEvent[]; favorites: boo
   )
 }
 
+/**
+ * The score-source-down band (SPEC 4.5), on top while the score service does not answer. `held`:
+ * the matches it listed before are still in hand, so none is missing. `at`: its last answer.
+ */
+function NoScores({ held, at }: { held: boolean; at: number | null }) {
+  return (
+    <div className="today-say" data-say="noscore">
+      <p className="today-say-big">Skorlar şu an gelmiyor</p>
+      <p className="today-say-small">{held ? 'Maçlar skorsuz görünüyor.' : 'Yayın akışındaki maçlar skorsuz görünüyor. Akışta olmayan maçlar skorlar gelince geri gelir.'}</p>
+      {at ? <p className="today-say-small">Son skor: {clockAt(at)}. Yeniden deneniyor.</p> : null}
+    </div>
+  )
+}
+
 export function TodayScreen(_props: AppScreenProps<'today'>) {
   const home = useLoad(() => api.home(), [])
   const changes = useFavoriteChanges()
@@ -80,12 +96,14 @@ export function TodayScreen(_props: AppScreenProps<'today'>) {
   const guide = !!view && view.guide.available
   // A day with no matches: nothing of today at all, a guide to say so from.
   const quiet = guide && !live.length && !soon.length && !later.length && !done.length
+  // The score service is on and has not answered for a while: said on top, above the day it leaves.
+  const noScores = !!view && !quiet && !!view.scores && !!view.scores.error && events.length > 0
   // A channel taken off the favourites leaves at once.
   const favorites = home.data ? home.data.favoriteChannels.filter((c) => changes[c.id] !== false).slice(0, quiet ? FAVORITES_QUIET : FAVORITES_SHOWN) : []
   const favoriteRows = favorites.length ? (
     <section className="today-sec" aria-labelledby="today-favorites">
       <div className="today-pad">
-        <ListHead id="today-favorites" first={!quiet && !events.length}>
+        <ListHead id="today-favorites" first={!quiet && !noScores && !events.length}>
           Favoriler
         </ListHead>
         <div>
@@ -100,7 +118,7 @@ export function TodayScreen(_props: AppScreenProps<'today'>) {
   // What is said at the end: where the day comes from, a failed guide fetch (the events from before
   // stay), a list without a guide, or a day that could not be read at all.
   const foot: string[] = []
-  if (view && guide) foot.push(SOURCE)
+  if (view && guide) foot.push(view.scores ? `${SOURCE_SCORES}${view.scores.at ? ` Son skor ${clockAt(view.scores.at)}.` : ''}` : SOURCE)
   if (view && view.guide.error) foot.push(view.guide.error)
   if (view && !view.guide.available) foot.push('Bu kanal listesinin yayın akışı yok; maçlar burada görünmez.')
   if (!view && today.error) foot.push('Bugünün maçları şu an alınamadı. Birazdan yeniden denenir.')
@@ -129,11 +147,12 @@ export function TodayScreen(_props: AppScreenProps<'today'>) {
   return (
     <div className="today">
       <div className="today-events" data-slot="today-events">
-        <Section id="today-live" title="Şimdi canlı" events={live} bands first />
-        <Section id="today-soon" title="Az sonra" events={soon} bands first={!live.length} />
-        <Section id="today-later" title="Daha sonra" events={later} bands={false} first={!live.length && !soon.length} />
-        <Section id="today-tomorrow" title="Yarın" events={tomorrow} bands={false} first={!live.length && !soon.length && !later.length} />
-        <Section id="today-done" title="Bitenler" events={done} bands={false} first={!live.length && !soon.length && !later.length && !tomorrow.length} />
+        {noScores ? <NoScores held={events.some((e) => e.id.indexOf(`${view!.scores!.source}-`) === 0)} at={view!.scores!.at} /> : null}
+        <Section id="today-live" title="Şimdi canlı" events={live} bands first={!noScores} />
+        <Section id="today-soon" title="Az sonra" events={soon} bands first={!noScores && !live.length} />
+        <Section id="today-later" title="Daha sonra" events={later} bands={false} first={!noScores && !live.length && !soon.length} />
+        <Section id="today-tomorrow" title="Yarın" events={tomorrow} bands={false} first={!noScores && !live.length && !soon.length && !later.length} />
+        <Section id="today-done" title="Bitenler" events={done} bands={false} first={!noScores && !live.length && !soon.length && !later.length && !tomorrow.length} />
       </div>
       {favoriteRows}
       {source}
