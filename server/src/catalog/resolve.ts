@@ -95,7 +95,7 @@ export interface ResolveOptions {
 export const DEFAULT_VARIANT_ORDER = ['uhd', 'fhd', 'hd', '', '50fps', '4k', 'raw', 'sd']
 
 // Words people add around the channel name when they talk to an assistant. One that is also a word
-// of some name ("koy" of "Köy TV") is tried both ways.
+// of some name ("göster" of "Göster TV") is tried both ways.
 const QUERY_NOISE = new Set([
   'ac', 'acar', 'acsana', 'acin', 'acalim', 'acabilir', 'acarmisin', 'izle', 'izleyelim', 'izlemek', 'istiyorum',
   'oynat', 'koy', 'koyar', 'gec', 'gecer', 'gecelim', 'al', 'getir', 'goster', 'ver', 'lutfen', 'misin', 'misiniz',
@@ -171,7 +171,7 @@ function joins(tokens: string[], width: 2 | 3): Array<string | null> {
 // Words that say nothing about which channel is meant.
 const FILLER = new Set(['tv', 'channel', 'kanali', 'televizyon', 'television'])
 
-/** Remarks in brackets, such as "(Maç Saati Açık)", describe the entry; they are not its name. */
+/** Remarks in brackets, such as "(Yalnız Hafta Sonu)", describe the entry; they are not its name. */
 function remarkTokens(name: string): Set<string> {
   const out = new Set<string>()
   for (const m of name.matchAll(/[\(\[]([^\)\]]*)[\)\]]/g)) for (const t of tokenize(m[1])) out.add(t)
@@ -184,7 +184,7 @@ function prefixLength(name: string): number {
   return m ? tokenize(m[0]).length : 0
 }
 
-/** Whether another country's code ("ES:" of "ES: #0 HD") follows the prefix: the shown name drops it too. */
+/** Whether another country's code ("ES:" of "ES: #12 HD") follows the prefix: the shown name drops it too. */
 function hasCountry(name: string): boolean {
   return ABROAD.test(name.replace(PREFIX, ''))
 }
@@ -380,7 +380,7 @@ interface PreparedForm {
   sim3: Array<Map<string, number> | null>
   /**
    * Whether each token may stand for two or three name words glued ("beinspor" for "bein spor"). A number
-   * word may not: as the start of a longer word it would cover the next one too ("alti" for "ALTICE STUDIO").
+   * word may not: as the start of a longer word it would cover the next one too ("alti" for "ALTITUDE CINE").
    */
   glues: boolean[]
   /**
@@ -489,7 +489,7 @@ function saysInOrder(words: string[], tokens: string[]): boolean {
 
 /**
  * Whether a word said after `words` (in order in `tokens`) may be one of `next` misheard or with an ending
- * ("NR1 aşkı", "TV5 mondeyi", "Bostanci Gunleri TVyi"): the name said goes on into a longer one.
+ * ("NR1 aşkı", "TV3 kymayı", "Bostanci Gunleri TVyi"): the name said goes on into a longer one.
  */
 function goesOn(words: string[], tokens: string[], next: Set<string>): boolean {
   if (next.size === 0) return false
@@ -524,7 +524,7 @@ function sameWords(a: string[], b: string[]): boolean {
 function skipsFor(f: PreparedForm, entry: IndexedItem, loose: boolean): number[] {
   // A prefix nobody says is cheap when the rest of the name was said word for word, or in a list also when
   // the query is the start of the rest ("Galaksi F"). A "bir" read as the number does not say a name of
-  // a filler and a number ("şov tv bir aç" and "bir" alone are not "YEREL | TV 1"); "hadi tv 41 aç" does.
+  // a filler and a number ("şov tv bir aç" and "bir" alone are not "YEREL | TV1"); "hadi tv 83 aç" does.
   // Played, not when a word after it may be the next word of a longer name ("NR1 aşkı aç" is not "TR: NR1":
   // "TR: NR1 AŞK" goes on), in this reading or as said.
   if (!f.words && !loose) return f.play && f.adverbOne && entry.saidSkip ? numberSkipOf(entry.tokens, entry.skip, entry.country) : entry.numberSkip
@@ -601,7 +601,7 @@ function scoreEntry(f: PreparedForm, entry: IndexedItem, asked?: Set<string>, lo
 /**
  * Skip costs for a played reading of only numbers and version words: no word and no number of the name
  * may be left out ("4k" is not "360 4K"), only fillers, prefixes, remarks and version words. Nor another
- * country's code ("DK: TV2" is not "2"), unless nothing but a number is left of the name ("ES: #0").
+ * country's code ("DK: TV2" is not "2"), unless nothing but a number is left of the name ("ES: #12").
  */
 function numberSkipOf(tokens: string[], skip: number[], country = -1): number[] {
   const bare = country >= 0 && tokens.every((t, i) => i <= country || !joinable(t))
@@ -661,7 +661,7 @@ interface QueryForm {
   apart: number[]
   /**
    * A word said was left out: a filler ("now tv" read as "now"), or in a list a noise word that is also a
-   * word of some name ("koy tv" read as "tv"). See resolve for what such a reading may do in a list.
+   * word of some name ("göster tv" read as "tv"). See resolve for what such a reading may do in a list.
    */
   dropped?: boolean
 }
@@ -681,14 +681,14 @@ function queryForms(query: string, names: Set<string>, play: boolean): QueryForm
     forms.push({ tokens: tokens.slice(0, most), cost, cut: tokens.length > most, article: false, adverbOne: false, apart: [], dropped })
   const all = queryTokens(query)
   const kept = all.filter((t) => !QUERY_NOISE.has(t))
-  // A noise word that is also a word of some name ("koy" of "Koy TV", "canli" of "TRIBUN CANLI MAC 1")
-  // is also read as said, each such word alone ("koy tv canlı" is Koy TV) and all of them together.
+  // A noise word that is also a word of some name ("göster" of "Göster TV", "canli" of "TRIBUN CANLI MAC 1")
+  // is also read as said, each such word alone ("göster tv canlı" is Göster TV) and all of them together.
   // Leaving it out then costs a trace, so that of two names that fit as well the one that has it wins
   // ("Polsat Play HD" is "PL: POLSAT PLAY HD", not "PL: POLSAT HD").
   const named = [...new Set(all.filter((t) => QUERY_NOISE.has(t) && names.has(t)))]
   // Fillers alone ("tv aç") would be any "... TV": then the words as said.
-  // A list also reads them without the noise, as a reading that leaves a word said out ("koy tv" also lists
-  // the other "... TV"s, after Koy TV).
+  // A list also reads them without the noise, as a reading that leaves a word said out ("göster tv" also lists
+  // the other "... TV"s, after Göster TV).
   if (kept.some((t) => !FILLER.has(t))) read(kept, named.length > 0 ? NOISE_NAMED : 0)
   else {
     read(all)
@@ -711,7 +711,7 @@ function queryForms(query: string, names: Set<string>, play: boolean): QueryForm
   // "bir"/"bi" is also the adverb of "Star TV bir aç", "bir show tv aç" or "trt haber bir daha aç" ("just
   // put it on", "once more"). Each is read left out as well, for what a filler costs, unless it is part of a
   // number ("yirmi bir", "bir buçuk") or only fillers would be left. The reading with it stays, so where a
-  // name has it as a word ("BİR TV", "Bi Kanal") or as its number ("trt bir" is TRT 1) that name wins.
+  // name has it as a word ("BİR Kanal", "Bi TV") or as its number ("trt bir" is TRT 1) that name wins.
   // Before the name it is as often the article ("bir film aç", "bir haber aç": put a film, the news on),
   // and is read as the adverb only before a name said whole, word for word ("bi kanal d aç", "bir show tv
   // aç"), not before a word of one ("film" of "TNT FILM", "sinema" of "Sinema TV").
@@ -853,7 +853,7 @@ export function resolve<T extends NamedItem>(
   const matches: Array<ChannelMatch<T> & { order: number; tier: number }> = []
   const someHas = play || [...groups.values()].some((list) => list.some((v) => versionFit(versions, v.entry.tags) > 0))
   for (const list of groups.values()) {
-    // In a list a reading that leaves a word said out ("sport tv" read as "sport", "koy tv" as "tv") only
+    // In a list a reading that leaves a word said out ("sport tv" read as "sport", "göster tv" as "tv") only
     // adds names, after the ones that fit the words as said: those keep the score and the place they have
     // without it ("Sport TV 2" stays ahead of A Spor). The names that only have the number come last ("tv 1"
     // lists Limanaki TV1 before Eurosport 1). Played, the best reading wins as it is.

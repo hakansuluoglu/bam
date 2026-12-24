@@ -15,7 +15,7 @@ test('version labels are shown one way', () => {
 test('channel names lose prefixes and shouting, and keep initials', () => {
   assert.deepEqual(displayName('BEIN SPOR 1'), { name: 'BeIN Spor 1', remark: '', country: '' })
   assert.equal(displayName('TR: ULKE TV').name, 'Ülke TV')
-  assert.equal(displayName('YEREL | KANAL 26').name, 'Kanal 26')
+  assert.equal(displayName('YEREL | KANAL 82').name, 'Kanal 82')
   assert.equal(displayName('TRT 1').name, 'TRT 1')
   assert.equal(displayName('TGRT HABER').name, 'TGRT Haber')
   assert.equal(displayName('HABERTURK').name, 'Habertürk')
@@ -25,7 +25,7 @@ test('channel names lose prefixes and shouting, and keep initials', () => {
   assert.equal(displayName('CNBC-E').name, 'CNBC-E')
   assert.equal(displayName('Luna Sinema BiLiM Kurgu').name, 'Luna Sinema Bilim Kurgu')
   assert.equal(displayName('Turku FANTAZi MUZiK').name, 'Turku Fantazi Müzik')
-  assert.deepEqual(displayName('BEIN SPOR MAX 1 (Maç Saati Açık)'), { name: 'BeIN Spor Max 1', remark: 'Maç Saati Açık', country: '' })
+  assert.deepEqual(displayName('ATLAS SPOR 1 (Yalnız Hafta Sonu)'), { name: 'Atlas Spor 1', remark: 'Yalnız Hafta Sonu', country: '' })
   assert.deepEqual(displayName('DE: ZDF INFO'), { name: 'ZDF Info', remark: '', country: 'Almanya' })
 })
 
@@ -40,7 +40,7 @@ test('group names', () => {
   assert.equal(displayGroup('BEIN SPOR', 'live').name, 'BeIN Spor')
   // Names written out in a table, found whatever the capitals and Turkish letters.
   assert.equal(displayGroup('KURDISH', 'live').name, 'Kürtçe')
-  assert.equal(displayGroup('ÇOCUK SİNEMA', 'live').name, 'Çocuk sinema')
+  assert.equal(displayGroup('Kurdısh', 'live').name, 'Kürtçe')
   assert.deepEqual(displayGroup('DE: SPORT', 'live'), { name: 'Almanya', country: 'Almanya', code: 'DE' })
   assert.equal(displayGroup('2026 YENİ FİLMLER', 'movie').name, '2026 Yeni filmler')
   assert.equal(displayGroup('YENİ TURK DİZİLERİ', 'series').name, 'Yeni Türk dizileri')
@@ -97,8 +97,8 @@ test('channel ids and names do not depend on the order the provider lists entrie
   assert.deepEqual(ids(now), ['now NOW'])
   assert.deepEqual(ids([now[2], now[0], now[1]]), ['now NOW'])
   // Two spellings of one channel: the entry with the smallest id names it.
-  const at5 = [[2101, 'NL: AT5'], [2102, 'NL: AT 5 HD']] as Array<[number, string]>
-  assert.deepEqual(ids([...at5].reverse()), ids(at5))
+  const duin = [[2101, 'NL: DUIN5'], [2102, 'NL: DUIN 5 HD']] as Array<[number, string]>
+  assert.deepEqual(ids([...duin].reverse()), ids(duin))
 })
 
 test('a whole channel list gets the same ids in any order', () => {

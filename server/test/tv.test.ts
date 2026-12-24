@@ -533,19 +533,21 @@ test('the same television at a new address is reinstalled with the stored key: n
 
 const channels: FakeCatalog = {
   groups: [{ id: '1', kind: 'live', name: 'ULUSAL KANALLAR' }, { id: '2', kind: 'live', name: 'SİNEMA KANALLARI' }, { id: '3', kind: 'live', name: 'HABER KANALLARI' },
-    { id: '4', kind: 'live', name: 'YEREL YAYINLAR' }, { id: '5', kind: 'live', name: 'BG: BULGARİSTAN' }, { id: '6', kind: 'live', name: 'ES: İSPANYA' }],
+    { id: '4', kind: 'live', name: 'YEREL YAYINLAR' }, { id: '5', kind: 'live', name: 'BG: BULGARİSTAN' }, { id: '6', kind: 'live', name: 'UK: İNGİLTERE' }],
   live: [
     { id: 11, name: 'TRT 1 HD', groupId: '1', logo: '', epgId: null },
     { id: 21, name: 'ATV HD', groupId: '1', logo: '', epgId: null },
     { id: 31, name: 'SİNEMA TV 2', groupId: '2', logo: '', epgId: null },
     { id: 32, name: 'DİZİ TV 2', groupId: '2', logo: '', epgId: null },
     { id: 41, name: 'ULKE TV', groupId: '3', logo: '', epgId: null },
+    { id: 43, name: 'İNCE TV', groupId: '3', logo: '', epgId: null },
     { id: 42, name: 'YEREL | ELKE TV ʜᴅ', groupId: '4', logo: '', epgId: null },
+    { id: 44, name: 'YEREL | iNCi TV', groupId: '4', logo: '', epgId: null },
     { id: 51, name: 'YEREL | LİMAN TV', groupId: '4', logo: '', epgId: null },
     { id: 52, name: 'BG: LIMAN TV', groupId: '5', logo: '', epgId: null },
-    // "ES TV" fits this one (the country's letters, then "TV") exactly as well as the channel of that name.
-    { id: 61, name: 'ES: BABY TV', groupId: '6', logo: '', epgId: null },
-    { id: 62, name: 'YEREL | ES TV', groupId: '4', logo: '', epgId: null },
+    // "UK TV" fits this one (the country's letters, then "TV") exactly as well as the channel of that name.
+    { id: 61, name: 'UK: BABY TV', groupId: '6', logo: '', epgId: null },
+    { id: 62, name: 'YEREL | UK TV', groupId: '4', logo: '', epgId: null },
   ],
   movies: [],
   series: [],
@@ -773,6 +775,11 @@ test('text that fits two channels exactly as well starts nothing and asks which 
     assert.equal(close.status, 200)
     assert.equal(close.body.playing.id, 'yerel-elke-tv', JSON.stringify(close.body))
     assert.deepEqual(close.body.alternatives, ['Ülke TV'])
+    // The same with a dotted capital İ said and a small i written in capitals by the panel ("iNCi").
+    const dotted = await post(t.bam, '/api/play', { query: 'İnci TV', warm: false, launch: false })
+    assert.equal(dotted.status, 200)
+    assert.equal(dotted.body.playing.id, 'yerel-inci-tv', JSON.stringify(dotted.body))
+    assert.deepEqual(dotted.body.alternatives, ['İnce TV'])
     // Two channels of the very same name are no choice anybody can make by naming one: the first plays.
     const same = await post(t.bam, '/api/play', { query: 'liman tv', warm: false, launch: false })
     assert.equal(same.status, 200)
@@ -785,12 +792,12 @@ test('text that fits two channels exactly as well starts nothing and asks which 
 test('a channel asked for by its very name plays, even when another fits the text exactly as well', async () => {
   const t = await home()
   try {
-    // The Spanish channel comes first in the list, so it is the one the text matched best; asking which
-    // one, and then again after "ES TV" is said in full, would never end.
-    for (const query of ['ES TV', 'es tv.', 'ES TV aç']) {
+    // The British channel comes first in the list, so it is the one the text matched best; asking which
+    // one, and then again after "UK TV" is said in full, would never end.
+    for (const query of ['UK TV', 'uk tv.', 'UK TV aç']) {
       const r = await post(t.bam, '/api/play', { query, warm: false, launch: false })
       assert.equal(r.status, 200, JSON.stringify(r.body))
-      assert.equal(r.body.playing.id, 'yerel-es-tv')
+      assert.equal(r.body.playing.id, 'yerel-uk-tv')
       assert.deepEqual(r.body.alternatives, ['Baby TV'], JSON.stringify(r.body))
     }
     // A text that is neither one's name still asks.

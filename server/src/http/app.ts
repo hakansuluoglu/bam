@@ -805,7 +805,7 @@ export function createApp(deps: AppDeps): Server {
       for (const m of [best, ...found.alternatives]) {
         if (Math.abs(m.score - best.score) < 1e-9 && !tied.some((t) => said(t.channel.name) === said(m.channel.name))) tied.push(m)
       }
-      // The text is one of them's very name: that one is meant ("ES TV" fits the Spanish "ES: Baby TV" just
+      // The text is one of them's very name: that one is meant ("UK TV" fits the British "UK: Baby TV" just
       // as well, but asking the person to say the full name again would never end). Words in none of their
       // names ("aç", "lütfen") say nothing about which one.
       const inNames = new Set(tied.flatMap((m) => words(m.channel.name)))
