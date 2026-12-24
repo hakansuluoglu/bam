@@ -29,11 +29,10 @@
 //   8. as 2, while the server's side of the television's own last request for the version it walked away
 //      from is still open after the cut (its close lost with the network): a viewer there may be this
 //      screen's own, so it plays the version it walked to, then and after that request is gone;
-//   9. as 2, while another screen opens the channel on that version during the cut and stays: the relay
-//      status cannot tell that viewer from 8's, `stream/check` can (it counts the viewers besides the
-//      television's tokens), so another screen is surely on a version this set cannot play: the
-//      television says "<channel> başka ekranda açıldı" without asking for a stream, sends nothing more,
-//      and the other screen keeps the channel;
+//   9. as 2, while another screen opens the channel on that version during the cut and stays: the
+//      television leaves a viewer on a version it walked away from to the server, which knows its token
+//      there and refuses the version walked to, so the television says "Bu yayın bu ekranda açılamıyor"
+//      as without a cut, sends nothing more, and the other screen keeps the channel;
 //  10. as 2, while the television is hidden a second into the cut, before any check of its went unanswered
 //      (so the start is not known to be cut off), and shown 2 s after it: a version it cannot play that
 //      nobody is on keeps no start away, so it plays the version it moved to, with the same token;
@@ -436,8 +435,8 @@ async function walkOtherScreen(base, browser, pages, channel) {
     const end = await settle(nine.page, 'the television after the cut')
     const since = c9.asked.slice(from)
     console.log(`  ..  television: ${end.seen}; its stream requests since: ${since.join(', ')}`)
-    expect(end.s.state === 'taken' && /başka ekranda açıldı$/.test(end.s.row || '') && since.length === 0,
-      `the server counts the other screen on ${bad} besides this screen's own requests, and the television, which cannot play ${bad}, says "${end.s.row}" without asking for anything (${end.s.state}; requests: ${since.join(', ') || 'none'})`)
+    expect(end.s.state === 'failed' && end.s.row === 'Bu yayın bu ekranda açılamıyor' && since.some((a) => a.indexOf(`/live/e/${walked}.ts`) === 0 && / 409/.test(a)),
+      `the server refuses ${walked} while the other screen watches ${bad}, and the television says "${end.s.row}" as it does when nothing was cut (${end.s.state})`)
     const requestsAtEnd = c9.asked.length
     const bytesAtEnd = bytes
     await nine.page.waitForTimeout(5000)
@@ -845,7 +844,7 @@ async function legs(base, browser, pages) {
   await walkWithReport(base, browser, pages, channel)
   await switchWithReport(base, browser, pages, channel, versions)
   // 8. and 9. A viewer on the version the start walked away from may be its own request: the server,
-  // which knows the tokens there, counts the others.
+  // which knows the token there, decides.
   await walkOwnRequest(base, browser, pages, channel)
   await walkOtherScreen(base, browser, pages, channel)
   // 10. A start not yet known to be cut off, hidden and shown again: a version it cannot play that
