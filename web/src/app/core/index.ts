@@ -28,9 +28,10 @@ export {
   type TvSendState, type HandoverState, type TvOffState,
 } from './tv'
 export {
-  tvDeviceOf, tvItemKeyOf, tvItemOf, useTv, useTvItemKey, useTvItem, positionNow, controlOnAir, takeHere, sendHereToTv, useChannelDetail,
-  playChannelHere, playChannelHereOrHold, confirmHeldHere, playMovieHere, playEpisodeHere,
+  tvDeviceOf, tvItemKeyOf, tvItemOf, useTv, useTvItemKey, useTvItem, useTvStatus, positionNow, controlOnAir, takeHere, sendHereToTv, useChannelDetail,
+  playChannelHere, playMovieHere, playEpisodeHere,
 } from './remote'
+export { askStore, openEventHere, answerAsk, type AskState } from './ask'
 export { useFavorite, useFavoriteChanges, toggleFavorite } from './favorites'
 export { useOffline, retryConnection } from './connection'
 export { toast, toastStore, type ToastState } from './toast'
@@ -40,7 +41,7 @@ export { useNowNext, nowNextOf, type NowNext } from './guide'
 export {
   useToday, useTodayRefresh, nextAskIn, todayStore, findEvents, foldText, eventName, eventLine, eventChannel, eventOn, eventChannelWords, eventSub, useChannelOf,
   liveLineOn, scoreOf, eventTop, eventState, eventTitleLine, eventRowName, eventRowSub, eventChannelSentence, dayMonth, chooseChannel, pickStore, openPick,
-  closePick, askStore, openEventHere, answerAsk, type TodayState, type EventScore, type AskState,
+  closePick, noteEventStart, shownOnNow, useShownOn, otherLiveEvents, type TodayState, type EventScore,
 } from './today'
 
 export function useRoute(): AppRoute {

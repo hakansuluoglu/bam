@@ -1,7 +1,7 @@
 // The contracts of the phone and desktop app: what a screen may rely on from the shell and the
 // player. Types only. The shell is in this directory (app-core), the player in ../player
 // (app-player). A screen imports from '../../core' and never from another screen.
-import type { PlayerApi } from '../../shared/player'
+import type { PhonePlayerApi } from '../player'
 
 export type AppScreen = 'today' | 'live' | 'search' | 'films' | 'series' | 'player' | 'setup' | 'settings' | 'remote'
 
@@ -54,7 +54,7 @@ export interface AppScreenProps<N extends AppScreen> {
  * The phone and desktop player: the shared contract, implemented in ../player by app-player. It plays
  * on THIS device. Sending something to the television is not the player's work: use `session.play`.
  */
-export type AppPlayerApi = PlayerApi
+export type AppPlayerApi = PhonePlayerApi
 
 /** Which layout the page is in. Under 1100 px the phone layout, at most 480 wide and centred. */
 export type AppLayout = 'phone' | 'page'

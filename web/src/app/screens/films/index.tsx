@@ -6,7 +6,7 @@ import { useCallback, useState } from 'react'
 import { playhead } from '../../../shared/format'
 import { containerName, playableHere } from '../../../shared/playable'
 import type { ContinueItem, Group, Movie } from '../../../shared/types'
-import { api, capitalised, nav, player, playMovieHere, selfPlace, session, useOnAir, useServerEvent, video, words, type AppScreenProps } from '../../core'
+import { api, capitalised, nav, playMovieHere, selfPlace, session, useServerEvent, video, type AppScreenProps } from '../../core'
 import { Button, GroupRow, ListHead, ListNote, TvButton } from '../../ui'
 import {
   ContinueRow, Facts, FilmRow, cannotOpen, LibraryHead, ListSwitch, LoadError, PagedList, Poster, findMovie, ratingText, rememberMovies,
@@ -140,15 +140,10 @@ function FilmPage({ id, group }: { id: number; group?: string }) {
 }
 
 function Film({ movie, resume, onBack }: { movie: Movie; resume: number; onBack: () => void }) {
-  const onAir = useOnAir()
   const playable = playableHere(movie.ext, video)
-  const other = onAir && !onAir.here ? onAir : null
   const target = resume ? { movie, position: resume } : { movie }
-  // Once the line above the buttons has said who has the connection, the tap is the decision: the player does not ask again.
-  const watch = (position: number) => {
-    playMovieHere(movie, position)
-    if (other) player.restart()
-  }
+  // A tap that would end what another screen plays asks first (SPEC 4.8), as every start here does.
+  const watch = (position: number) => playMovieHere(movie, position)
   return (
     <div className="lib film">
       <LibraryHead title="" onBack={onBack} />
@@ -159,7 +154,6 @@ function Film({ movie, resume, onBack }: { movie: Movie; resume: number; onBack:
         <div className="film-acts">
           {playable ? (
             <>
-              {other ? <p className="film-line">{words.rule(other.device, false, session.kind)}</p> : null}
               {resume ? <p className="film-where">Kaldığın yer {playhead(resume)}</p> : null}
               {resume ? (
                 <>

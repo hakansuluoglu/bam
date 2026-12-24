@@ -10,7 +10,7 @@
 //
 // The favourites it adds and the buffer it changes are put back as they were.
 import { api, expect, launch, openPhone, run, waitFor } from './lib.mjs'
-import { noConsoleErrors } from './gate-lib.mjs'
+import { noConsoleErrors, standalone } from './gate-lib.mjs'
 
 const TABS = ['Bugün', 'Kanallar', 'Filmler', 'Diziler']
 
@@ -100,6 +100,13 @@ run('phone shell: Bugün first, four tabs at the bottom, Ayarlar with the buffer
     expect(bar.tabs.map((t) => t.label).join(',') === TABS.join(','), `four tabs in order: ${bar.tabs.map((t) => t.label).join(', ')}`)
     expect(bar.tabs.find((t) => t.here).weight === '800' && bar.tabs.filter((t) => !t.here).every((t) => t.weight !== '800'), 'only the open tab\'s label is 800')
     expect(bar.bottomGap === 0 && bar.height === 64 + bar.home && bar.tabs.every((t) => t.height === 64), `the bar sits on the bottom edge, 64 + home high, tabs 64 (${bar.height}, gap ${bar.bottomGap})`)
+    // An installed app (DESIGN.md 8, 6.14): with its 34 px home area the bar is 98 high, the tabs 64 over it.
+    const installed = await openPhone(browser, base)
+    await installed.page.waitForSelector('.app-tabs .app-tab')
+    await standalone(installed.page)
+    const tall = await tabBar(installed.page)
+    expect(tall.home === 34 && tall.height === 98 && tall.bottomGap === 0 && tall.tabs.every((t) => t.height === 64), `installed, the bar is 64 + 34 = ${tall.height} high on the bottom edge, tabs 64 (home ${tall.home})`)
+    await installed.context.close()
     const murekkep = await page.evaluate(() => {
       const probe = document.createElement('i')
       probe.style.color = 'var(--murekkep)'

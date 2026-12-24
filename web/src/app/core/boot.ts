@@ -4,6 +4,7 @@ import { env } from '../../shared/env'
 import { copy } from '../../shared/copy'
 import { playbackReport, reportPlayback } from '../../shared/player'
 import { isSameStream } from '../../shared/stream'
+import type { PlaybackState } from '../../shared/types'
 import { takerName, takerReported, vagueName } from '../ui/onAirWords'
 import { watchConnection } from './connection'
 import { followFavorites } from './favorites'
@@ -11,7 +12,8 @@ import { addInstallTags } from './install'
 import { tvDeviceOf, tvItemKeyOf } from './remote'
 import { bootStore, player, router, session } from './runtime'
 import { toast } from './toast'
-import { itemKey, settleTvSend, tvSendStore } from './tv'
+import { handoverStore, itemKey, settleTvSend, tvSendStore } from './tv'
+import { itemTitle } from './words'
 
 /**
  * DESIGN.md section 8: a desktop window of 1100 px or more shows the television stage. That stage
@@ -55,16 +57,33 @@ export function startApp(): void {
   started = true
   // Server commands for this device: the player acts; a `play` also opens the player screen.
   session.on('command', (command) => {
+    // "Telefona al" on another screen stops this one with a take: one line says where the stream
+    // went, as the television says it, and a player left with nothing to show folds away. A plain
+    // "Durdur" stays silent (the empty player says so itself).
+    const before = player.getSnapshot()
+    const take = command.type === 'stop' && !!command.take && !!before.item
+    const onPlayer = router.current().name === 'player'
+    // The stream may have lost its connection just before (a film does). Away from the player that
+    // loss said so already (below); on it the Taken page did, and folding that away needs the line.
+    const said = take && (['starting', 'playing', 'buffering'].indexOf(before.state) >= 0 || (before.state === 'taken' && onPlayer))
     player.handleCommand(command)
     if (command.type === 'play' && router.current().name !== 'player') router.go('player')
+    if (take && router.current().name === 'player') router.back()
+    if (said) toast(copy.takenElsewhere(itemTitle(before.item!)), { lamp: true })
   })
   session.on('catalog', () => void reloadStatus())
-  // The shell reports what this device plays; the player does not.
-  reportPlayback(player, (state) => session.report(state))
+  // The shell reports what this device plays; the player does not. A channel says the group it was
+  // opened from (`info.group`, '' for none), so another screen's Kumanda layer rests Önceki / Sonraki
+  // when they would step through nothing. Screens that do not say (the television page) keep them.
+  const withGroup = (state: PlaybackState): PlaybackState => {
+    if (!state.item || state.item.kind !== 'live') return state
+    return Object.assign({}, state, { info: Object.assign({}, state.info, { group: player.getSnapshot().groupId || '' }) })
+  }
+  reportPlayback(player, (state) => session.report(withGroup(state)))
   // The server keeps a screen's last report across a reload or a lost connection, so a page that
   // comes back says at once what it plays now (usually nothing); otherwise the house would see a
   // stale "Bu telefonda açık".
-  session.on('hello', () => session.report(playbackReport(player.getSnapshot(), player.getProgress())))
+  session.on('hello', () => session.report(withGroup(playbackReport(player.getSnapshot(), player.getProgress()))))
   addInstallTags()
   followFavorites()
   watchConnection()
@@ -78,18 +97,26 @@ export function startApp(): void {
     const item = snapshot.item
     if (item && item.kind === 'live' && event.by && event.by.entryId !== undefined && event.by.entryId === item.variantId) return
     if (router.current().name === 'player') return
+    // This screen is handing what it plays to the television itself: the hand-over's toast said it all.
+    if (handoverStore.get().from === itemKey(item)) return
     const by = event.by
     const selfId = () => session.deviceId()
+    const tvHas = () => {
+      const tv = tvDeviceOf(session.state.get().devices)
+      return !!tv && tv.online && !!tv.state && !!by && itemKey(tv.state.item) === itemKey(by)
+    }
     const say = () => {
       if (router.current().name === 'player') return
-      const devices = session.state.get().devices
-      const tv = tvDeviceOf(devices)
-      const toTv = !!tv && tv.online && !!tv.state && !!by && itemKey(tv.state.item) === itemKey(by)
-      toast(toTv || !by ? copy.takenByTv : copy.takenElsewhere(takerName(by, devices, selfId())), { lamp: true })
+      toast(tvHas() || !by ? copy.takenByTv : copy.takenElsewhere(takerName(by, session.state.get().devices, selfId())), { lamp: true })
     }
+    // The television often reports what it started just after the server says it took the stream:
+    // while it is connected, give it a moment, so the line says "Yayın televizyona geçti" (SPEC 3.1).
+    const tv = tvDeviceOf(session.state.get().devices)
+    const tvMayHaveIt = !!by && !!tv && tv.online && !tvHas()
     // The server names an episode only "Bölüm" before it has played: give the screen that took it a
     // moment to report what it started (it reports "loading" at once), then name that.
-    if (!by || !vagueName(by) || takerReported(by, session.state.get().devices, selfId())) return say()
+    const reported = () => tvHas() || (!vagueName(by!) && !tvMayHaveIt) || takerReported(by!, session.state.get().devices, selfId())
+    if (!by || reported()) return say()
     let done = false
     const finish = () => {
       if (done) return
@@ -100,7 +127,7 @@ export function startApp(): void {
     }
     const timer = setTimeout(finish, 1500)
     const unsubscribe = session.state.subscribe(() => {
-      if (takerReported(by, session.state.get().devices, selfId())) finish()
+      if (reported()) finish()
     })
   })
   // A command that was sent or is waiting for the television is settled once the television plays

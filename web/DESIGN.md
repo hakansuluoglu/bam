@@ -641,11 +641,11 @@ Sentence case. `{}` marks a value. `[ ]` marks a key cap (6.10); the brackets ar
 |---|---|
 | Tabs (four) | Bugün, Kanallar, Filmler, Diziler |
 | Header button `aria-label` | Ayarlar |
-| Where line | Televizyonda açık / Bu telefonda açık (a named screen: {ad} ekranında açık) |
-| Strip where line | Telefonda açık / Televizyonda açık / Duraklatıldı / TV'ye geçiyor / Buffer doluyor / Yeniden bağlanıyor / Küçük pencerede |
+| Where line | Televizyonda açık / Bu telefonda açık (a named television, and every other phone or computer, by its name: {ad} ekranında açık, "Telefon ekranında açık") |
+| Strip where line | Telefonda açık / Televizyonda açık / {ad} ekranında açık / Duraklatıldı / TV'ye geçiyor / Buffer doluyor / Yeniden bağlanıyor / Küçük pencerede (on a ladder of its own: normal, condensed, then "TV'de açık" or extra-condensed) |
 | Strip, failed | Bu kanal şu an / açılmıyor |
 | Strip `aria-label` | Görüntüyü büyüt (on air here) / Kumandayı aç (elsewhere) / Durdur / Önceki kanal / Sonraki kanal |
-| Rule sentences | removed. The question sheet: "Tek bağlantımız var. Telefonda açarsan televizyondaki {maç} kapanır." (another phone: "telefondaki"; a named screen: "{ad} ekranındaki") |
+| Rule sentences | removed, also on the film and series pages and the Hold page. The question sheet, for every start here that would end another screen's stream (a band, a found match, a channel row, a version, a film, an episode): "Tek bağlantımız var. Telefonda açarsan televizyondaki {maç} kapanır." (another phone or computer, or a named screen, by its name: "{ad} ekranındaki", as the strip says it) |
 | Question sheet choices | Telefonda aç, "{kanal}, televizyon kapanır" (another screen: "{kanal}, {yer}ki yayın kapanır") / Televizyonda aç, "Televizyonda {kanal} açılır" / Vazgeç |
 | Television off sheet | Televizyon kapalı görünüyor / Televizyonu açıp Bam'ı başlatınca {maç} orada açılır. O ana kadar bu telefonda sürer. / Televizyonu bekle / Vazgeç |
 | Buttons on the Kumanda plate | "Telefona al" and "Sürüm: {sürüm}" |
@@ -658,9 +658,9 @@ Sentence case. `{}` marks a value. `[ ]` marks a key cap (6.10); the brackets ar
 | Band state | {dakika}' / Devre arası / {n}. çeyrek {saat} / Tur {n} / {toplam} / Q1, Q2, Q3 / {n}. set / {saat} / Başlangıç {saat} |
 | Time-led row sub | {lig}, {kanal} / {lig}, muhtemelen {a} ya da {b} / {lig}, kanal belli değil / {lig}, bitti. Tekrarı {saat}, {kanal}. |
 | Night row | gece |
-| Empty day | Bugün maç yok / İlk maç yarın, saat {saat}. Favorilerin aşağıda. |
-| Score source down | Skorlar şu an gelmiyor / Yayın akışındaki maçlar skorsuz görünüyor. Akışta olmayan maçlar skorlar gelince geri gelir. / Son skor: {saat}. Yeniden deneniyor. (only once a score service exists and stops answering; none is chosen yet) |
-| No score service (today) | no band; a live band's state "Başlangıç {saat}", no score column; source line "Maç saatleri ve kanallar sağlayıcının yayın akışından gelir." |
+| Empty day | Bugün maç yok / İlk maç yarın, saat {saat}. Favorilerin aşağıda. ("Favorilerin aşağıda." only when there are favourites) |
+| Score source down | Skorlar şu an gelmiyor / Yayın akışındaki maçlar skorsuz görünüyor. Akışta olmayan maçlar skorlar gelince geri gelir. / Son skor: {saat}. Yeniden deneniyor. (the foot line only once a score service has answered and stops) |
+| No score service (today) | the score-source-down band on top (SPEC 11: a day from the guide alone is that state); a live band's state "Başlangıç {saat}", no score column; source line "Maç saatleri ve kanallar sağlayıcının yayın akışından gelir." |
 | Source line | Maç saatleri ve kanallar sağlayıcının yayın akışından, skorlar skor servisinden gelir. Son skor {saat}. (with a score service) |
 | Bugün foot lines | {the guide's own error sentence} / Bu kanal listesinin yayın akışı yok; maçlar burada görünmez. / Bugünün maçları şu an alınamadı. Birazdan yeniden denenir. |
 | Kanal seç, likely | Bu maç yayın akışında yok. Yayın hakkı {hak sahibi} kanallarında, muhtemelen bu ikisinden birinde. ({hak sahibi}: the words the channels' names share, else "{a} ve {b}"; one channel: "… kanalında, muhtemelen orada."; three: "bunlardan birinde") / pick sub "Yayın akışı boş" (the household's pick: "Seçtiğin kanal") / Seçtiğin kanal bu maç için hatırlanır. / Kapat |
@@ -680,7 +680,7 @@ Sentence case. `{}` marks a value. `[ ]` marks a key cap (6.10); the brackets ar
 | Favourite star `aria-label` | Favorilerde / Favorilerde değil |
 | Versions sheet | Yenile, "Aynı sürümü yeniden açar" / Açık / Kapat |
 | Transport | Önceki, Sonraki, Durdur, Tam ekran (film: 10 sn geri, 10 sn ileri, Duraklat or Sürdür; Kumanda layer: Önceki, Sonraki, Durdur, Yenile) |
-| Kumanda layer | Diğer maçlar |
+| Kumanda layer | the match line "{ev sahibi} – {deplasman}" (with a score "{ev sahibi} {skor}–{skor} {deplasman}", the minute at the right) / Diğer maçlar, rows "{maç}" over "{lig}, {kanal}" with TV'de aç or Kanal seç. Önceki and Sonraki rest for another phone or computer whose channel was not opened from a group |
 | Ayarlar, buffer | Buffer / {n} sn / Buffer'ı azalt / Buffer'ı artır / Canlı yayın en yeni görüntünün {n} saniye gerisinden başlar. Uzun buffer takılmayı azaltır ama yayını geciktirir. Bir sonraki açılışta geçerli olur. |
 
 ### Setup
@@ -710,8 +710,9 @@ Sentence case. `{}` marks a value. `[ ]` marks a key cap (6.10); the brackets ar
 | × in the strip on a channel / on a film | {kanal} kapatıldı / {film} durdu, kaldığın yer saklandı |
 | TV'de aç, a stream not playing here | {maç} televizyonda açılıyor |
 | TV'de aç, the stream playing here | {maç} televizyonda açılıyor. Görüntü gelince telefonda kapanır. |
-| TV'de aç, another stream while this phone plays | {maç} televizyonda açılıyor. Görüntü gelince telefondaki {kanal} kapanır. |
-| Televizyonu bekle | Televizyon açılınca maç oraya geçer. |
+| TV'de aç, another stream while this phone plays | {maç} televizyonda açılıyor. Görüntü gelince telefondaki {kanal} kapanır. ({maç}: the match the channel shows, else the channel; {kanal} without its version label) |
+| Televizyonu bekle | Televizyon açılınca maç oraya geçer. (a channel with no match, or a film: "yayın") |
+| TV'de aç while the television is off and nothing plays here | Televizyon kapalı görünüyor. Bam'ı açınca kendiliğinden başlar. |
 | Buffer changed | Buffer {n} saniye oldu |
 | Stream dropped, retrying | Yayın koptu, yeniden bağlanıyor |
 | Channel dead | Bu kanal şu an açılmıyor |
@@ -844,10 +845,26 @@ does.
     and in the buffering, dropped and failed states (the film on the television and system PiP
     are drawn);
   - a rights holder that is not a channel in the list (an NBA game on Prime Video only): the
-    channel words read "Prime Video'da, kanal listende yok", and the band has no button;
+    channel words read "{hak sahibi}, kanal listende yok" ("Prime Video, kanal listende yok", no
+    suffix after a value), and the band has no button;
   - the fixtures-held variant of the score-source-down state;
   - the Bugün group on the TV during pointer mode.
-- The TV's Bugün group is drawn in Chrome at 1920 x 1080, not on the LG set.
+- The TV's Bugün group (SPEC 10) is not built yet: the television and the desktop stage still open
+  on Favoriler. Sections 6.1 and 9 describe it as it will be; it is drawn in Chrome at 1920 x 1080
+  only, not on the LG set.
+- At 320 wide a band with a chosen channel grows from 160 to 196 high: the channel words take two
+  lines beside its two buttons. That is the narrow-screen fallback; nothing is cut.
+- Search by a team's short name (SPEC 5) is not built: an alias table names real clubs, which the
+  repository may not hold. Aliases need to come from the data folder or the
+  server, as the owner decides.
+- Things the phone cannot reach by a tap:
+  - while this phone and the television play the same channel, the strip opens the player, not
+    the television's Kumanda layer (SPEC 6.4 opens the layer only while another screen has the
+    stream); the television's keys are a tap away once this phone stops;
+  - the Kumanda layer's band "{X} hazır. Televizyon kapalı görünüyor…" for a start that waits for
+    the television while nothing plays (SPEC 2.3: no strip when nothing is on air); the toast says
+    it, and /kumanda shows the band.
+- A household channel choice can be replaced, not taken back (SPEC 4.7 gives it no words).
 - Turkish suffixes after a value ({kanal}'e, {saat}'de) depend on how the value is spoken. The
   copy here is written so it needs none ("Televizyonda {kanal} açılır", "Başlangıç {saat}",
   "{hak sahibi} kanallarında"). Keep it that way, or add a suffix helper first.

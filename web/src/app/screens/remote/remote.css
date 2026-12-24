@@ -3,3 +3,16 @@
 .remote { max-width: 480px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding-bottom: calc(var(--home) + 103px + 16px); }
 .remote-top { display: flex; align-items: center; height: calc(var(--status) + 52px); margin-bottom: 4px; padding: var(--status) 6px 0; }
 .remote .ui-guide { margin: 18px 12px 0 28px; }
+
+/* "Diğer maçlar" (SPEC 6.4): rows at least 64 high on a 1 px bant rule, the name 18 / 24 700 on the
+   ladder and the sub 15 / 20 sis at the left, "TV'de aç" or "Kanal seç" at the right. */
+.remote-pad { padding: 0 12px 0 28px; }
+.remote-others { margin-top: 6px; }
+.remote-other { display: flex; align-items: center; min-height: 64px; padding: 10px 12px 10px 28px; border-bottom: 1px solid var(--bant); }
+.remote-other:last-child { border-bottom: 0; }
+.remote-other-main { flex: 1 1 auto; min-width: 0; }
+.remote-other-name { display: block; font-size: 18px; line-height: 24px; font-weight: 700; color: var(--fildisi); white-space: nowrap; overflow: hidden; }
+.remote-other-name--1, .remote-other-name--2 { font-stretch: condensed; }
+.remote-other-name--2 { white-space: normal; }
+.remote-other-sub { display: block; margin-top: 2px; font-size: 15px; line-height: 20px; font-weight: 500; color: var(--sis); }
+.remote-other-act { flex: none; margin-left: 8px; }

@@ -226,7 +226,6 @@ run('kanallar: the search field on top, favourites and groups; search finds team
     const asked = async () => ((await page.locator('.ui-sheet-wrap--shown .ui-ask').count()) ? 'ask' : playerState())
     const opened = await waitFor(asked, (s) => !!s && s !== 'empty' && s !== 'idle', { timeout: 10000, what: 'the player' })
     if (opened === 'ask') await page.locator('.ui-ask .ui-pick', { hasText: 'Telefonda aç' }).click()
-    if (opened === 'hold') await page.getByRole('button', { name: 'Telefonda aç' }).click()
     await page.waitForFunction(() => document.getElementById('video').currentTime > 1.5, null, { timeout: 30000 })
     const versions = detail.variants.map((v) => `live:${v.id}`)
     const holding = (await api(base, '/api/relay/status')).body.holding || []

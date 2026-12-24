@@ -3,8 +3,10 @@
 //      sonra as bands, then Daha sonra, Yarın and Bitenler as time-led rows, each section holding the
 //      events of its state in the server's order; then Favoriler and the source line. What is on air
 //      in the house moves first in Şimdi canlı (checked in 4).
-//   2. No score service is chosen (`scores: null`), and that is no fault: no alarm band, no score
-//      drawn anywhere, a live band says "Başlangıç {saat}" and a coming one its time.
+//   2. No score service is chosen (`scores: null`): SPEC 11 makes that the score-source-down state
+//      of 4.5. The band "Skorlar şu an gelmiyor" with its sentence sits on top, before the first
+//      section; no score is drawn anywhere, a live band says "Başlangıç {saat}" and a coming one its
+//      time. A day with scores (invented, 7) has no such band.
 //   3. One tap on "Telefonda aç" on a live band whose channel the guide is sure of plays that channel
 //      here; after "Küçült" Bugün is back, the strip shows the channel and the band reads
 //      "Telefonda açık" where its buttons stood. × stops it.
@@ -19,7 +21,8 @@
 //   6. 320 wide and a desktop window (the 480 column in the middle) hold the layout.
 //   7. What the made-up guide cannot show, drawn from its answer rewritten with invented data (no
 //      real team, player or driver): an event nobody knows the channel of (Kanal seç with the
-//      channels whose guide is empty then, or none); a day with no matches; a busy evening with
+//      channels whose guide is empty then, or none); a day with no matches, with favourites and
+//      without them (then the sentence does not point to them); a busy evening with
 //      scores as a score service would give them (a match, tennis by sets, a Formula 1 session);
 //      a live race without a score service. These check the screen's code paths only: no score
 //      service exists yet, and the score's shape is the phone's own assumption (core/today.ts).
@@ -34,7 +37,7 @@
 // The favourites it adds and the channel it picks are taken off again. Every name comes from the
 // demo's made-up guide, read at run time.
 import { api, expect, launch, openDesktop, openPhone, run, waitFor } from './lib.mjs'
-import { audited, idleRelay, noConsoleErrors, openPhonePlayer, setHidden, standalone } from './gate-lib.mjs'
+import { audited, idleRelay, noConsoleErrors, openPhonePlayer, setHidden, standalone, startHere, stripLines } from './gate-lib.mjs'
 
 const SECTIONS = [
   { state: 'live', id: 'today-live', head: 'Şimdi canlı', bands: true },
@@ -44,6 +47,8 @@ const SECTIONS = [
   { state: 'done', id: 'today-done', head: 'Bitenler', bands: false },
 ]
 const SOURCE = 'Maç saatleri ve kanallar sağlayıcının yayın akışından gelir.'
+/** The score-source-down band (SPEC 4.5), which SPEC 11 shows while no score service exists. */
+const NO_SCORES = ['Skorlar şu an gelmiyor', 'Yayın akışındaki maçlar skorsuz görünüyor. Akışta olmayan maçlar skorlar gelince geri gelir.']
 /** Ellipses the SPEC asks for: a band's competition, a side's name at the end of its ladder. */
 const CUT_ALLOWED = '.today-comp, .today-side-name--2'
 
@@ -72,7 +77,8 @@ const drawn = (page) =>
       favorites: !!fav && after(slot, fav),
       source: source.map((p) => p.textContent),
       sourceLast: source.length > 0 && after(fav || slot, source[0]),
-      say: [...document.querySelectorAll('.today-say')].map((s) => s.textContent),
+      say: [...document.querySelectorAll('.today-say')].map((s) => [...s.children].map((c) => c.textContent).join(' / ')),
+      sayFirst: !!slot && !!slot.firstElementChild && slot.firstElementChild.classList.contains('today-say'),
       scores: document.querySelectorAll('.today-score, .today-set, .today-pos').length,
       states: [...document.querySelectorAll('.today-band')].map((b) => ({ id: b.getAttribute('data-event'), state: b.getAttribute('data-state'), text: (b.querySelector('.today-state') || {}).textContent || '' })),
     }
@@ -197,8 +203,8 @@ function raceLive(view, raceId) {
   return v
 }
 
-/** A phone on Bugün whose /api/today answer is rewritten by `rewrite`. */
-async function inventedPhone(browser, base, rewrite, name) {
+/** A phone on Bugün whose /api/today answer is rewritten by `rewrite` (and /api/home by `home`). */
+async function inventedPhone(browser, base, rewrite, name, home = null) {
   const opened = await openPhone(browser, base, { path: '/', name })
   await opened.context.route(
     (url) => url.pathname === '/api/today',
@@ -207,6 +213,15 @@ async function inventedPhone(browser, base, rewrite, name) {
       await route.fulfill({ response: res, json: rewrite(await res.json()) })
     },
   )
+  if (home) {
+    await opened.context.route(
+      (url) => url.pathname === '/api/home',
+      async (route) => {
+        const res = await route.fetch()
+        await route.fulfill({ response: res, json: home(await res.json()) })
+      },
+    )
+  }
   await opened.page.reload({ waitUntil: 'load' })
   await ready(opened.page)
   await standalone(opened.page)
@@ -281,8 +296,11 @@ run('today: Bugün lists the day in page order; one tap plays; a chosen channel 
     expect(order.ok, `the sections in page order, each with the events of its state in the server's order (${summary})`)
     expect(order.page.favorites && order.page.sourceLast && order.page.source[0] === SOURCE, `then Favoriler, then the source line: "${order.page.source[0]}"`)
 
-    // --- 2. no score service: no alarm, no score, the start time ---
-    expect(order.page.say.length === 0, `no band about scores (${order.page.say.join(' | ') || 'none'})`)
+    // --- 2. no score service: the 4.5 band on top, no score, the start time ---
+    expect(
+      order.page.say.join(' | ') === `${NO_SCORES[0]} / ${NO_SCORES[1]}` && order.page.sayFirst,
+      `the score-source-down band on top: ${order.page.say.join(' | ') || 'none'}`,
+    )
     expect(order.page.scores === 0, `no score drawn anywhere (${order.page.scores})`)
     const states = order.page.states.map((b) => {
       const e = order.view.events.find((x) => x.id === b.id)
@@ -298,14 +316,25 @@ run('today: Bugün lists the day in page order; one tap plays; a chosen channel 
     await open.click()
     await waitFor(() => playerState(page), (s) => !!s && s !== 'empty' && s !== 'idle', { timeout: 10000, what: 'the player' })
     await playing(page)
+    // The player shows the match the band opened (SPEC 6.1): its top line and its two sides.
+    const block = await waitFor(
+      () => page.evaluate(() => {
+        const m = document.querySelector('.player-match')
+        return m ? { id: m.getAttribute('data-event'), comp: (m.querySelector('.player-match-comp') || {}).textContent || '', sides: [...m.querySelectorAll('.player-side-name')].map((s) => s.textContent) } : null
+      }),
+      (x) => !!x,
+      { timeout: 8000, what: 'the match block' },
+    )
+    expect(block.id === match.id && block.sides.join(' / ') === `${match.sides.home} / ${match.sides.away}` && !!block.comp, `the player shows the match: "${block.comp}", ${block.sides.join(' / ')}`)
+    await audited(page, 'the player on a match')
     const versions = await versionsOf(base, sure.channelId)
     let held = await holding(base)
     expect(held.length === 1 && versions.indexOf(held[0]) >= 0, `one tap plays the match's channel, ${sure.name} (the server holds ${held.length} stream, one of its versions: ${versions.indexOf(held[0]) >= 0})`)
     await page.locator('.ui-min').click()
     await page.waitForSelector('.strip.strip--here', { timeout: 8000 })
     await page.waitForFunction(() => location.pathname === '/', null, { timeout: 5000 })
-    const strip = await page.$eval('.strip', (s) => (s.querySelector('.strip-title') || {}).textContent || '')
-    expect(strip === sure.name, `after "Küçült" Bugün is back and the strip shows ${sure.name} (${strip})`)
+    const strip = await stripLines(page, 'here')
+    expect(!strip.title && strip.sides.join(' / ') === `${match.sides.home} / ${match.sides.away}`, `after "Küçült" Bugün is back and the strip shows the match, not the channel (${strip.sides.join(' / ') || strip.title})`)
     await page.waitForSelector(`${band(match.id)} .ui-onhere`, { timeout: 8000 })
     const onHere = await page.$eval(band(match.id), (b) => ({ here: (b.querySelector('.ui-onhere') || {}).textContent, buttons: [...b.querySelectorAll('.today-acts .ui-btn')].map((x) => x.textContent.trim()) }))
     expect(onHere.here === 'Telefonda açık', `the band reads "Telefonda açık" (${onHere.here}; ${onHere.buttons.join(', ') || 'no other button'})`)
@@ -366,8 +395,17 @@ run('today: Bugün lists the day in page order; one tap plays; a chosen channel 
     }, band(target.id))
     const there = await waitFor(() => chosenOn(second.page), (x) => !!x, { timeout: 8000, what: 'the choice on the second phone' })
     expect(there.name === elsewhere.name && there.small === 'Seçtiğin kanal', `a second phone on Bugün shows it at once, without a reload: "${there.name}", "${there.small}"`)
-    const secondActs = await bandActs(second.page, target.id)
-    expect(secondActs.join(',') === "Telefonda aç,TV'de aç", `there the band gets its one-tap buttons (${secondActs.join(', ')})`)
+    // While the first phone plays it, the band on the second phone says so as the strip would
+    // (SPEC 4.3, on air in this house): the lamp and "{ad} ekranında açık", no buttons.
+    const secondLamp = await waitFor(
+      () => second.page.evaluate((sel) => {
+        const b = document.querySelector(sel)
+        return b ? { lamp: (b.querySelector('.ui-onthere') || {}).textContent || '', acts: b.querySelectorAll('.today-acts button').length } : null
+      }, band(target.id)),
+      (x) => !!x && !!x.lamp,
+      { timeout: 8000, what: 'the lamp on the second phone' },
+    )
+    expect(/ ekranında açık$/.test(secondLamp.lamp) && secondLamp.acts === 0, `there, while the first phone plays it, the band reads "${secondLamp.lamp}", no buttons (${secondLamp.acts})`)
 
     await page.locator('.ui-min').click()
     await page.waitForSelector('.strip.strip--here', { timeout: 8000 })
@@ -376,6 +414,8 @@ run('today: Bugün lists the day in page order; one tap plays; a chosen channel 
     expect(lit[0] === target.id && lit.indexOf(match.id) > 0, `what is on air in the house comes first in Şimdi canlı (${lit.length} bands)`)
     await page.locator('.strip-key[aria-label="Durdur"]').click()
     await page.waitForFunction(() => !document.querySelector('.strip'), null, { timeout: 8000 })
+    const secondActs = await waitFor(() => bandActs(second.page, target.id), (a) => a.length > 0, { timeout: 8000, what: 'the buttons on the second phone' })
+    expect(secondActs.join(',') === "Telefonda aç,TV'de aç", `once it stops, the chosen channel gives the band on the second phone its one-tap buttons (${secondActs.join(', ')})`)
     await page.reload({ waitUntil: 'load' })
     await ready(page)
     await standalone(page)
@@ -396,6 +436,34 @@ run('today: Bugün lists the day in page order; one tap plays; a chosen channel 
     await busy.click()
     await playing(second.page)
     await page.waitForSelector('.strip[data-strip="elsewhere"]', { timeout: 15000 })
+    // The other phone is named one way everywhere (SPEC 6.4 "{ad} ekranında açık"): the strip, the
+    // band of the match it plays (the lamp, no buttons) and the question.
+    const stripWhere = await waitFor(
+      () => page.evaluate(() => (document.querySelector('.strip[data-strip="elsewhere"] .strip-where-text') || {}).textContent || ''),
+      (w) => / ekranında açık$/.test(w),
+      { timeout: 8000, what: 'the strip naming the other phone' },
+    )
+    const otherLamp = await waitFor(
+      () => page.evaluate((sel) => {
+        const b = document.querySelector(sel)
+        return b ? { lamp: (b.querySelector('.ui-onthere') || {}).textContent || '', buttons: b.querySelectorAll('.today-acts button').length } : null
+      }, band(match.id)),
+      (x) => !!x && !!x.lamp,
+      { timeout: 8000, what: 'the band of the match the other phone plays' },
+    )
+    expect(otherLamp.lamp === stripWhere && otherLamp.buttons === 0, `the band of the match the other phone plays reads the lamp and "${otherLamp.lamp}" as the strip does ("${stripWhere}"), no buttons (${otherLamp.buttons})`)
+    // Its channel was opened from a band, from no group: in its Kumanda layer Önceki and Sonraki rest.
+    await page.locator('.strip[data-strip="elsewhere"] .strip-body').click()
+    await page.waitForSelector('.remote .ui-keys', { timeout: 8000 })
+    const zapKeys = await waitFor(
+      () => page.$$eval('.remote .ui-key', (ks) => ks.filter((k) => /Önceki|Sonraki/.test(k.textContent)).map((k) => k.disabled)),
+      (ks) => ks.length === 2 && ks.every(Boolean),
+      { timeout: 5000, what: 'the zap pair at rest' },
+    ).catch(async () => page.$$eval('.remote .ui-key', (ks) => ks.filter((k) => /Önceki|Sonraki/.test(k.textContent)).map((k) => k.disabled)))
+    expect(zapKeys.length === 2 && zapKeys.every(Boolean), `the other phone's channel comes from no group: in the Kumanda layer Önceki and Sonraki rest (${zapKeys.join(', ')})`)
+    await audited(page, 'the Kumanda layer for another phone')
+    await page.locator('.ui-min').click()
+    await page.waitForFunction(() => location.pathname === '/', null, { timeout: 5000 })
     const ask = page.locator(`${band(target.id)} .today-acts button:not([aria-busy="true"])`, { hasText: 'Telefonda aç' })
     await ask.waitFor({ timeout: 10000 })
     await ask.click()
@@ -415,6 +483,8 @@ run('today: Bugün lists the day in page order; one tap plays; a chosen channel 
     expect(question.title === nameOf(target) && question.what === nameOf(match), `"Telefonda aç" while another phone plays asks first, naming what would end: "${question.say}"`)
     expect(question.say.startsWith('Tek bağlantımız var.') && question.choices.join(',') === 'Telefonda aç,Televizyonda aç' && question.close === 'Vazgeç', `with "Telefonda aç", "Televizyonda aç" and "Vazgeç" (${question.choices.join(', ')})`)
     expect(!question.player, 'nothing has started meanwhile: the player is not open')
+    const named = stripWhere.replace(/ açık$/, '')
+    expect(question.say.indexOf(`${named}ki ${question.what}`) >= 0, `the question names the other phone as the strip does: "${named}ki ${question.what}"`)
     await audited(page, 'the question', { cutAllowed: CUT_ALLOWED })
     await page.locator('.ui-sheet-wrap--shown .ui-sheet-close').click()
     await page.waitForFunction(() => !document.querySelector('.ui-sheet-wrap--shown'), null, { timeout: 5000 })
@@ -444,12 +514,28 @@ run('today: Bugün lists the day in page order; one tap plays; a chosen channel 
     await phone.context.close()
 
     // --- 6. 320 wide, and a desktop window ---
-    const narrow = await openPhone(browser, base, { path: '/', size: { width: 320, height: 640 }, name: 'phone 320 wide' })
+    const narrow = await openPhone(browser, base, { path: '/?engine=hlsjs', size: { width: 320, height: 640 }, name: 'phone 320 wide' })
     await ready(narrow.page)
     await standalone(narrow.page)
     await audited(narrow.page, 'Bugün at 320', { cutAllowed: CUT_ALLOWED })
     const tight = await narrow.page.evaluate(() => Math.round(Math.max(...[...document.querySelectorAll('.today-acts button')].map((b) => b.getBoundingClientRect().right))))
     expect(tight <= 320, `at 320 a band's buttons stay inside the screen (right edge ${tight})`)
+    // A band's foot trades its buttons for the lamp and back: its channel name fits again each time,
+    // never clipped mid-word (the name ladder follows its box).
+    await idleRelay(base)
+    const clipped = () =>
+      narrow.page.evaluate(() => [...document.querySelectorAll('.today-ch-name')].filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => `${n.textContent} ${n.scrollWidth}>${n.clientWidth}`))
+    await narrow.page.locator(`${band(match.id)} .today-acts button:not([aria-busy="true"])`, { hasText: 'Telefonda aç' }).click()
+    await startHere(narrow.page)
+    await narrow.page.waitForFunction(() => document.getElementById('video').currentTime > 1, null, { timeout: 30000 })
+    await narrow.page.locator('.ui-min').click()
+    await narrow.page.waitForSelector('.strip.strip--here', { timeout: 8000 })
+    const playingCut = await clipped()
+    await narrow.page.locator('.strip-key[aria-label="Durdur"]').click()
+    await narrow.page.waitForSelector('.strip', { state: 'detached', timeout: 8000 })
+    await narrow.page.waitForTimeout(500)
+    const stoppedCut = await clipped()
+    expect(playingCut.length === 0 && stoppedCut.length === 0, `at 320 every band's channel name fits with the lamp and again after × (${playingCut.concat(stoppedCut).join(', ') || 'none clipped'})`)
     await narrow.context.close()
 
     const desk = await openDesktop(browser, base, { path: '/', size: { width: 1000, height: 800 }, name: 'desktop 1000 wide' })
@@ -510,14 +596,25 @@ run('today: Bugün lists the day in page order; one tap plays; a chosen channel 
     await audited(inv.page, 'invented: a day with no matches', { cutAllowed: CUT_ALLOWED })
     await inv.context.close()
 
+    // The same day for a household with no favourites: the sentence does not point below.
+    inv = await inventedPhone(browser, base, quietDay, 'phone, a day with no matches and no favourites', (home) => Object.assign(home, { favoriteChannels: [] }))
+    const bare = await inv.page.evaluate(() => ({
+      small: (document.querySelector('.today-say-small') || {}).textContent || '',
+      fav: !!document.querySelector('#today-favorites'),
+    }))
+    expect(bare.small === firstAt.trim() && !bare.fav, `with no favourites it says only "${bare.small}" and no Favoriler`)
+    await inv.context.close()
+
     inv = await inventedPhone(browser, base, (v) => busyDay(v, match.id, own), 'phone, a busy evening')
+    const busySay = await inv.page.evaluate(() => document.querySelectorAll('.today-say').length)
+    expect(busySay === 0, `with scores there is no score-source-down band (${busySay})`)
     const m = await bandOf(inv.page, match.id)
     expect(m.state === "10'" && m.sides.map((x) => x.score).join(',') === '0,0', `invented: a match with its score: ${m.state}, ${m.sides.map((x) => `${x.name} ${x.score}`).join(' / ')}`)
     const tn = await bandOf(inv.page, 'invented.tennis')
     expect(tn.comp === 'Tenis, Liman Açık, yarı final' && tn.state === '2. set' && tn.sides.map((x) => x.sets.join(' ')).join(' / ') === '6 3* / 4 5*', `tennis by sets: "${tn.comp}", ${tn.state}, ${tn.sides.map((x) => `${x.name} ${x.sets.join(' ')}`).join(' / ')}`)
     expect(tn.ch === 'Kanal belli değil' && tn.acts.join(',') === 'Kanal seç', `its channel unknown: "${tn.ch}", ${tn.acts.join(', ')}`)
     const f1 = await bandOf(inv.page, 'invented.race')
-    expect(f1.comp === 'Formula 1, sıralama' && f1.state === 'Q2' && f1.sides.map((x) => `${x.pos} ${x.name}`).join(' / ') === '1 Kayalı / 2 Ormanlı' && f1.sides[1].score === '+0,118', `a Formula 1 session: "${f1.comp}", ${f1.state}, ${f1.sides.map((x) => `${x.pos} ${x.name} ${x.score}`.trim()).join(' / ')}`)
+    expect(f1.comp === 'Formula 1, Kuzey Denizi Grand Prix' && f1.state === 'Q2' && f1.sides.map((x) => `${x.pos} ${x.name}`).join(' / ') === '1 Kayalı / 2 Ormanlı' && f1.sides[1].score === '+0,118', `a Formula 1 session names its Grand Prix: "${f1.comp}", ${f1.state}, ${f1.sides.map((x) => `${x.pos} ${x.name} ${x.score}`.trim()).join(' / ')}`)
     const sn = await bandOf(inv.page, 'invented.soon')
     const soonAt = await inv.page.evaluate(() => (document.querySelector('[data-section="today-soon"] .ui-head') || {}).textContent || '')
     expect(soonAt === 'Az sonra' && sn.comp === 'Kuzey Ligi, 3. hafta' && /^\d\d:\d\d$/.test(sn.state) && sn.sides.every((x) => !x.score) && sn.acts.join(',') === "TV'de aç", `Az sonra: "${sn.comp}", ${sn.state}, no score, "TV'de aç" only (${sn.acts.join(', ')})`)

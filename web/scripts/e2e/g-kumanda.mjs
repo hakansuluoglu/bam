@@ -16,7 +16,7 @@
 //
 //   node scripts/e2e/g-kumanda.mjs --url http://localhost:8880
 import { api, deviceId, expect, launch, openTv, run, videoState, waitFor } from './lib.mjs'
-import { idleRelay, noConsoleErrors, openPhonePlayer, toKumanda, toTabs } from './gate-lib.mjs'
+import { audited, idleRelay, noConsoleErrors, openPhonePlayer, stripLines, stripNameFor, toKumanda, toTabs } from './gate-lib.mjs'
 import { playerState, playOn, until } from './tv-player-lib.mjs'
 
 const stateOf = async (base, id) => {
@@ -110,17 +110,23 @@ run('kumanda: the strip and the Kumanda layer drive the television', async ({ ba
 
   // --- 1. the strip ---
   await page.waitForSelector('.strip.strip--tv', { timeout: 15000 })
-  const stripTitle = () => text(page, '.strip--tv .strip-title')
-  await waitFor(stripTitle, (t) => t === channel.name, { timeout: 8000, what: 'the strip naming the channel' })
+  // A channel that shows one of the day's matches is that match (SPEC 2.2); else the channel's name.
+  const stripTitle = async () => {
+    const lines = await stripLines(page, 'tv')
+    return lines ? lines.title || lines.sides.join(' / ') : null
+  }
+  const named = await stripNameFor(base, channel.id, channel.name)
+  const channelSaid = named.title || named.sides.join(' / ')
+  await waitFor(stripTitle, (t) => t === channelSaid, { timeout: 8000, what: 'the strip naming the channel' })
   const marks = await page.evaluate(() => ({ mark: !!document.querySelector('.strip--tv .ui-mark'), zap: document.querySelectorAll('.strip--tv .strip-zap-key').length, close: document.querySelectorAll('.strip--tv .strip-key[aria-label="Durdur"]').length }))
   expect(marks.mark && marks.zap === 2 && marks.close === 0, `the strip shows ${channel.name} on the television with its mark and the zap pair, no × (${JSON.stringify(marks)})`)
   await page.locator('.strip-zap-key[aria-label="Sonraki kanal"]').click()
   const next = await tvOn(tv, base, tvId, { not: channel.id, what: 'the television on the next channel' })
-  const nextName = await waitFor(stripTitle, (t) => !!t && t !== channel.name, { timeout: 10000, what: 'the strip following the television' })
+  const nextName = await waitFor(stripTitle, (t) => !!t && t !== channelSaid, { timeout: 10000, what: 'the strip following the television' })
   expect(true, `"Sonraki kanal" in the strip: the television plays the next channel, the strip says "${nextName}"`)
   await page.locator('.strip-zap-key[aria-label="Önceki kanal"]').click()
   await tvOn(tv, base, tvId, { id: channel.id, what: `the television back on ${channel.name}` })
-  await waitFor(stripTitle, (t) => t === channel.name, { timeout: 10000, what: 'the strip back on the channel' })
+  await waitFor(stripTitle, (t) => t === channelSaid, { timeout: 10000, what: 'the strip back on the channel' })
   expect(true, `"Önceki kanal": back on ${channel.name}`)
 
   // --- 2. the layer ---
@@ -130,6 +136,25 @@ run('kumanda: the strip and the Kumanda layer drive the television', async ({ ba
   await waitFor(plateName, (t) => t === channel.name, { timeout: 8000, what: 'the plate naming the channel' })
   const where = await text(page, '.ui-plate .ui-where')
   expect(/televizyon/i.test(where), `its plate names ${channel.name} and where: "${where}"`)
+  // The match line on the plate and "Diğer maçlar" under now and next (SPEC 6.4).
+  const view = (await api(base, '/api/today')).body
+  const shown = view.events.find((e) => e.state === 'live' && e.channels.some((c) => c.channelId === channel.id && c.certainty === 'guide')) || null
+  const others = view.events.filter((e) => e.state === 'live' && (!shown || e.id !== shown.id)).slice(0, 3)
+  const layer = await waitFor(
+    () => page.evaluate(() => ({
+      match: (document.querySelector('.ui-plate-match-name') || {}).textContent || null,
+      others: [...document.querySelectorAll('.remote-other')].map((r) => ({ id: r.getAttribute('data-event'), act: (r.querySelector('button') || {}).textContent || null, h: Math.round(r.getBoundingClientRect().height) })),
+    })),
+    (x) => x.others.length === others.length,
+    { timeout: 8000, what: '"Diğer maçlar"' },
+  )
+  const wantMatch = shown ? (shown.sides ? `${shown.sides.home} – ${shown.sides.away}` : shown.title) : null
+  expect(layer.match === wantMatch, `the plate's match line: ${layer.match === null ? 'none, the channel shows no match' : `"${layer.match}"`}`)
+  expect(
+    layer.others.map((o) => o.id).join(',') === others.map((e) => e.id).join(',') && layer.others.every((o) => o.h >= 64 && (o.act === "TV'de aç" || o.act === 'Kanal seç')),
+    `"Diğer maçlar": the other live events, each 64 high with "TV'de aç" or "Kanal seç" (${layer.others.map((o) => `${o.act} ${o.h}`).join(', ') || 'none'})`,
+  )
+  await audited(page, 'the Kumanda layer')
   await layerKey(page, 'Sonraki').click()
   const zapped = await tvOn(tv, base, tvId, { not: channel.id, what: 'the television on the next channel' })
   await waitFor(plateName, (t) => !!t && t !== channel.name, { timeout: 10000, what: 'the plate following the television' })
@@ -185,6 +210,25 @@ run('kumanda: the strip and the Kumanda layer drive the television', async ({ ba
   await waitFor(() => stateOf(base, tvId), (d) => d.status === 'playing', { timeout: 10000, what: 'the television playing again' })
   expect(!(await videoState(tv.page)).paused, 'its Sürdür plays it on')
 
+  // A film started here while the television plays one asks first (SPEC 4.8), and nothing is
+  // requested until the person chooses; "Vazgeç" leaves the television playing.
+  const another = (await api(base, '/api/movies?limit=200')).body.items.find((m) => m.id !== film.id && /^(mp4|m4v|mov)$/i.test(m.ext || '')) || film
+  await page.goto(`${base}/filmler?film=${another.id}&engine=hlsjs`, { waitUntil: 'load' })
+  await page.waitForSelector('.film-acts .ui-btn', { timeout: 20000 })
+  let filmAsks = 0
+  const countVod = (req) => {
+    if (/^\/vod\//.test(new URL(req.url()).pathname)) filmAsks++
+  }
+  page.on('request', countVod)
+  await page.locator('.film-acts .ui-btn', { hasText: /izle/ }).first().click()
+  await page.waitForSelector('.ui-sheet-wrap--shown .ui-ask', { timeout: 8000 })
+  const filmQuestion = await page.evaluate(() => ({ say: document.querySelector('.ui-sheet-wrap--shown .ui-sheet-say').textContent }))
+  await page.waitForTimeout(1000)
+  expect(/^Tek bağlantımız var\./.test(filmQuestion.say) && filmAsks === 0, `a film started here while the television plays one asks first ("${filmQuestion.say.slice(0, 70)}…"), nothing requested (${filmAsks})`)
+  await page.locator('.ui-sheet-wrap--shown .ui-sheet-close').click()
+  page.off('request', countVod)
+  await waitFor(() => stateOf(base, tvId), (d) => d.status === 'playing' && d.item === String(film.id), { timeout: 5000, what: 'the television still on its film' })
+  expect(true, '"Vazgeç": the television plays its film on')
   await toKumanda(page)
   await page.waitForSelector('.remote[data-remote="film"]', { timeout: 8000 })
   const tvTime = async () => (await videoState(tv.page)).currentTime

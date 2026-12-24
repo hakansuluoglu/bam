@@ -492,6 +492,11 @@ second screen of that kind that starts before the first one has confirmed it get
 start it if both are alive (ignoring an `id` already acted on works within one screen only). A name or
 id that matches no screen answers 404 (below) before anything is sent or any stream is started. `from`: who asks: screens send their device id; left out, the command counts as the voice assistant's
 (`"voice"`). The television uses it for the "Sesli komutla açıldı" / "Telefondan açıldı" line.
+A live channel is fetched ahead as the command goes out, so the picture is in hand when the screen
+asks; that also takes the one connection from whoever holds it now, before the screen has asked. Send
+`"warm": false` to leave it to the screen: the phone does so when it sends another stream to the
+television while it plays one itself, so it plays on until the television asks (and at all while
+the television is off).
 
 200:
 ```json
@@ -510,11 +515,12 @@ id that matches no screen answers 404 (below) before anything is sent or any str
   * When the television is on and the app was installed from the setup page, the server starts the
     app itself (the answer then takes 2-4 s): `launched: true`, `needsLaunch: false`.
   * Otherwise `needsLaunch: true`: the television is off or cannot be started from here. The voice
-    assistant then switches it on and launches the TV app named in `app`. A phone toasts "TV kapalı.
-    Bam'ı açınca kendiliğinden başlar.", and its Kumanda layer's band says "{X} hazır. Televizyon kapalı
-    görünüyor. Televizyonu açıp Bam'ı başlatınca kendiliğinden açılır." for the 3 minutes the command
-    waits. A phone that plays something itself asks first instead ("Televizyon kapalı görünüyor":
-    "Televizyonu bekle" or "Vazgeç") and plays on meanwhile.
+    assistant then switches it on and launches the TV app named in `app`. A phone toasts "Televizyon
+    kapalı görünüyor. Bam'ı açınca kendiliğinden başlar." (its Kumanda layer at `/kumanda` says
+    "{X} hazır. Televizyon kapalı görünüyor. Televizyonu açıp Bam'ı başlatınca kendiliğinden açılır."
+    for the 3 minutes the command waits, but with nothing on air no strip leads there). A phone that
+    plays something itself asks first instead ("Televizyon kapalı görünüyor": "Televizyonu bekle" or
+    "Vazgeç") and plays on meanwhile.
   * `delivered`, `launched` and `needsLaunch` all `false` (television targets only): Bam is no longer
     on the television (`GET /api/tv` says `app: "missing"`). Starting it is no use, so nothing promises
     it: `say` is "Bam televizyondan silinmiş; telefondan yeniden kurmak gerekiyor." (with `app` as the

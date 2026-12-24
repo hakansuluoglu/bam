@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { playhead, runningTime } from '../../../shared/format'
 import { containerName, playableHere } from '../../../shared/playable'
 import type { ContinueItem, Episode, Group, Season, Series, SeriesDetail } from '../../../shared/types'
-import { api, capitalised, nav, player, playEpisodeHere, selfPlace, session, useOnAir, useServerEvent, video, words, type AppScreenProps } from '../../core'
+import { api, capitalised, nav, playEpisodeHere, selfPlace, session, useServerEvent, video, type AppScreenProps } from '../../core'
 import { Button, GroupRow, ListHead, ListNote, TvButton } from '../../ui'
 import {
   ContinueRow, Facts, LibraryHead, cannotOpen, ListSwitch, LoadError, PagedList, Poster, SeriesRowWithPoster, ratingText, takeEpisodeToShow, useKept,
@@ -196,8 +196,6 @@ function SeriesPage({ id, group, season }: { id: number; group?: string; season?
 
 /** The poster on the band and the one episode to start: where the household stopped, or the first. */
 function Band({ series, next, resume }: { series: SeriesDetail; next: Pick | null; resume: number }) {
-  const onAir = useOnAir()
-  const other = onAir && !onAir.here ? onAir : null
   const show = { id: series.id, name: series.name, poster: series.poster }
   const playable = !!next && playableHere(next.episode.ext, video)
   return (
@@ -205,7 +203,6 @@ function Band({ series, next, resume }: { series: SeriesDetail; next: Pick | nul
       <Poster src={series.poster} title={series.name} seed={series.id} size="page" />
       {next ? (
         <div className="film-acts">
-          {playable && other ? <p className="film-line">{words.rule(other.device, false, session.kind)}</p> : null}
           <p className="film-where">
             {`${next.season}. sezon, ${next.episode.episode}. bölüm`}
             {resume ? <span className="film-where-at">{`Kaldığın yer ${playhead(resume)}`}</span> : null}
@@ -214,11 +211,8 @@ function Band({ series, next, resume }: { series: SeriesDetail; next: Pick | nul
             <Button
               kind="line"
               className="film-btn"
-              onClick={() => {
-                playEpisodeHere(next.episode, show, next.season, resume)
-                // The line above has said who has the connection: the tap is the decision.
-                if (other) player.restart()
-              }}
+              // A tap that would end what another screen plays asks first (SPEC 4.8).
+              onClick={() => playEpisodeHere(next.episode, show, next.season, resume)}
             >
               {resume ? 'Kaldığın yerden izle' : `${capitalised(selfPlace(session.kind))} izle`}
             </Button>
@@ -255,8 +249,6 @@ function Plot({ text }: { text: string }) {
 }
 
 function Episodes({ series, season, focus, half }: { series: SeriesDetail; season: Season; focus: string | null; half: ContinueItem[] | null }) {
-  const onAir = useOnAir()
-  const other = onAir && !onAir.here ? onAir : null
   const anyHere = season.episodes.some((e) => playableHere(e.ext, video))
   return (
     <>
@@ -269,7 +261,6 @@ function Episodes({ series, season, focus, half }: { series: SeriesDetail; seaso
             series={series}
             season={season.season}
             resume={resumeOf({ episode, season: season.season }, half)}
-            confirmed={!!other}
             focus={episode.id === focus}
           />
         ))}
@@ -283,12 +274,10 @@ interface EpisodeRowProps {
   series: SeriesDetail
   season: number
   resume: number
-  /** Someone else has the connection and the band has said so: a tap here is the decision. */
-  confirmed: boolean
   focus: boolean
 }
 
-function EpisodeRow({ episode, series, season, resume, confirmed, focus }: EpisodeRowProps) {
+function EpisodeRow({ episode, series, season, resume, focus }: EpisodeRowProps) {
   const row = useRef<HTMLDivElement | null>(null)
   const playable = playableHere(episode.ext, video)
   const show = { id: series.id, name: series.name, poster: series.poster }
@@ -312,10 +301,7 @@ function EpisodeRow({ episode, series, season, resume, confirmed, focus }: Episo
           type="button"
           className="series-ep-main"
           aria-label={`${episode.episode}. bölüm, ${selfPlace(session.kind)} izle`}
-          onClick={() => {
-            playEpisodeHere(episode, show, season, resume)
-            if (confirmed) player.restart()
-          }}
+          onClick={() => playEpisodeHere(episode, show, season, resume)}
         >
           {text}
         </button>

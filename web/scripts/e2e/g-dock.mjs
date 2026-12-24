@@ -6,7 +6,8 @@
 //      request, no reconnect check, and the relay still feeding the same single session.
 //   2. Nothing that would clip, round, fade, move or frame the picture sits on it or its ancestors.
 //   3. A toast while the strip shows sits 10 above the strip.
-//   4. A touch on the picture opens the player again, same element, same stream.
+//   4. A touch on the picture opens the player again, same element, same stream. After the
+//      browser's Forward back into the player, "Küçült" returns to Kanallar again.
 //   5. × in the strip stops it: the toast "{kanal} kapatıldı", the strip and the picture go, no
 //      stream request follows, and the provider connection is free again.
 //   6. A film left with "Küçült" pauses in the strip ("Duraklatıldı"); Sürdür plays it on there; ×
@@ -204,6 +205,18 @@ run('dock: one media element moves between the player and the strip, same stream
   s = await scene(page)
   expect(s.currentTime > beforeTap && s.src === src && tokens().length === 1 && (await page.evaluate((v) => v === document.getElementById('video'), handle)),
     `same element, same stream, time went on (${beforeTap.toFixed(1)} -> ${s.currentTime.toFixed(1)} s)`)
+
+  // --- 4b. the browser's Forward back into the player, then "Küçült": back where it came from ---
+  await page.locator('.ui-min').click()
+  await page.waitForSelector('.strip.strip--here', { timeout: 5000 })
+  await page.goForward()
+  await page.waitForSelector('.player--stack', { timeout: 5000 })
+  await page.locator('.ui-min').click()
+  await page.waitForSelector('.strip.strip--here', { timeout: 5000 })
+  s = await scene(page)
+  expect(s.path === '/kanallar' && s.src === src && tokens().length === 1, `after the browser's Forward into the player, "Küçült" returns to Kanallar again (${s.path}), same stream`)
+  await page.locator('.strip-body').click()
+  await page.waitForSelector('.player--stack', { timeout: 5000 })
 
   // --- 5. × in the strip ---
   await page.locator('.ui-min').click()

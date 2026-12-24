@@ -1,21 +1,19 @@
 // The day's sports events on the phone (GET /api/today, docs/api.md): read once and kept for every
-// screen that shows them (Kanallar's search finds matches by team; Bugün lists them). A pick made on
-// any screen arrives as the `today` event and changes that one event in place. Also the words an
-// event is said with, so every screen names it the same way (DESIGN.md 9, "Phone"), the household's
-// channel choice (SPEC 4.3, 4.7) and the one-connection question (SPEC 4.8).
+// screen that shows them (Kanallar's search finds matches by team; Bugün lists them; the strip, the
+// player and the Kumanda layer name the match a channel shows). A pick made on any screen arrives as
+// the `today` event and changes that one event in place. Also the words an event is said with, so
+// every screen names it the same way (DESIGN.md 9, "Phone"), and the household's channel choice
+// (SPEC 4.3, 4.7). The one-connection question is ./ask.ts.
 import { useEffect, useState } from 'react'
 import { api } from '../../shared/api'
 import { clockAt } from '../../shared/format'
 import { useStore } from '../../shared/react'
-import { onAirOf } from '../../shared/session'
 import { MONTHS } from '../../shared/source'
 import { createStore, type ReadStore } from '../../shared/store'
-import type { ChannelDetail, Device, TodayEvent, TodayView } from '../../shared/types'
-import { confirmHeldHere, playChannelHereOrHold } from './remote'
-import { player, session } from './runtime'
+import type { ChannelDetail, PlayItem, TodayEvent, TodayView } from '../../shared/types'
+import { session } from './runtime'
 import { toast } from './toast'
-import { openOnTv } from './tv'
-import { capitalised, itemTitle } from './words'
+import { capitalised } from './words'
 
 /** An answer older than this is asked for again when a screen that shows events opens. */
 const FRESH_MS = 60000
@@ -255,6 +253,50 @@ export function liveLineOn(events: TodayEvent[], channelId: string): string | un
   return event ? eventLine(event) : undefined
 }
 
+// --- the match a playing channel shows (SPEC 2.2, 6.1, 6.4) --------------------------------------
+
+/** The event the last tap on a band, a found match or "Kanal seç" opened, and the channel it opened it on. */
+let tapped: { id: string; channelId: string } | null = null
+
+/** A start from an event (here or on the television): while that channel plays, it is that event. */
+export function noteEventStart(id: string, channelId: string): void {
+  tapped = { id, channelId }
+}
+
+/**
+ * The event on air now on a channel, as the strip, the player and the Kumanda layer name it: the one
+ * a tap opened on it, else one the guide names on it, else one the household picked it for; null for
+ * a channel with no match (then they show the channel and its programme). An answer of some minutes
+ * ago still counts an event that has begun since, and no longer one that is over.
+ */
+export function shownOnNow(view: TodayView | null, at: number, channelId: string, now: number = Date.now()): TodayEvent | null {
+  if (!view) return null
+  // The server's clock, as this device reads it: event times are the server's.
+  const serverNow = now + (view.now - at)
+  const on = view.events.filter((e) => (e.state === 'live' || (e.state === 'soon' && e.start <= serverNow)) && e.stop > serverNow && eventOn(e, channelId))
+  const mark = tapped
+  const fromTap = mark && mark.channelId === channelId ? on.filter((e) => e.id === mark.id)[0] : undefined
+  if (fromTap) return fromTap
+  const certain = on.filter((e) => e.channels.some((c) => c.certainty === 'guide' && c.channelId === channelId))[0]
+  if (certain) return certain
+  return on.filter((e) => !!e.chosen && e.chosen.channelId === channelId)[0] || null
+}
+
+/** The event `item` shows, for a channel; null for a film, an episode or a channel with no match. */
+export function useShownOn(item: Pick<PlayItem, 'kind' | 'id'> | null | undefined): TodayEvent | null {
+  const today = useToday()
+  return item && item.kind === 'live' ? shownOnNow(today.view, today.at, String(item.id)) : null
+}
+
+/**
+ * Live events other than `not` (SPEC 6.4, "Diğer maçlar"): up to `max`, in the server's order (live
+ * first, then by start).
+ */
+export function otherLiveEvents(view: TodayView | null, not: string | null, max = 3): TodayEvent[] {
+  if (!view) return []
+  return view.events.filter((e) => e.state === 'live' && e.id !== not).slice(0, max)
+}
+
 // --- how Bugün draws an event (SPEC 4.2, 4.4) ---------------------------------------------------
 
 /**
@@ -281,13 +323,14 @@ export function scoreOf(event: TodayEvent): EventScore | null {
 const lower = (text: string | null) => (text ? text.toLocaleLowerCase('tr') : '')
 
 /**
- * The band's top line, left: "Süper Lig, 16. hafta"; a race with its order "Formula 1, sıralama",
- * without it "Formula 1, Kuzey Denizi Grand Prix" (its title line then says the session); an event
- * of a multi-sport channel its competition, else its title ("Kayaklı Koşu Dünya Kupası").
+ * The band's top line, left: "Süper Lig, 16. hafta"; a race names its Grand Prix with or without its
+ * order, "Formula 1, Kuzey Denizi Grand Prix" (the session when it has no title, "Formula 1,
+ * sıralama"); an event of a multi-sport channel its competition, else its title ("Kayaklı Koşu
+ * Dünya Kupası").
  */
 export function eventTop(event: TodayEvent): string {
   const league = event.competition ? event.competition.name : ''
-  if (event.kind === 'race') return [league, scoreOf(event) ? lower(event.round) : event.title].filter(Boolean).join(', ')
+  if (event.kind === 'race') return [league, event.title || lower(event.round)].filter(Boolean).join(', ')
   if (!event.sides) return league || event.title || ''
   return [league, lower(event.round)].filter(Boolean).join(', ')
 }
@@ -411,55 +454,4 @@ export function openPick(id: string): void {
 
 export function closePick(): void {
   if (pick.get().id !== null) pick.set({ id: null })
-}
-
-// --- the one-connection question (SPEC 4.8) -----------------------------------------------------
-
-export interface AskState {
-  open: boolean
-  /** The event, as the title says it. */
-  title: string
-  /** The channel a start here would open. */
-  channel: { id: string; name: string } | null
-  /** The screen whose stream a start here would end, and what it plays ("Karadağ Spor – Liman Gücü", "Atlas Spor"). */
-  device: Pick<Device, 'name' | 'kind'> | null
-  what: string
-}
-
-const askState = createStore<AskState>({ open: false, title: '', channel: null, device: null, what: '' })
-
-export const askStore: ReadStore<AskState> = askState
-
-/**
- * "Telefonda aç" on an event: plays `channel` here and opens the player, unless that would end what
- * another screen plays; then nothing starts and the question of SPEC 4.8 is asked. It is never asked
- * for a switch on this screen. Call it inside the tap (an iPhone starts video only from a touch).
- */
-export function openEventHere(title: string, channel: ChannelDetail): void {
-  if (playChannelHereOrHold(channel)) return
-  const state = session.state.get()
-  const onAir = onAirOf(state.devices, state.device ? state.device.id : null)
-  const events = store.get().view ? store.get().view!.events : []
-  const shown = onAir && onAir.item.kind === 'live' ? events.filter((e) => e.state === 'live' && eventOn(e, onAir.item.id))[0] : undefined
-  askState.set({
-    open: true,
-    title,
-    channel: { id: channel.id, name: channel.name },
-    device: onAir ? onAir.device : { name: '', kind: 'tv' },
-    what: shown ? eventName(shown) : onAir ? itemTitle(onAir.item) : '',
-  })
-}
-
-/**
- * The answer to the question: 'here' takes the connection and plays here (inside the tap), 'tv'
- * sends the channel to the television instead, null ("Vazgeç") lets the other screen play on.
- */
-export function answerAsk(choice: 'here' | 'tv' | null): void {
-  const state = askState.get()
-  if (!state.open) return
-  askState.set(Object.assign({}, state, { open: false }))
-  if (choice === 'here') return confirmHeldHere()
-  // The held start is dropped: nothing of it was ever requested.
-  player.stop()
-  if (choice === 'tv' && state.channel) void openOnTv({ channel: { id: state.channel.id, name: state.channel.name, variants: [], preferred: 0 } })
 }

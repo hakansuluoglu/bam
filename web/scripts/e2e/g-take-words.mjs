@@ -5,14 +5,18 @@
 //      as a take (docs/api.md, POST /api/control "take") is news. While the phone plays, its strip is
 //      its own run (SPEC 2.2), so the layer is opened at its address, /kumanda, without a reload.
 //   2. An idle phone taps the strip of what the television plays and presses "Telefona al" in the
-//      layer: the phone plays it, the television stops and says "Yayın telefona alındı".
+//      layer: the phone plays it, the television stops and says "Yayın telefona alındı". Then the
+//      television takes it back by itself while the phone plays it in the strip: the phone says
+//      "Yayın televizyona geçti".
 //   3. The television plays a channel under its browse screen (Geri left the player) and a computer
 //      starts an episode, which takes the connection: the toast names the episode as the computer
 //      reports it ("<dizi> S01 B03 başka ekranda açıldı"), never the server's bare "Bölüm".
+//   4. A phone plays on its player and another phone presses "Telefona al" for it: the first phone
+//      leaves the player it has nothing left in and says once "<kanal> başka ekranda açıldı".
 //
 //   node scripts/e2e/g-take-words.mjs --url http://localhost:8880
 import { api, deviceId, expect, launch, openTv, press, run, waitFor } from './lib.mjs'
-import { idleRelay, noConsoleErrors, openPhonePlayer, otherChannel, toKumanda } from './gate-lib.mjs'
+import { idleRelay, noConsoleErrors, openPhonePlayer, otherChannel, toKumanda, toTabs, startHere } from './gate-lib.mjs'
 import { playerState, playOn, until } from './tv-player-lib.mjs'
 
 const toastNow = (page) => page.evaluate(() => {
@@ -68,12 +72,8 @@ run('take-words: the television names who took its channel; a plain Durdur stays
   const row = `.ui-row[data-key="live:${channel.id}"] .ui-row-main`
   await phone.page.waitForSelector(row, { timeout: 20000 })
   await phone.page.locator(row).first().click()
-  // The phone asks first (the television plays something) or plays at once.
-  const opened = await waitFor(() => phone.page.evaluate(() => {
-    const p = document.querySelector('[data-player]')
-    return p ? p.getAttribute('data-player') : null
-  }), (s) => s === 'hold' || s === 'playing', { timeout: 30000, every: 200, what: 'the hold screen or the phone playing' })
-  if (opened === 'hold') await phone.page.getByRole('button', { name: 'Telefonda aç' }).click()
+  // The phone asks first (the television plays something else) or plays at once.
+  await startHere(phone.page)
   await waitFor(() => stateOf(base, phoneId), (s) => s.status === 'playing' && s.item === channel.id, { timeout: 40000, every: 500, what: 'the phone playing the same channel' })
   await layerByAddress(phone.page)
   const where = await waitFor(async () => (await phone.page.locator('.ui-plate .ui-where').first().textContent()).trim(), (w) => w === 'Televizyonda açık', { timeout: 10000, every: 250, what: 'the plate aiming at the television' })
@@ -95,6 +95,27 @@ run('take-words: the television names who took its channel; a plain Durdur stays
   const taken = await tvToast(tv.page, 30000)
   expect(taken === 'Yayın telefona alındı', `"Telefona al": the television says "${taken}"`)
   await waitFor(() => stateOf(base, phoneId), (s) => s.status === 'playing' && s.item === channel.id, { timeout: 20000, every: 500, what: 'the phone playing it' })
+
+  // 2b. The television takes the stream itself (as a voice command does) while the phone plays it
+  //     in the strip: the phone says it went to the television (SPEC 3.1), not "başka ekranda".
+  await toTabs(phone.page)
+  await phone.page.waitForSelector('.strip.strip--here', { timeout: 8000 })
+  const heardTv = []
+  await phone.page.exposeFunction('__heardTv', (t) => heardTv.push(t))
+  await phone.page.evaluate(() => {
+    let last = null
+    new MutationObserver(() => {
+      const t = document.querySelector('.ui-toast-text')
+      const text = t ? t.textContent.trim() : null
+      if (text && text !== last) window.__heardTv(text)
+      last = text
+    }).observe(document.body, { childList: true, subtree: true, characterData: true })
+  })
+  const next = await otherChannel(base, channel.id, { group: group.id })
+  await playOn(base, tvId, { channelId: next.channel.id })
+  await waitFor(() => heardTv.length, (n) => n > 0, { timeout: 20000, every: 250, what: 'a line on the phone' })
+  await phone.page.waitForTimeout(1500)
+  expect(heardTv[0] === 'Yayın televizyona geçti' && heardTv.length === 1, `the television took it while the phone played it in the strip: the phone says "${heardTv.join('", "')}"`)
   await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: phoneId } })
   await phone.context.close()
 
@@ -120,6 +141,43 @@ run('take-words: the television names who took its channel; a plain Durdur stays
 
   await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: deskId } })
   await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: tvId } })
+  await desk.context.close()
+  await tv.context.close()
+
+  // 4. "Telefona al" from one phone while another plays on its player: that one folds the player
+  //    it has nothing left in, and says once where its channel went.
+  await idleRelay(base)
+  const holder = await openPhonePlayer(browser, base, `/kanallar?group=${encodeURIComponent(group.id)}`)
+  await holder.page.waitForSelector(row, { timeout: 20000 })
+  await holder.page.locator(row).first().click()
+  await startHere(holder.page)
+  await holder.page.waitForFunction(() => document.getElementById('video').currentTime > 1.5, null, { timeout: 30000 })
+  const heard = []
+  await holder.page.exposeFunction('__heard', (t) => heard.push(t))
+  await holder.page.evaluate(() => {
+    let last = null
+    new MutationObserver(() => {
+      const t = document.querySelector('.ui-toast-text')
+      const text = t ? t.textContent.trim() : null
+      if (text && text !== last) window.__heard(text)
+      last = text
+    }).observe(document.body, { childList: true, subtree: true, characterData: true })
+  })
+  const taker = await openPhonePlayer(browser, base, '/')
+  await taker.page.waitForSelector('.strip[data-strip="elsewhere"]', { timeout: 15000 })
+  await taker.page.locator('.strip[data-strip="elsewhere"] .strip-body').click()
+  await taker.page.getByRole('button', { name: 'Telefona al' }).click()
+  await taker.page.waitForSelector('.player--stack', { timeout: 20000 })
+  const folded = await waitFor(
+    () => holder.page.evaluate(() => ({ path: location.pathname, src: document.getElementById('video').getAttribute('src') })),
+    (x) => x.path !== '/izle' && !x.src,
+    { timeout: 15000, every: 250, what: 'the first phone folding its player' },
+  ).catch(async () => holder.page.evaluate(() => ({ path: location.pathname, src: document.getElementById('video').getAttribute('src') })))
+  await holder.page.waitForTimeout(1500)
+  expect(folded.path !== '/izle' && !folded.src, `the first phone stops and leaves its empty player (${folded.path})`)
+  const named = heard.filter((t) => / başka ekranda açıldı$/.test(t))
+  expect(named.length === 1 && named[0].indexOf(channel.name) === 0, `and says once where its channel went ("${heard.join('", "')}")`)
+  await api(base, '/api/control', { method: 'POST', body: { action: 'stop', device: await deviceId(taker.page, 'phone') } })
   noConsoleErrors()
   await browser.close()
 })

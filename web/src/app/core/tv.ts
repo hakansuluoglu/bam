@@ -5,12 +5,16 @@
 // While this device plays, a start sent to the television is a hand-over (SPEC 3.1): this device
 // plays on until the television reports the new stream's first picture, and only then stops. With
 // the television off, nothing is cut: the question "Televizyon kapalı görünüyor" asks whether to wait.
+// With one connection, the television's start of ANOTHER stream ends this device's: the server is
+// asked not to fetch it ahead (`warm: false`), so nothing is cut before the television asks for it,
+// and the player plays out what it holds meanwhile (`player.handOver`).
 import { savedDeviceId } from '../../shared/device'
 import { OfflineError } from '../../shared/http'
 import { createStore, type ReadStore } from '../../shared/store'
 import type { Channel, Device, Episode, Movie, PlayItem, PlayRequest, PlayResponse } from '../../shared/types'
-import { player, session } from './runtime'
+import { player, router, session } from './runtime'
 import { toast } from './toast'
+import { eventName, shownOnNow, todayStore } from './today'
 import { itemTitle, words } from './words'
 
 /** What to send. A channel plays its household version unless `variantId` names one. */
@@ -76,15 +80,17 @@ export const handoverStore: ReadStore<HandoverState> = handover
 /** The question of SPEC 4.9: a start for the television that is off, while this device plays on. */
 export interface TvOffState {
   open: boolean
-  /** "TRT 1", "Oppenheimer": what will open on the television. */
+  /** "Karadağ Spor – Liman Gücü", "TRT 1", "Ahlat Ağacı": what will open on the television. */
   what: string
+  /** `what` is a match (the wait's toast says "maç", else "yayın"). */
+  match: boolean
   from: string | null
   to: string | null
   /** When the server drops the waiting command (ms). */
   until: number
 }
 
-const tvOff = createStore<TvOffState>({ open: false, what: '', from: null, to: null, until: 0 })
+const tvOff = createStore<TvOffState>({ open: false, what: '', match: false, from: null, to: null, until: 0 })
 
 export const tvOffStore: ReadStore<TvOffState> = tvOff
 
@@ -105,13 +111,21 @@ function tvShows(devices: Device[], key: string): boolean {
 
 let endHandover: (() => void) | null = null
 
+/** The hand-over under way, for the strip, the TV buttons and the player (which plays out a lost stream meanwhile). */
+function setHandover(from: string | null, to: string | null): void {
+  handover.set({ from, to })
+  player.handOver(from && to ? { from, to } : null)
+}
+
 /**
- * This device plays `from` on until the television shows `to`, then stops. When this device stops,
- * loses the stream or turns to something else first, or `ms` pass, it is left as it is.
+ * This device plays `from` on until the television shows `to`, then stops; so it does once it has
+ * played out what it held of a stream the television's start took. A player left open on the way
+ * (the wait for a television that was off) folds away then. When this device stops or turns to
+ * something else first, or `ms` pass, it is left as it is.
  */
 function watchHandover(from: string, to: string, ms: number): void {
   if (endHandover) endHandover()
-  handover.set({ from, to })
+  setHandover(from, to)
   let unsubscribePlayer = () => {}
   let unsubscribeSession = () => {}
   const end = () => {
@@ -120,13 +134,23 @@ function watchHandover(from: string, to: string, ms: number): void {
     unsubscribeSession()
     if (endHandover !== end) return
     endHandover = null
-    handover.set({ from: null, to: null })
+    setHandover(null, null)
   }
   const check = () => {
-    if (playingHere() !== from) return end()
-    if (!tvShows(session.state.get().devices, to)) return
-    end()
+    const now = player.getSnapshot()
+    const by = now.takenBy
+    const playedOut = now.state === 'taken' && itemKey(now.item) === from && (!by || `${by.kind}:${by.id}` === to)
+    if (!playedOut && playingHere() !== from) return end()
+    if (!playedOut && !tvShows(session.state.get().devices, to)) return
+    clearTimeout(timer)
+    unsubscribePlayer()
+    unsubscribeSession()
     player.stop()
+    if (endHandover === end) {
+      endHandover = null
+      setHandover(null, null)
+    }
+    if (router.current().name === 'player') router.back()
   }
   endHandover = end
   const timer = setTimeout(end, ms)
@@ -138,7 +162,7 @@ function watchHandover(from: string, to: string, ms: number): void {
 function clearHandover(from: string): void {
   if (handover.get().from !== from) return
   if (endHandover) endHandover()
-  else handover.set({ from: null, to: null })
+  else setHandover(null, null)
 }
 
 /**
@@ -149,9 +173,9 @@ function clearHandover(from: string): void {
 export function answerTvOff(wait: boolean): void {
   const state = tvOff.get()
   if (!state.open) return
-  tvOff.set({ open: false, what: state.what, from: state.from, to: state.to, until: state.until })
+  tvOff.set(Object.assign({}, state, { open: false }))
   if (wait) {
-    toast(words.tvWaitToast)
+    toast(words.tvWaitToast(state.match))
     if (state.from && state.to && state.until > Date.now()) watchHandover(state.from, state.to, state.until - Date.now())
     return
   }
@@ -177,6 +201,15 @@ export function targetVariant(target: TvTarget): number | null {
 /** The same key for something a screen reports it plays. */
 export function itemKey(item: Pick<PlayItem, 'kind' | 'id'> | null | undefined): string | null {
   return item ? `${item.kind}:${item.id}` : null
+}
+
+/** The match a channel sent to the television shows now ("Karadağ Spor – Liman Gücü"), or '' (SPEC 7, {maç}). */
+function matchOf(target: TvTarget): string {
+  const id = 'channel' in target ? target.channel.id : 'item' in target && target.item.kind === 'live' ? target.item.id : null
+  if (!id) return ''
+  const today = todayStore.get()
+  const event = shownOnNow(today.view, today.at, String(id))
+  return event ? eventName(event) : ''
 }
 
 function titleOf(target: TvTarget): string {
@@ -276,20 +309,25 @@ export function openOnTv(target: TvTarget, options: { device?: string; quiet?: b
   }
   // A start for the television while this device plays: a hand-over, said as one.
   const here = options.device === undefined || options.device === 'tv' ? playingHere() : null
-  const hereName = here ? itemTitle(player.getSnapshot().item!) : ''
+  // "telefondaki {kanal}": the channel as it is called, without its version; a film by its name.
+  const hereName = here ? player.getSnapshot().item!.name : ''
+  const match = matchOf(target)
   if (here) {
     if (endHandover) endHandover()
-    handover.set({ from: here, to: key })
+    setHandover(here, key)
   }
   const promise = senderId()
     .then((from) => {
       const body: PlayRequest = Object.assign(requestOf(target), { device: options.device ?? 'tv' })
       if (from) body.from = from
+      // Another stream than the one playing here: fetched ahead, it would take the one connection
+      // from this device at once, before the television shows anything (or at all, when it is off).
+      if (here && here !== key) body.warm = false
       return session.play(body)
     })
     .then(
       (response): TvSendResult => {
-        const said = itemTitle(response.playing) || what
+        const said = match || itemTitle(response.playing) || what
         const device = response.device as Pick<Device, 'name' | 'kind'> | null
         const now = Date.now()
         if (response.delivered || response.launched) {
@@ -312,7 +350,7 @@ export function openOnTv(target: TvTarget, options: { device?: string; quiet?: b
         }
         store.set({ key, variantId, what: said, phase: 'waiting', at: now, until: started + WAITS_MS })
         // This device plays on meanwhile; whether to wait for the television is asked, not toasted.
-        if (here && playingHere() === here) tvOff.set({ open: true, what: said, from: here, to: key, until: started + WAITS_MS })
+        if (here && playingHere() === here) tvOff.set({ open: true, what: said, match: !!match, from: here, to: key, until: started + WAITS_MS })
         else say(words.tvAsleepShort)
         return { outcome: 'needsLaunch', message: words.tvAsleep, response, error: null }
       },

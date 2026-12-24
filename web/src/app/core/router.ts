@@ -40,27 +40,35 @@ export interface AppRouter extends AppNavigation {
   entry(): number
 }
 
+/** The entry's place in the app's own history: how many entries the app pushed before it. */
+type EntryState = { bamFrom?: string; bamDepth?: number } | null
+const depthOf = (state: unknown) => {
+  const at = state ? (state as EntryState)!.bamDepth : undefined
+  return typeof at === 'number' && at > 0 ? at : 0
+}
+
 export function createAppRouter(): AppRouter {
   let route = parse()
   let entry = 0
-  let depth = 0
+  // Read from the entry itself, so a browser Forward (or a reload) knows how far back the app goes.
+  let depth = depthOf(history.state)
   const listeners: Array<() => void> = []
   const changed = () => {
     route = parse()
     entry += 1
     for (const listener of listeners.slice()) listener()
   }
-  window.addEventListener('popstate', () => {
-    depth = Math.max(0, depth - 1)
+  window.addEventListener('popstate', (event) => {
+    depth = depthOf(event.state)
     changed()
   })
   const router: AppRouter = {
     current: () => route,
     entry: () => entry,
     go(name, params) {
-      // Each entry remembers the address it was opened from, for `up`.
-      history.pushState({ bamFrom: location.pathname + location.search }, '', address(name, params))
+      // Each entry remembers the address it was opened from, for `up`, and its depth, for `back`.
       depth += 1
+      history.pushState({ bamFrom: location.pathname + location.search, bamDepth: depth }, '', address(name, params))
       changed()
     },
     replace(name, params) {
@@ -73,7 +81,7 @@ export function createAppRouter(): AppRouter {
     },
     up(name, params) {
       const target = address(name, params)
-      const state = history.state as { bamFrom?: string } | null
+      const state = history.state as EntryState
       if (depth > 0 && state && state.bamFrom === target) history.back()
       else router.replace(name, params)
     },

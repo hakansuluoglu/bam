@@ -1,6 +1,7 @@
 // The Kumanda layer (SPEC 6.4): the on-air strip opened up while another screen has the stream, at
 // /kumanda, over the page it was opened from. "Küçült" over the plate on its band (where it is on,
-// what it really is, "Telefona al" and "Sürüm: RAW"), now and next, and the keys under the thumb:
+// what it really is, the match it shows, "Telefona al" and "Sürüm: RAW"), now and next, up to three
+// other live matches ("Diğer maçlar", each with "TV'de aç" or "Kanal seç"), and the keys under the thumb:
 // [Önceki | Sonraki] Durdur [Yenile] for a channel, [10 sn geri | 10 sn ileri] Durdur
 // [Duraklat | Yenile] for a film. Every key is a command to the screen that plays. While this device
 // plays, the layer is the player itself; with nothing on air its band says so and the keys rest.
@@ -8,14 +9,15 @@ import { useEffect, useState } from 'react'
 import { bitrate, measuredRate, playhead, resolution, runningTime } from '../../../shared/format'
 import { playableHere } from '../../../shared/playable'
 import type { OnAir } from '../../../shared/session'
-import type { ChannelDetail, ControlAction, Variant } from '../../../shared/types'
+import type { ChannelDetail, ControlAction, TodayEvent, Variant } from '../../../shared/types'
 import {
-  controlOnAir, itemKey, nav, openOnTv, placeOf, player, positionNow, reloadStatus, retryConnection, session, takeHere, useChannelDetail, useOffline,
-  useOnAir, useTvSend, video, words, type AppScreenProps,
+  controlOnAir, eventChannel, eventRowName, eventRowSub, itemKey, nav, noteEventStart, openOnTv, openPick, otherLiveEvents, placeOf, player, positionNow,
+  reloadStatus, retryConnection, scoreOf, session, takeHere, useChannelDetail, useOffline, useOnAir, useShownOn, useToday, useTvSend, video, words,
+  type AppScreenProps,
 } from '../../core'
 import {
-  BackTenGlyph, BandSentence, Button, ChannelMark, ForwardTenGlyph, Key, KeyPair, Keys, Lamp, Minimize, NextGlyph, NowNext, PauseGlyph, PlayGlyph, PrevGlyph, ReloadGlyph, StopGlyph,
-  VersionSheet, notHere, useFitStep,
+  BackTenGlyph, BandSentence, Button, ChannelMark, ForwardTenGlyph, Key, KeyPair, Keys, Lamp, ListHead, Minimize, NextGlyph, NowNext, PauseGlyph, PlayGlyph,
+  PrevGlyph, ReloadGlyph, StopGlyph, TvButton, VersionSheet, notHere, useFitStep,
 } from '../../ui'
 import { Poster } from '../films/library'
 import './remote.css'
@@ -109,11 +111,12 @@ function PlateName({ name }: { name: string }) {
   )
 }
 
-/** The plate on its band: what another screen plays, where, and the two actions. */
-function Plate({ onAir }: { onAir: OnAir }) {
+/** The plate on its band: what another screen plays, where, the match it shows, and the two actions. */
+function Plate({ onAir, event }: { onAir: OnAir; event: TodayEvent | null }) {
   const item = onAir.item
   const live = item.kind === 'live'
   const selfKind = session.kind
+  const score = event ? scoreOf(event) : null
   const detail = useChannelDetail(live ? item.id : null, `${onAir.status}:${item.variantId ?? ''}`)
   const variant = live ? playingVariant(detail, item.variantId) : null
   const [choosing, setChoosing] = useState(false)
@@ -168,6 +171,13 @@ function Plate({ onAir }: { onAir: OnAir }) {
             </p>
           </div>
         </div>
+        {event ? (
+          // "Karadağ Spor 2–1 Liman Gücü" with the minute at the right once a score service gives it.
+          <p className="ui-plate-match" data-event={event.id}>
+            <span className="ui-plate-match-name">{eventRowName(event)}</span>
+            {score ? <span className="ui-plate-match-state">{score.state}</span> : null}
+          </p>
+        ) : null}
         {stays ? <p className="ui-plate-note">{notHere(item.kind, selfKind, placeOf(onAir.device))}</p> : null}
         <div className="ui-acts">
           {stays ? null : (
@@ -189,9 +199,69 @@ function Plate({ onAir }: { onAir: OnAir }) {
   )
 }
 
+/** A row's name on the ladder: normal, then condensed, then condensed on two lines rather than cut. */
+function OtherName({ text }: { text: string }) {
+  const [ref, step] = useFitStep<HTMLSpanElement>(text, 3)
+  return (
+    <span ref={ref} className={`remote-other-name remote-other-name--${step}`}>
+      {text}
+    </span>
+  )
+}
+
+/**
+ * "Diğer maçlar" (SPEC 6.4): up to three live events other than the one on the plate, each with
+ * "TV'de aç" on a certain or chosen channel, else "Kanal seç". A start for the television folds the
+ * layer away; the strip then shows it coming.
+ */
+function OtherMatches({ not }: { not: string | null }) {
+  const today = useToday()
+  const events = otherLiveEvents(today.view, not)
+  if (!events.length) return null
+  return (
+    <section className="remote-others" aria-labelledby="remote-others">
+      <div className="remote-pad">
+        <ListHead id="remote-others">Diğer maçlar</ListHead>
+      </div>
+      {events.map((event) => {
+        const sure = eventChannel(event)
+        const score = scoreOf(event)
+        const sub = [eventRowSub(event), score ? score.state : ''].filter(Boolean).join(', ')
+        return (
+          <div className="remote-other" key={event.id} data-event={event.id}>
+            <span className="remote-other-main">
+              <OtherName text={eventRowName(event)} />
+              <span className="remote-other-sub">{sub}</span>
+            </span>
+            {sure ? (
+              <TvButton
+                className="remote-other-act"
+                target={{ channel: { id: sure.channelId, name: sure.name, variants: [], preferred: 0 } }}
+                onPress={() => {
+                  noteEventStart(event.id, sure.channelId)
+                  nav.back()
+                }}
+              />
+            ) : event.channels.length || !event.notInList.length ? (
+              <Button kind="line" className="remote-other-act" onClick={() => openPick(event.id)}>
+                Kanal seç
+              </Button>
+            ) : null}
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
 /** The keys: every one a command to the screen that plays; at rest while nothing is on air. */
 function RemoteKeys({ onAir }: { onAir: OnAir | null }) {
   const live = !!onAir && onAir.item.kind === 'live'
+  // A phone or computer steps only through the group its channel was opened from, which its report
+  // names (core/boot.ts); with none ('') the pair rests. The television page steps through its own
+  // list and names no group.
+  const state = onAir ? onAir.device.state : null
+  const zap = live && !(state && state.info && state.info.group === '')
   const film = !!onAir && !live
   const paused = film && onAir!.status === 'paused'
   useSecondTick(film && onAir!.status === 'playing')
@@ -221,10 +291,10 @@ function RemoteKeys({ onAir }: { onAir: OnAir | null }) {
         </KeyPair>
       ) : (
         <KeyPair>
-          <Key label="Önceki" onPress={send('prev')} enabled={live}>
+          <Key label="Önceki" onPress={send('prev')} enabled={zap}>
             <PrevGlyph />
           </Key>
-          <Key label="Sonraki" onPress={send('next')} enabled={live}>
+          <Key label="Sonraki" onPress={send('next')} enabled={zap}>
             <NextGlyph />
           </Key>
         </KeyPair>
@@ -256,6 +326,7 @@ export function RemoteScreen(_props: AppScreenProps<'remote'>) {
     if (here) nav.replace('player')
   }, [here])
   const there = onAir && !onAir.here ? onAir : null
+  const event = useShownOn(there ? there.item : null)
 
   let top
   if (offline) {
@@ -271,7 +342,7 @@ export function RemoteScreen(_props: AppScreenProps<'remote'>) {
         }}
       />
     )
-  } else if (there) top = <Plate onAir={there} />
+  } else if (there) top = <Plate onAir={there} event={event} />
   else if (sent.phase === 'waiting' && Date.now() < sent.until) top = <BandSentence text={words.tvWaiting(sent.what)} />
   else top = <BandSentence text={words.nothingOnAir} />
 
@@ -282,6 +353,7 @@ export function RemoteScreen(_props: AppScreenProps<'remote'>) {
       </div>
       {top}
       {there && there.item.kind === 'live' && !offline ? <NowNext variantId={there.item.variantId} /> : null}
+      {there && there.item.kind === 'live' && !offline ? <OtherMatches not={event ? event.id : null} /> : null}
       <RemoteKeys onAir={offline ? null : there} />
     </div>
   )

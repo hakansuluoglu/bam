@@ -3,15 +3,17 @@
 // (placed there by `video-dock`, see ./place.tsx) and a tap opens the player; on the television it
 // shows the channel's mark or the film's poster, and a tap opens the Kumanda layer. Its keys act
 // only where they can: × here, the zap pair or Duraklat on the television, none on another phone.
+// A channel showing one of the day's matches says the match (its two sides, with the score once a
+// score service gives one); a channel with no match says its name and its programme.
 import { useEffect, useState, type ReactNode } from 'react'
 import { copy } from '../../../shared/copy'
 import { playhead } from '../../../shared/format'
 import type { PlayerSnapshot } from '../../../shared/player'
 import type { OnAir } from '../../../shared/session'
-import type { PlayItem } from '../../../shared/types'
+import type { PlayItem, TodayEvent } from '../../../shared/types'
 import {
-  controlOnAir, handoverStore, itemKey, nav, player, positionNow, session, toast, useNowNext, useOnAir, usePlayer, usePlayerProgress, useStore,
-  video, words,
+  capitalised, controlOnAir, eventName, handoverStore, itemKey, nav, player, positionNow, scoreOf, session, toast, useNowNext, useOnAir, usePlayer,
+  usePlayerProgress, useShownOn, useStore, video, words,
 } from '../../core'
 import { ChannelMark, CloseGlyph, NextGlyph, PauseGlyph, PlayGlyph, PrevGlyph, useFitStep } from '../../ui'
 import { Poster } from '../films/library'
@@ -54,18 +56,74 @@ function Title({ text }: { text: string }) {
   )
 }
 
+/** The second line (a programme, a film's place): normal, then condensed, then an ellipsis. */
+function Info({ text }: { text: string }) {
+  const [ref, step] = useFitStep<HTMLSpanElement>(text, 2)
+  return (
+    <span ref={ref} className={`strip-info strip-info--${step}`}>
+      {text}
+    </span>
+  )
+}
+
+/** A side of a match: the name on the ladder, then its score (18 / 22 900, at least 22 wide) once there is one. */
+function Side({ name, score, gap = false }: { name: string; score?: string; gap?: boolean }) {
+  const [ref, step] = useFitStep<HTMLSpanElement>(name, 3)
+  return (
+    <span className="strip-side">
+      <span ref={ref} className={`strip-side-name strip-side-name--${step}`}>
+        {name}
+      </span>
+      {score ? <span className={gap ? 'strip-score strip-score--gap' : 'strip-score'}>{score}</span> : null}
+    </span>
+  )
+}
+
 /**
- * The where line. `short` is said instead where the full words do not fit (a phone 320 wide):
- * "TV'de açık" for "Televizyonda açık", as the rows say it; past that, an ellipsis.
+ * The two lines of a match (SPEC 2.2): "{ev sahibi} {skor}" and "{deplasman} {skor}"; a race with
+ * its order "1 {sürücü}" and "2 {sürücü} {fark}"; an event without two sides its name and its stage.
+ */
+function MatchLines({ event }: { event: TodayEvent }) {
+  const score = scoreOf(event)
+  if (score && score.kind === 'race') {
+    return (
+      <>
+        <Side name={`1 ${score.first}`} />
+        <Side name={`2 ${score.second}`} score={score.gap} gap />
+      </>
+    )
+  }
+  if (event.sides) {
+    const home = score ? (score.kind === 'match' ? String(score.home) : score.home[score.home.length - 1] + '') : undefined
+    const away = score ? (score.kind === 'match' ? String(score.away) : score.away[score.away.length - 1] + '') : undefined
+    return (
+      <>
+        <Side name={event.sides.home} score={home} />
+        <Side name={event.sides.away} score={away} />
+      </>
+    )
+  }
+  return (
+    <>
+      <Title text={eventName(event)} />
+      {event.round ? <Info text={capitalised(event.round)} /> : null}
+    </>
+  )
+}
+
+/**
+ * The where line, on a ladder of its own where the words do not fit (a phone 320 wide): normal,
+ * condensed, then `short` when there is one ("TV'de açık" for "Televizyonda açık", as the rows say
+ * it) or extra-condensed; past that, an ellipsis.
  */
 function Where({ text, short }: { text: string; short?: string }) {
-  const steps = short && short !== text ? 2 : 1
-  const [ref, step] = useFitStep<HTMLSpanElement>(text, steps)
+  const [ref, step] = useFitStep<HTMLSpanElement>(text, 3)
+  const shortened = step === 2 && !!short && short !== text
   return (
     <span className="strip-where">
       <span className="ui-socket" aria-hidden="true" />
-      <span ref={ref} className="strip-where-text">
-        {step > 0 && short ? short : text}
+      <span ref={ref} className={`strip-where-text strip-where-text--${shortened ? 'short' : step}`}>
+        {shortened ? short : text}
       </span>
     </span>
   )
@@ -123,6 +181,7 @@ function HereStrip({ snap }: { snap: PlayerSnapshot }) {
   const handover = useStore(handoverStore)
   const { position, duration } = usePlayerProgress()
   const programme = useProgramme(item)
+  const event = useShownOn(live ? item : null)
   const key = itemKey(item)
 
   let where = ''
@@ -166,8 +225,8 @@ function HereStrip({ snap }: { snap: PlayerSnapshot }) {
       left={<span className="strip-picture" aria-hidden="true" />}
       lines={
         <>
-          <Title text={first} />
-          {second ? <span className="strip-info">{second}</span> : null}
+          {event && !failed ? <MatchLines event={event} /> : <Title text={first} />}
+          {event && !failed ? null : second ? <Info text={second} /> : null}
           {where ? <Where text={where} /> : null}
         </>
       }
@@ -184,6 +243,7 @@ function AwayStrip({ onAir }: { onAir: OnAir }) {
   const tv = onAir.device.kind === 'tv'
   const paused = onAir.status === 'paused'
   const programme = useProgramme(item)
+  const event = useShownOn(live ? item : null)
   useSecondTick(!live && onAir.status === 'playing')
   const duration = (onAir.device.state && onAir.device.state.duration) || 0
   const second = live ? programme : duration > 0 ? `${playhead(positionNow(onAir.device))} / ${playhead(duration)}` : ''
@@ -222,8 +282,8 @@ function AwayStrip({ onAir }: { onAir: OnAir }) {
       left={left}
       lines={
         <>
-          <Title text={item.name} />
-          {second ? <span className="strip-info">{second}</span> : null}
+          {event ? <MatchLines event={event} /> : <Title text={item.name} />}
+          {event ? null : second ? <Info text={second} /> : null}
           <Where text={words.stripThere(onAir.device, onAir.status)} short={words.stripThereShort(onAir.device, onAir.status)} />
         </>
       }

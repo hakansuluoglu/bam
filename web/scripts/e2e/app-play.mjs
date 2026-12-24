@@ -197,7 +197,7 @@ async function checkSize(browser, base, kind) {
   await waitFor(() => holding(base), (h) => h.indexOf(myKey) >= 0, { timeout: 10000, what: "the relay to hold this player's channel again" })
   expect(true, '"Burada devam et" takes the stream back and the picture moves')
 
-  // While the television plays something else, a tap here first says so in one line and offers "TV'de aç".
+  // While the television plays something else, a tap here first asks over the page (SPEC 4.8).
   await api(base, '/api/play', { method: 'POST', body: { channelId: two.id, device: tvId || 'tv', launch: false } })
   await waitFor(() => playerState(page), (s) => !!s && s.state === 'taken', { timeout: 15000, what: 'the taken state again' })
   await waitFor(() => api(base, '/api/devices').then((r) => r.body.devices.find((d) => d.id === tvId)), (d) => !!d && d.online && !!d.state && !!d.state.item && d.state.status !== 'idle' && d.state.status !== 'error', {
@@ -208,15 +208,22 @@ async function checkSize(browser, base, kind) {
   await page.waitForSelector(`.ui-row[data-key="live:${one.id}"] .ui-row-main`, { timeout: 15000 })
   const heldAt = Date.now()
   await tap(page, `.ui-row[data-key="live:${one.id}"] .ui-row-main`)
-  const held = await waitFor(() => playerState(page), (s) => !!s && s.state !== 'empty', { timeout: 8000, what: 'the player screen' })
+  const held = await waitFor(
+    () => page.evaluate(() => {
+      const ask = document.querySelector('.ui-sheet-wrap--shown .ui-ask')
+      return ask ? { text: ask.textContent.replace(/\s+/g, ' ').trim(), choices: [...ask.querySelectorAll('.ui-pick-label')].map((l) => l.textContent), player: !!document.querySelector('[data-player]') } : null
+    }),
+    (s) => !!s,
+    { timeout: 8000, what: 'the question' },
+  )
   const openHere = phone ? 'Telefonda aç' : 'Bilgisayarda aç'
-  expect(held.state === 'hold' && /Tek bağlantımız var/.test(held.text), `a tap while the television plays says so first ("${held.text.slice(0, 90)}")`)
-  const holdKeys = await page.locator('.player-decision-acts .ui-btn').allTextContents()
-  expect(holdKeys.join('|') === `${openHere}|TV'de aç`, `and offers "${openHere}" or "TV'de aç" (${holdKeys.join(', ')})`)
+  expect(/Tek bağlantımız var/.test(held.text) && !held.player, `a tap while the television plays asks first, over the page ("${held.text.slice(0, 90)}")`)
+  expect(held.choices.join('|') === `${openHere}|Televizyonda aç`, `and offers "${openHere}" or "Televizyonda aç" (${held.choices.join(', ')})`)
   await page.waitForTimeout(1500)
   expect(app.streams.filter((r) => r.at > heldAt).length === 0, 'nothing was requested before the person chose')
   await shot(page, name('hold'))
-  await page.getByRole('button', { name: openHere }).click()
+  await page.locator('.ui-sheet-wrap--shown .ui-ask .ui-pick', { hasText: openHere }).click()
+  await page.waitForSelector('[data-player]', { timeout: 10000 })
   await advances(page, 2)
   await waitFor(() => holding(base), (h) => h.indexOf(myKey) >= 0, { timeout: 10000, what: "the relay to hold this player's channel" })
   expect(true, `"${openHere}" starts it here`)

@@ -24,7 +24,7 @@
 // it. The server stays up. The outage lengths are the scenario's own times. Console lines for the
 // requests this gate makes fail are left out of the check; any other console error still fails it.
 import { api, expect, launch, openTv, press, run, waitFor } from './lib.mjs'
-import { idleRelay, noConsoleErrors, openPhonePlayer, otherChannel, setHidden } from './gate-lib.mjs'
+import { idleRelay, noConsoleErrors, openPhonePlayer, otherChannel, setHidden, startHere } from './gate-lib.mjs'
 import { playerState, playOn, until } from './tv-player-lib.mjs'
 
 /** The television's requests that a cut leaves unanswered (its event stream, reports and acks go through). */
@@ -69,11 +69,8 @@ async function phonePlays(browser, base, group, channel) {
   const row = `.ui-row[data-key="live:${channel.id}"] .ui-row-main`
   await phone.page.waitForSelector(row, { timeout: 15000 })
   await phone.page.locator(row).first().click()
-  const opened = await waitFor(() => phone.page.evaluate(() => {
-    const p = document.querySelector('[data-player]')
-    return p ? p.getAttribute('data-player') : null
-  }), (s) => s === 'hold' || s === 'playing', { timeout: 30000, every: 200, what: 'the hold screen or the phone playing' })
-  if (opened === 'hold') await phone.page.getByRole('button', { name: 'Telefonda aç' }).click()
+  // While the television has another stream the phone asks first (SPEC 4.8); its "Telefonda aç" goes ahead.
+  await startHere(phone.page)
   await phone.page.waitForFunction(() => { const v = document.getElementById('video'); return v && v.readyState >= 2 && !v.paused && v.currentTime > 1 }, null, { timeout: 30000 })
   return phone
 }

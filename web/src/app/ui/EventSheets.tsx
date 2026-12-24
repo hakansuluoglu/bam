@@ -6,7 +6,7 @@
 import { useRef } from 'react'
 import type { TodayEvent, TodayView } from '../../shared/types'
 import {
-  answerAsk, askStore, chooseChannel, closePick, eventName, nav, openEventHere, pickStore, session, todayStore, useChannelOf, useStore, words,
+  answerAsk, askStore, chooseChannel, closePick, eventName, nav, noteEventStart, openEventHere, pickStore, session, todayStore, useChannelOf, useStore, words,
 } from '../core'
 import { Button, TvButton } from './Button'
 import { ChevronRightGlyph } from './glyphs'
@@ -99,7 +99,7 @@ function PickRow({ event, pick }: { event: TodayEvent; pick: Pick }) {
           onClick={() => {
             if (!detail) return
             closePick()
-            openEventHere(eventName(event), detail)
+            openEventHere(event, detail)
             void chooseChannel(event, choice)
           }}
         >
@@ -109,6 +109,7 @@ function PickRow({ event, pick }: { event: TodayEvent; pick: Pick }) {
           target={{ channel: { id: pick.channelId, name: pick.name, variants: [], preferred: 0 } }}
           onPress={() => {
             closePick()
+            noteEventStart(event.id, pick.channelId)
             void chooseChannel(event, choice)
           }}
         />
@@ -181,13 +182,13 @@ function Choice({ label, sub, onClick }: { label: string; sub: string; onClick: 
 
 /**
  * The question (SPEC 4.8): "Tek bağlantımız var. Telefonda açarsan televizyondaki **{maç}**
- * kapanır." Asked only for "Telefonda aç" while another screen plays something else; never for a
- * switch on this screen, never for "TV'de aç".
+ * kapanır." Asked only for a start here (an event's "Telefonda aç", a row's name, a film's "izle")
+ * while another screen plays something else; never for a switch on this screen, never for "TV'de aç".
  */
 export function AskSheet() {
   const state = useStore(askStore)
   const device = state.device || { name: '', kind: 'tv' as const }
-  const channel = state.channel ? state.channel.name : ''
+  const channel = state.name
   return (
     <Sheet open={state.open} onClose={() => answerAsk(null)} title={state.title} close={words.cancel}>
       <div className="ui-ask">

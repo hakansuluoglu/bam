@@ -1,8 +1,10 @@
 // The player on a phone or a computer: the on-air strip opened up (SPEC 6). Two layouts of the same
 // parts (DESIGN.md 6.7, 8):
 //   * `stack`, a phone held upright: "Küçült" over the picture, then what is on (no plate: the
-//     picture itself is what is on), the where line with the star, "TV'ye gönder" and "Sürüm: RAW"
-//     (or "Yenile" for a channel with one version), now and next, and the keys under the thumb;
+//     picture itself is what is on): the match with its top line and two sides when the channel
+//     shows one of the day's matches, else the channel's mark, name and stream; the where line with
+//     the star, "TV'ye gönder" and "Sürüm: RAW" (or "Yenile" for a channel with one version), now
+//     and next, and the keys under the thumb;
 //   * `full`, a phone on its side or a computer: the picture fills the window and the television's
 //     banner sits over it on its scrim, hiding after 3 s while the picture plays.
 // Küçült (or the back gesture) leaves the player: a channel plays on in the strip, a film pauses.
@@ -15,10 +17,10 @@ import { env } from '../../../shared/env'
 import { bitrate, measuredRate, bufferText, codecName, openedSeconds, playhead, resolution, runningTime } from '../../../shared/format'
 import { containerName, playableHere } from '../../../shared/playable'
 import type { PlayerSnapshot } from '../../../shared/player'
-import type { ChannelDetail, PlayItem, Variant } from '../../../shared/types'
+import type { ChannelDetail, PlayItem, TodayEvent, Variant } from '../../../shared/types'
 import {
-  itemTitle, nav, openOnTv, player, sendHereToTv, session, toggleFavorite, useChannelDetail, useFavorite, useOnAir, usePlayer,
-  usePlayerProgress, useSession, useTv, useTvSend, video, words, type AppScreenProps,
+  eventState, eventTitleLine, eventTop, itemTitle, nav, openOnTv, player, scoreOf, sendHereToTv, session, toggleFavorite, useChannelDetail, useFavorite,
+  useOnAir, usePlayer, usePlayerProgress, useSession, useShownOn, useTv, useTvSend, video, words, type AppScreenProps,
 } from '../../core'
 import {
   BackTenGlyph, Button, ChannelMark, ChevronLeftGlyph, ForwardTenGlyph, Key, KeyPair, Keys, Lamp, Minimize, NextGlyph, NowNext, PauseGlyph, PlayGlyph,
@@ -63,6 +65,54 @@ function Name({ text, label }: { text: string; label?: string }) {
       </span>
       {label ? <span className="player-label">{label}</span> : null}
     </span>
+  )
+}
+
+/** A side of the match block: the name 27 / 34 on the ladder, the score 40 / 44 once a score service gives one. */
+function MatchSide({ name, score }: { name: string; score?: string }) {
+  const [ref, step] = useFitStep<HTMLSpanElement>(name, 3)
+  return (
+    <div className="player-side">
+      <span ref={ref} className={`player-side-name player-side-name--${step}`}>
+        {name}
+      </span>
+      {score ? <span className="player-score">{score}</span> : null}
+    </div>
+  )
+}
+
+/**
+ * The match a channel shows (SPEC 6.1): the band's top line (competition, state), then the two sides
+ * 44 high with their scores; a race without its order, or an event without two sides, its one line.
+ */
+function MatchBlock({ event }: { event: TodayEvent }) {
+  const score = scoreOf(event)
+  let sides
+  if (score && score.kind === 'race') {
+    sides = (
+      <>
+        <MatchSide name={`1 ${score.first}`} />
+        <MatchSide name={`2 ${score.second}`} score={score.gap} />
+      </>
+    )
+  } else if (event.sides) {
+    const home = score ? (score.kind === 'match' ? String(score.home) : String(score.home[score.home.length - 1])) : undefined
+    const away = score ? (score.kind === 'match' ? String(score.away) : String(score.away[score.away.length - 1])) : undefined
+    sides = (
+      <>
+        <MatchSide name={event.sides.home} score={home} />
+        <MatchSide name={event.sides.away} score={away} />
+      </>
+    )
+  } else sides = <MatchSide name={eventTitleLine(event)} />
+  return (
+    <div className="player-match" data-event={event.id}>
+      <p className="player-match-top">
+        <span className="player-match-comp">{eventTop(event)}</span>
+        <span className="player-match-state">{eventState(event)}</span>
+      </p>
+      {sides}
+    </div>
   )
 }
 
@@ -196,6 +246,7 @@ function Watching({ snap, layout }: { snap: PlayerSnapshot; layout: PlayerLayout
   const detail = useChannelDetail(live ? item.id : null, `${snap.state}:${item.variantId ?? ''}`)
   const variant = live ? playingVariant(detail, item.variantId) : null
   const favorite = useFavorite(detail ?? { id: live ? item.id : '', favorite: false })
+  const event = useShownOn(live ? item : null)
   const fullscreen = useFullscreen()
   const airplay = useAirPlay(video)
   const sent = useTvSend()
@@ -319,7 +370,9 @@ function Watching({ snap, layout }: { snap: PlayerSnapshot; layout: PlayerLayout
             <span className="player-status-text">{statusLine(snap)}</span>
             {live && snap.state !== 'starting' ? <BufferMeter /> : null}
           </p>
-          {live ? (
+          {live && event ? (
+            <MatchBlock event={event} />
+          ) : live ? (
             <div className="player-what">
               {mark}
               <div className="player-what-text">
@@ -570,6 +623,10 @@ function TvOnly({ item }: { item: PlayItem }) {
   )
 }
 
+/**
+ * A start held for a person, reached only by the address (a start here asks its question over the
+ * page it came from, SPEC 4.8): where the stream is now, and the two ways on. No rule sentence.
+ */
 function Hold({ item }: { item: PlayItem }) {
   const onAir = useOnAir()
   const { busy, send } = useSendToTv(item)
@@ -579,7 +636,6 @@ function Hold({ item }: { item: PlayItem }) {
       state="hold"
       item={item}
       title={other ? `${words.whereOnAir(other.device, false, session.kind, other.status)}: ${itemTitle(other.item)}` : itemTitle(item)}
-      sentence={other ? words.rule(other.device, false, session.kind) : undefined}
     >
       <Button kind="line" onClick={() => player.restart()}>
         {words.openHere(session.kind)}

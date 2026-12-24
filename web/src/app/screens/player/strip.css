@@ -49,13 +49,29 @@ body.video-dock #video {
 .strip .ui-mark-fig--3 { font-size: 22px; }
 .strip .ui-mark-fig--4 { font-size: 17px; }
 .strip .lib-poster--row { margin-right: 0; }
+/* The stand-in poster's 9 px title has no place here (the name stands beside it): a plain field. */
+.strip .lib-poster-title { display: none; }
 
 .strip-text { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; margin-left: 12px; }
 .strip-title { display: block; height: 22px; font-size: 17px; line-height: 22px; font-weight: 800; white-space: nowrap; overflow: hidden; }
 .strip-title--1 { font-stretch: condensed; text-overflow: ellipsis; }
-.strip-info { display: block; height: 22px; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--murekkep-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.strip-info { display: block; height: 22px; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--murekkep-2); white-space: nowrap; overflow: hidden; }
+.strip-info--1 { font-stretch: condensed; text-overflow: ellipsis; }
+/* A side of a match (SPEC 2.2): the name 16 / 22 800 on the ladder, the score 18 / 22 900 expanded,
+   right-aligned and at least 22 wide; a race's gap 15 / 22 800 at normal width. */
+.strip-side { display: flex; align-items: center; height: 22px; }
+.strip-side-name { flex: 1 1 auto; min-width: 0; font-size: 16px; line-height: 22px; font-weight: 800; white-space: nowrap; overflow: hidden; }
+.strip-side-name--1, .strip-side-name--2 { font-stretch: condensed; }
+.strip-side-name--2 { text-overflow: ellipsis; }
+.strip-score { flex: none; min-width: 22px; margin-left: 8px; text-align: right; font-size: 18px; line-height: 22px; font-weight: 900; font-stretch: expanded; }
+.strip-score--gap { font-size: 15px; font-weight: 800; font-stretch: normal; }
 .strip-where { display: flex; align-items: center; height: 22px; margin-top: 4px; font-size: 15px; line-height: 22px; font-weight: 700; white-space: nowrap; overflow: hidden; }
-.strip-where-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The where words run a ladder of their own before any cut (a phone 320 wide): condensed, then
+   extra-condensed (or the short form, "TV'de açık"), and only then an ellipsis. */
+.strip-where-text { min-width: 0; overflow: hidden; }
+.strip-where-text--1 { font-stretch: condensed; }
+.strip-where-text--2 { font-stretch: extra-condensed; text-overflow: ellipsis; }
+.strip-where-text--short { font-stretch: condensed; text-overflow: ellipsis; }
 
 .strip-keys { display: flex; flex: none; }
 .strip-key { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; color: var(--murekkep); }

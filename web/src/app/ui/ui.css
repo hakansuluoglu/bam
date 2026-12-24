@@ -63,6 +63,8 @@
 .ui-what-text { flex: 1 1 auto; min-width: 0; }
 /* A film on the plate shows its poster where a channel shows its mark. */
 .ui-what .lib-poster--row { margin-right: 14px; }
+/* Its stand-in's 9 px title has no place beside the name: a plain field. */
+.ui-what .lib-poster-title { display: none; }
 
 /* The name ladder: the box stays 34 high; each step is narrower, the last one ends in an ellipsis. */
 .ui-plate-name {
@@ -83,6 +85,10 @@
 .ui-info { height: 22px; margin-top: 4px; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--murekkep-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ui-info span { margin-right: 12px; }
 .ui-info span:last-child { margin-right: 0; }
+/* The match line on the plate (SPEC 6.4): 19 / 26, 800, the minute at the right once a score service gives it. */
+.ui-plate-match { display: flex; align-items: baseline; margin-top: 10px; font-size: 19px; line-height: 26px; font-weight: 800; }
+.ui-plate-match-name { flex: 1 1 auto; min-width: 0; }
+.ui-plate-match-state { flex: none; margin-left: 12px; font-size: 15px; font-weight: 700; color: var(--murekkep-2); }
 /* A film on another screen that this one cannot open (MKV): the sentence stands where "Telefona al" would. */
 .ui-plate-note { margin-top: 14px; font-size: 15px; line-height: 21px; font-weight: 500; }
 .ui-acts { display: flex; flex-wrap: wrap; margin-top: 14px; }
@@ -252,7 +258,8 @@
 
 /* Now and next from the guide, only when it has data: 15 / 22, the time in sis, the next in satir. */
 .ui-guide { font-size: 15px; line-height: 22px; font-weight: 500; color: var(--fildisi); }
-.ui-guide-now, .ui-guide-next { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A guide title is no name: it wraps rather than ending in an ellipsis (SPEC 13, no text cut). */
+.ui-guide-now, .ui-guide-next { display: block; overflow-wrap: break-word; }
 .ui-guide-next { color: var(--satir); }
 .ui-guide-time { margin-right: 10px; color: var(--sis); }
 

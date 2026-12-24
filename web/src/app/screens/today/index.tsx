@@ -3,8 +3,9 @@
 // time-led rows, then the household's first four favourite channels and the source line. A section
 // with nothing in it is not drawn; a day with no matches opens with a sentence and the favourites.
 //
-// No score service is chosen (`scores: null`): that is no fault, so nothing alarms about it. Events
-// come from the provider's guide alone, with no score, and the source line says only that.
+// No score service is chosen (`scores: null`): SPEC 11 makes that the score-source-down state of 4.5.
+// The band "Skorlar şu an gelmiyor" sits on top, the events come from the provider's guide alone with
+// no score, and the source line says only that ("Son skor" waits for a service that once answered).
 import { clockAt } from '../../../shared/format'
 import type { TodayEvent } from '../../../shared/types'
 import {
@@ -36,14 +37,28 @@ function Section({ id, title, events, bands, first = false, aside }: { id: strin
   )
 }
 
-/** The band with a sentence (SPEC 4.6): "Bugün maç yok", and when the first match is. */
-function Quiet({ tomorrow }: { tomorrow: TodayEvent[] }) {
+/**
+ * The band with a sentence (SPEC 4.6): "Bugün maç yok", when the first match is, and that the
+ * favourites follow when there are any.
+ */
+function Quiet({ tomorrow, favorites }: { tomorrow: TodayEvent[]; favorites: boolean }) {
   const first = tomorrow[0]
-  const when = first ? `İlk maç yarın${first.night ? ' gece' : ''}, saat ${clockAt(first.start)}. ` : ''
+  const when = first ? `İlk maç yarın${first.night ? ' gece' : ''}, saat ${clockAt(first.start)}.` : ''
+  const small = [when, favorites ? 'Favorilerin aşağıda.' : ''].filter(Boolean).join(' ')
   return (
     <div className="today-say" data-say="quiet">
       <p className="today-say-big">Bugün maç yok</p>
-      <p className="today-say-small">{`${when}Favorilerin aşağıda.`}</p>
+      {small ? <p className="today-say-small">{small}</p> : null}
+    </div>
+  )
+}
+
+/** The score-source-down band (SPEC 4.5), on top while no score service answers. */
+function NoScores() {
+  return (
+    <div className="today-say" data-say="noscore">
+      <p className="today-say-big">Skorlar şu an gelmiyor</p>
+      <p className="today-say-small">Yayın akışındaki maçlar skorsuz görünüyor. Akışta olmayan maçlar skorlar gelince geri gelir.</p>
     </div>
   )
 }
@@ -74,12 +89,14 @@ export function TodayScreen(_props: AppScreenProps<'today'>) {
   const guide = !!view && view.guide.available
   // A day with no matches: nothing of today at all, a guide to say so from.
   const quiet = guide && !live.length && !soon.length && !later.length && !done.length
+  // No score service: the day is the guide's alone, said by the 4.5 band on top (SPEC 11).
+  const noScores = !!view && guide && !quiet && view.scores === null && !events.some((e) => e.score)
   // A channel taken off the favourites leaves at once.
   const favorites = home.data ? home.data.favoriteChannels.filter((c) => changes[c.id] !== false).slice(0, quiet ? FAVORITES_QUIET : FAVORITES_SHOWN) : []
   const favoriteRows = favorites.length ? (
     <section className="today-sec" aria-labelledby="today-favorites">
       <div className="today-pad">
-        <ListHead id="today-favorites" first={!quiet && !events.length}>
+        <ListHead id="today-favorites" first={!quiet && !noScores && !events.length}>
           Favoriler
         </ListHead>
         <div>
@@ -112,7 +129,7 @@ export function TodayScreen(_props: AppScreenProps<'today'>) {
     return (
       <div className="today">
         <div className="today-events" data-slot="today-events">
-          <Quiet tomorrow={tomorrow} />
+          <Quiet tomorrow={tomorrow} favorites={favorites.length > 0} />
         </div>
         {favoriteRows}
         <Section id="today-tomorrow" title="Yarın" events={tomorrow} bands={false} aside={view ? dayMonth(view.tomorrowDate) : undefined} />
@@ -123,11 +140,12 @@ export function TodayScreen(_props: AppScreenProps<'today'>) {
   return (
     <div className="today">
       <div className="today-events" data-slot="today-events">
-        <Section id="today-live" title="Şimdi canlı" events={live} bands first />
-        <Section id="today-soon" title="Az sonra" events={soon} bands first={!live.length} />
-        <Section id="today-later" title="Daha sonra" events={later} bands={false} first={!live.length && !soon.length} />
-        <Section id="today-tomorrow" title="Yarın" events={tomorrow} bands={false} first={!live.length && !soon.length && !later.length} />
-        <Section id="today-done" title="Bitenler" events={done} bands={false} first={!live.length && !soon.length && !later.length && !tomorrow.length} />
+        {noScores ? <NoScores /> : null}
+        <Section id="today-live" title="Şimdi canlı" events={live} bands first={!noScores} />
+        <Section id="today-soon" title="Az sonra" events={soon} bands first={!noScores && !live.length} />
+        <Section id="today-later" title="Daha sonra" events={later} bands={false} first={!noScores && !live.length && !soon.length} />
+        <Section id="today-tomorrow" title="Yarın" events={tomorrow} bands={false} first={!noScores && !live.length && !soon.length && !later.length} />
+        <Section id="today-done" title="Bitenler" events={done} bands={false} first={!noScores && !live.length && !soon.length && !later.length && !tomorrow.length} />
       </div>
       {favoriteRows}
       {source}

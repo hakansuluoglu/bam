@@ -13,7 +13,10 @@
 // Who gets the connection (docs/api.md): every play*, restart and play command is a deliberate start
 // with a NEW token; reconnects, hls.js retries, reloads after a freeze and the return from the
 // background reuse it, and ask `mayRetry` first. A 409 or a confirmed `taken` event stops everything
-// at once and nothing retries until a person starts again.
+// at once and nothing retries until a person starts again. One exception: while what plays here is
+// being handed to the television (`handOver`, SPEC 3.1), losing the connection to the stream the
+// television opens is expected, and the picture plays out what it holds instead of going dark; it
+// ends when the hand-over does (the television shows its picture) or when nothing is left to play.
 //
 // Two uses of the snapshot beyond the shared contract, read only by the player screen:
 //   * `state: 'idle'` with an `item`: nothing plays, and the item waits for a person. Either it
@@ -40,6 +43,17 @@ import { onAirOf, type Session } from '../../shared/session'
 import { episodeItem, isSameStream, liveItem, mayRetry, movieItem, newPlayToken, streamUrl } from '../../shared/stream'
 import type { Channel, PlayItem, StreamRef } from '../../shared/types'
 import { HLS_CONFIG, answerOf, loadHls, mseAvailable, type HlsClass } from './hls'
+
+/** The phone's player: the shared contract, and the hand-over that lets a lost stream play out. */
+export interface PhonePlayerApi extends PlayerApi {
+  /**
+   * What plays here (`from`, an item key "live:trt-1") is being handed to another screen that will
+   * play `to`. Until it is called with null, losing the connection to `to` does not stop the picture:
+   * nothing more is fetched and the picture plays out its buffer. Null: no hand-over (a picture that
+   * is playing out its buffer ends now).
+   */
+  handOver(handover: { from: string; to: string } | null): void
+}
 
 export interface PlayerDeps {
   /** The one <video> element of the page (index.html, `playsinline`). */
@@ -72,6 +86,8 @@ interface Run {
   pausedAt: number
   /** Films: where to put the playhead once the file's length is known (start, resume, reload). */
   seekTo: number | null
+  /** Lost to a hand-over: the picture plays out what it holds, and who took the connection. */
+  draining: { by: StreamRef | null } | null
 }
 
 const filmDead = (item: PlayItem) => (item.kind === 'episode' ? 'Bu bölüm şu an açılmıyor' : 'Bu film şu an açılmıyor')
@@ -115,7 +131,7 @@ function bufferedAhead(video: HTMLVideoElement): number {
   return 0
 }
 
-export function createPlayer(deps: PlayerDeps): PlayerApi {
+export function createPlayer(deps: PlayerDeps): PhonePlayerApi {
   const { video, session } = deps
   // AirPlay and picture in picture stay with the system's own controls.
   video.setAttribute('x-webkit-airplay', 'allow')
@@ -126,6 +142,8 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
   const progressListeners: Array<() => void> = []
   let run: Run | null = null
   let ticker: ReturnType<typeof setInterval> | null = null
+  /** The hand-over under way (see `handOver`), as item keys. */
+  let handing: { from: string; to: string } | null = null
 
   const emit = () => {
     for (const listener of listeners.slice()) listener()
@@ -198,6 +216,29 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     set({ state: 'taken', takenBy: by, paused: false, error: null })
   }
 
+  /**
+   * The connection is gone to `by`. While this stream is being handed over to the screen that took
+   * it, the picture plays out what it holds (nothing more is fetched, nothing retried); otherwise
+   * this is `toTaken`.
+   */
+  const lose = (r: Run, by: StreamRef | null) => {
+    if (!current(r)) return
+    const handover = handing
+    const mine = !!handover && handover.from === `${r.item.kind}:${r.item.id}` && (!by || `${by.kind}:${by.id}` === handover.to)
+    if (!mine) return toTaken(r, by)
+    if (r.draining) return
+    r.draining = { by }
+    if (r.reconnectTimer) clearTimeout(r.reconnectTimer)
+    r.reconnectTimer = null
+    if (r.hls) {
+      try {
+        r.hls.stopLoad()
+      } catch {
+        // nothing to stop
+      }
+    }
+  }
+
   const fail = (r: Run, message: string) => {
     if (!current(r)) return
     readProgress()
@@ -251,7 +292,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
 
   /** Same token, same address: after a drop, a freeze or an error. Asks the server first. */
   const reconnect = (r: Run) => {
-    if (!current(r) || r.reconnectTimer) return
+    if (!current(r) || r.reconnectTimer || r.draining) return
     // Nothing has played yet and the server is out of reach: say that now, not "this channel does
     // not open" after three more tries. A picture that was there keeps reconnecting instead.
     if (!r.everPlayed && serverGone()) return fail(r, copy.serverUnreachable)
@@ -265,7 +306,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
       askServer(r.token).then(({ retry, by, reachable }) => {
         if (!current(r)) return
         if (!reachable && !r.everPlayed) return fail(r, copy.serverUnreachable)
-        if (!retry) return toTaken(r, by)
+        if (!retry) return lose(r, by)
         if (r.hls) {
           try {
             r.hls.destroy()
@@ -282,11 +323,11 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
   }
 
   const onHlsError = (r: Run, hls: Hls, HlsCtor: HlsClass, data: ErrorData) => {
-    if (!current(r) || r.hls !== hls || !data.fatal) return
+    if (!current(r) || r.hls !== hls || !data.fatal || r.draining) return
     const answer = answerOf(data)
     if (answer.status === 409) {
       const by = answer.body && answer.body.by && typeof answer.body.by === 'object' ? (answer.body.by as StreamRef) : null
-      return toTaken(r, by)
+      return lose(r, by)
     }
     if (data.type === HlsCtor.ErrorTypes.MEDIA_ERROR && r.mediaRecoveries < 2) {
       r.mediaRecoveries += 1
@@ -361,6 +402,11 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
         return
       }
     }
+    // Playing out a lost stream: over once the picture stops (the hand-over keeps it until then).
+    if (r.draining) {
+      if (video.ended || video.paused || now - r.lastMoveAt > 1500) toTaken(r, r.draining.by)
+      return
+    }
     if (video.paused || r.wantPaused || r.reconnectTimer) {
       r.lastMoveAt = now
       return
@@ -384,6 +430,8 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
   })
   video.addEventListener('waiting', () => {
     const r = run
+    // A lost stream that played out what it held: nothing more comes.
+    if (current(r) && r.draining) return toTaken(r, r.draining.by)
     if (current(r) && r.everPlayed && snapshot.state === 'playing') set({ state: 'buffering', error: null })
   })
   video.addEventListener('loadedmetadata', () => {
@@ -426,6 +474,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
   video.addEventListener('ended', () => {
     const r = run
     if (!current(r)) return
+    if (r.draining) return toTaken(r, r.draining.by)
     if (live(r)) return reconnect(r)
     readProgress()
     r.wantPaused = true
@@ -433,8 +482,9 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
   })
   video.addEventListener('error', () => {
     const r = run
-    // hls.js reports its own media errors; an element without a source has none to report.
-    if (!current(r) || r.engine === 'hlsjs' || !video.error) return
+    // hls.js reports its own media errors; an element without a source has none to report. A lost
+    // stream playing out its buffer ends when the picture stops (the watchdog), not on an error.
+    if (!current(r) || r.engine === 'hlsjs' || !video.error || r.draining) return
     if (live(r)) {
       if (r.everPlayed || r.attempts > 0 || r.reconnectTimer) return reconnect(r)
       // The first error before any picture. The element cannot read the server's 502, so the
@@ -457,7 +507,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     // A film: first ask whether another screen took it (its parts answer 409, which the element cannot read).
     mayRetry(r.token).then(({ retry, by }) => {
       if (!current(r)) return
-      if (!retry) return toTaken(r, by)
+      if (!retry) return lose(r, by)
       if (!r.everPlayed && r.attempts >= 1) return fail(r, filmDead(r.item))
       reconnect(r)
     })
@@ -491,7 +541,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     if (inTap) reload()
     mayRetry(r.token).then(({ retry, by }) => {
       if (!current(r)) return
-      if (!retry) return toTaken(r, by)
+      if (!retry) return lose(r, by)
       if (!inTap) reload()
     })
   }
@@ -518,9 +568,9 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     // Another channel or a film took it: certain. The same channel on both sides is usually this
     // screen switching versions, so only the server can say whether this token lost.
     const sameChannel = !!by && by.kind === r.item.kind && String(by.id) === String(r.item.id)
-    if (by && !sameChannel) return toTaken(r, by)
+    if (by && !sameChannel) return lose(r, by)
     mayRetry(r.token).then((answer) => {
-      if (current(r) && !answer.retry) toTaken(r, answer.by || by)
+      if (current(r) && !answer.retry) lose(r, answer.by || by)
     })
   })
 
@@ -575,7 +625,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     const r: Run = {
       token, item, engine, url: streamUrl(item, token, item.kind === 'live' ? 'hls' : 'file'), hls: null, over: false, everPlayed: false,
       firstPictureAt: 0, attempts: 0, reconnectTimer: null, mediaRecoveries: 0, lastTime: 0, lastMoveAt: Date.now(), wantPaused: false, pausedAt: 0,
-      seekTo: item.kind === 'live' ? null : item.position || 0,
+      seekTo: item.kind === 'live' ? null : item.position || 0, draining: null,
     }
     run = r
     progress = Object.assign({}, ZERO_PROGRESS, { position: item.kind === 'live' ? 0 : item.position || 0 })
@@ -625,7 +675,7 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
     return at < 0 ? null : channels[at + step] || null
   }
 
-  const player: PlayerApi = {
+  const player: PhonePlayerApi = {
     playChannel(channel, options: PlayChannelOptions = {}) {
       if (options.remember && options.variantId !== undefined) api.setPreferred(channel.id, options.variantId).catch(() => {})
       const groupId = options.groupId ?? null
@@ -739,6 +789,12 @@ export function createPlayer(deps: PlayerDeps): PlayerApi {
         case 'prev': player.zap(-1); break
         case 'reload': player.restart(); break
       }
+    },
+    handOver(handover) {
+      handing = handover
+      const r = run
+      // Given up (timed out, or turned to something else): a picture playing out its buffer ends now.
+      if (!handover && current(r) && r.draining) toTaken(r, r.draining.by)
     },
     getSnapshot: () => snapshot,
     subscribe(listener) {

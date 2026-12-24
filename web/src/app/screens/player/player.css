@@ -163,6 +163,18 @@ body.player-on--full { overflow: hidden; }
 .player-info span { display: inline-block; margin-right: 12px; }
 .player-info span:last-child { margin-right: 0; }
 
+/* A match (SPEC 6.1): the band's top line, then two sides 44 high: the name 27 / 34 800 on the
+   ladder (normal, condensed, then an ellipsis), the score 40 / 44 900 expanded, at least 56 wide. */
+.player-match { margin: 16px 12px 0 28px; }
+.player-match-top { display: flex; align-items: center; justify-content: space-between; height: 20px; }
+.player-match-comp { min-width: 0; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--fildisi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player-match-state { flex: none; margin-left: 12px; font-size: 16px; line-height: 20px; font-weight: 800; color: var(--fildisi); white-space: nowrap; }
+.player-side { display: flex; align-items: center; height: 44px; }
+.player-side-name { flex: 1 1 auto; min-width: 0; font-size: 27px; line-height: 34px; font-weight: 800; color: var(--fildisi); white-space: nowrap; overflow: hidden; }
+.player-side-name--1, .player-side-name--2 { font-stretch: condensed; }
+.player-side-name--2 { text-overflow: ellipsis; }
+.player-score { flex: none; min-width: 56px; margin-left: 12px; text-align: right; font-size: 40px; line-height: 44px; font-weight: 900; font-stretch: expanded; color: var(--fildisi); }
+
 /* A film: its title, "{yıl}, {süre}", then the scrubber. */
 .player-film { margin: 16px 12px 0 28px; }
 .player-film-facts { margin-top: 2px; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--sis); }
@@ -177,6 +189,21 @@ body.player-on--full { overflow: hidden; }
 .player-acts .ui-btn { margin: 0 10px 8px 0; }
 
 .player--stack .ui-guide { margin: 8px 12px 0 28px; }
+
+/* A short window (a phone 320 or 375 wide, or a small window): what the picture shows moves under the
+   buttons, so the where line and the first button ("TV'ye gönder") are in sight above the keys when
+   the player opens. Nothing is dropped; the page scrolls for the rest. */
+@media (max-height: 740px) {
+  .player--stack .player-status { order: 0; }
+  .player--stack .player-where { order: 1; }
+  .player--stack .player-acts { order: 2; }
+  .player--stack .player-what, .player--stack .player-match, .player--stack .player-film { order: 3; }
+  .player--stack .player-scrub { order: 4; }
+  .player--stack .ui-guide { order: 5; }
+  .player--stack .player-where { margin-top: 10px; }
+  .player--stack .player-acts { margin-top: 12px; }
+  .player--stack .player-what, .player--stack .player-match, .player--stack .player-film { margin-top: 8px; }
+}
 
 /* The keys come from the kit (ui/Keys.tsx), fixed at the bottom. */
 

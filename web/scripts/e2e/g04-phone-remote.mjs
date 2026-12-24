@@ -6,7 +6,7 @@
 //
 //   node scripts/e2e/g04-phone-remote.mjs --url http://localhost:8880
 import { api, deviceId, expect, launch, openPhone, openTv, run, waitFor } from './lib.mjs'
-import { deviceOf, noConsoleErrors, toKumanda, toSearch } from './gate-lib.mjs'
+import { deviceOf, noConsoleErrors, toKumanda, toSearch, stripLines, stripNameFor } from './gate-lib.mjs'
 import { pictureMoves, playerState, until } from './tv-player-lib.mjs'
 
 async function search(page, text) {
@@ -51,8 +51,11 @@ run('G4 the phone sends a search result to the television, switches its version 
   await page.waitForSelector(`.ui-row[data-key="${key}"] .ui-ontv`, { timeout: 8000 })
   expect(true, 'the result row reads "TV\'de açık"')
   await page.waitForSelector('.strip.strip--tv', { timeout: 10000 })
-  const stripName = (await page.locator('.strip--tv .strip-title').textContent()).trim()
-  expect(stripName === name, `the strip above the tabs shows it on the television: "${stripName}"`)
+  // A channel that shows one of the day's matches is that match (SPEC 2.2); else the channel's name.
+  const want = await stripNameFor(base, channelId, name)
+  const lines = await stripLines(page, 'tv')
+  const said = lines.title || lines.sides.join(' / ')
+  expect(said === (want.title || want.sides.join(' / ')), `the strip above the tabs shows it on the television: "${said}"`)
   await toKumanda(page)
   await page.waitForSelector('.ui-plate', { timeout: 10000 })
   const plateName = (await page.locator('.ui-plate-name').textContent()).trim()

@@ -28,7 +28,7 @@
 // mpegts.js, which never runs on Chromium 53: no floor here. Console lines for the requests the network
 // cut of 2 and 3 makes fail are left out of the check.
 import { api, deviceId, expect, launch, openTv, run } from './lib.mjs'
-import { idleRelay, noConsoleErrors, openPhonePlayer, relay, setHidden } from './gate-lib.mjs'
+import { idleRelay, noConsoleErrors, openPhonePlayer, relay, setHidden, startHere } from './gate-lib.mjs'
 import { playerState, playOn, until, watchRelay } from './tv-player-lib.mjs'
 
 /** The television's requests the network cut of legs 2 and 3 makes fail. */
@@ -186,8 +186,8 @@ run('Version hand-over: the phone hands its channel to a television that cannot 
     const row = `.ui-row[data-key="live:${channel.id}"] .ui-row-main`
     await phone.page.waitForSelector(row, { timeout: 15000 })
     await phone.page.locator(row).first().click()
-    const opened = await until(() => phoneState(phone.page), (s) => !!s && s.state !== 'empty' && s.state !== 'idle', { what: 'the phone player', timeout: 8000 })
-    if (opened.value.state === 'hold') await phone.page.getByRole('button', { name: 'Telefonda aç' }).click()
+    // With another screen on air the phone asks first (SPEC 4.8); its "Telefonda aç" goes ahead.
+    await startHere(phone.page, { timeout: 8000 })
     await phonePlays(phone.page, 2)
     const held = (await relay(base)).holding
     expect(held.length === 1 && held[0] === `live:${bad[0]}`, `a phone plays version ${bad[0]}, the one the television cannot play (the server holds ${held.join(', ')})`)

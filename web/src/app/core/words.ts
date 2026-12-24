@@ -6,18 +6,25 @@ import type { Device, DeviceKind, PlayItem } from '../../shared/types'
 
 /** The names the server gives a screen that has not been named. */
 const DEFAULT_NAMES: Record<DeviceKind, string> = { tv: 'Televizyon', phone: 'Telefon', desktop: 'Bilgisayar' }
-const DEFAULT_PLACES: Record<DeviceKind, string> = { tv: 'televizyonda', phone: 'telefonda', desktop: 'bilgisayarda' }
 
-/** "televizyonda", "telefonda", "bilgisayarda"; a named screen: "Salon TV ekranında". */
+/**
+ * Another screen in a sentence: the television "televizyonda"; a named one "Salon TV ekranında";
+ * another phone or computer always by its name, "Telefon ekranında", so it is never read as this
+ * one (SPEC 6.4: "{ad} ekranında açık").
+ */
 export function placeOf(device: Pick<Device, 'name' | 'kind'>): string {
-  const name = (device.name || '').trim()
-  if (!name || name === DEFAULT_NAMES[device.kind]) return DEFAULT_PLACES[device.kind]
+  const name = (device.name || '').trim() || DEFAULT_NAMES[device.kind]
+  if (device.kind === 'tv' && name === DEFAULT_NAMES.tv) return 'televizyonda'
   return `${name} ekranında`
 }
 
-/** First letter in Turkish capitals: "televizyonda" -> "Televizyonda", "ışık" -> "Işık". */
+/**
+ * First letter in Turkish capitals: "televizyonda" -> "Televizyonda", "ışık" -> "Işık". A name that
+ * is written with a small first letter stays as it is: "iPad'de açık", never "İPad'de".
+ */
 export function capitalised(text: string): string {
-  return text ? text.charAt(0).toLocaleUpperCase('tr') + text.slice(1) : text
+  if (!text || /^iPad/.test(text)) return text
+  return text.charAt(0).toLocaleUpperCase('tr') + text.slice(1)
 }
 
 /** This screen in a sentence: "bu telefonda", "bu bilgisayarda"; an iPad (a desktop to the server) "bu iPad'de". */
@@ -69,8 +76,7 @@ export const words = {
    */
   stripThere: (device: Pick<Device, 'name' | 'kind'>, status: string) => {
     if (status === 'paused') return 'Duraklatıldı'
-    const name = (device.name || '').trim() || DEFAULT_NAMES[device.kind]
-    const place = device.kind === 'tv' && name === DEFAULT_NAMES.tv ? 'Televizyonda' : `${name} ekranında`
+    const place = capitalised(placeOf(device))
     return status === 'loading' ? `${place} açılıyor` : `${place} açık`
   },
   /** The same where it must be short (a phone 320 wide): "TV'de açık", as the rows say it; others as they are. */
@@ -84,9 +90,9 @@ export const words = {
   stripPaused: 'Duraklatıldı',
   stripReconnecting: 'Yeniden bağlanıyor',
   stripPip: 'Küçük pencerede',
-  /** The toast of a hand-over (SPEC 7): the stream that plays here goes to the television. */
+  /** The toast of a hand-over (SPEC 7): the stream that plays here goes to the television; `what` is the match when there is one. */
   handoverSame: (what: string, kind: DeviceKind) => `${what} televizyonda açılıyor. Görüntü gelince ${selfShort(kind)} kapanır.`,
-  /** Another stream goes to the television while this screen plays `gone`. */
+  /** Another stream goes to the television while this screen plays `gone` (the channel by its name, or the film). */
   handoverOther: (what: string, gone: string, kind: DeviceKind) =>
     `${what} televizyonda açılıyor. Görüntü gelince ${selfShort(kind)}ki ${gone} kapanır.`,
   /** Reopens the same stream: the player's second button for a one-version channel, the versions sheet's first row, a key (SPEC 6). */
@@ -99,7 +105,8 @@ export const words = {
   tvOffBefore: "Televizyonu açıp Bam'ı başlatınca ",
   tvOffAfter: (kind: DeviceKind) => ` orada açılır. O ana kadar ${selfPlace(kind)} sürer.`,
   tvWait: 'Televizyonu bekle',
-  tvWaitToast: 'Televizyon açılınca yayın oraya geçer.',
+  /** After "Televizyonu bekle" (SPEC 4.9): a match is said as one; a channel or a film as "yayın". */
+  tvWaitToast: (match: boolean) => `Televizyon açılınca ${match ? 'maç' : 'yayın'} oraya geçer.`,
   cancel: 'Vazgeç',
   /**
    * The question of SPEC 4.8, asked only when a start here would end what another screen plays:
@@ -132,7 +139,7 @@ export const words = {
    */
   tvAsleep: "Televizyon kapalı görünüyor. Televizyonu açıp Bam'ı başlatınca kanal kendiliğinden açılır.",
   /** The same news in the one line a toast has (DESIGN 6.13); the band says the whole sentence. */
-  tvAsleepShort: "TV kapalı. Bam'ı açınca kendiliğinden başlar.",
+  tvAsleepShort: "Televizyon kapalı görünüyor. Bam'ı açınca kendiliğinden başlar.",
   /** The server found the set on but the app gone (Developer Mode went off): nothing will start. */
   tvGone: 'Bam televizyondan silinmiş; yeniden kur.',
   tvWaiting: (what: string) => `${what} hazır. Televizyon kapalı görünüyor. Televizyonu açıp Bam'ı başlatınca kendiliğinden açılır.`,

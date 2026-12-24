@@ -94,6 +94,19 @@ function useScrollOnScreenChange(route: AppRoute, entry: number): void {
   }, [name, search, entry])
 }
 
+/**
+ * Keyboard focus scrolls a row clear of the shell's fixed parts: the page's scroll padding follows the
+ * tab bar (and the strip over it) at the bottom and the sticky search field at the top (base.css).
+ */
+function useScrollPadding(shell: boolean, strip: boolean, search: boolean): void {
+  useEffect(() => {
+    const list = document.documentElement.classList
+    list.toggle('app-pad', shell)
+    list.toggle('app-pad--strip', shell && strip)
+    list.toggle('app-pad--search', shell && search)
+  }, [shell, strip, search])
+}
+
 export function App() {
   useEffect(startApp, [])
   const route = useRoute()
@@ -101,6 +114,7 @@ export function App() {
   const name = route.name
   const strip = useStripKind()
   useScrollOnScreenChange(route, router.entry())
+  useScrollPadding(!!boot.status && BARE.indexOf(name) < 0, !!strip, underSearch(route))
   // A screen pushed over the tabs keeps the tab it was opened from lit.
   const lastTab = useRef<AppTab>('today')
   const ownTab = tabOf(name)

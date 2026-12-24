@@ -14,7 +14,7 @@
 // The channel (two or more working versions, near the top of its group) is picked at run time.
 // Chrome plays MPEG-TS only through mpegts.js, which never runs on Chromium 53: no floor here.
 import { api, deviceId, expect, launch, openTv, run } from './lib.mjs'
-import { idleRelay, noConsoleErrors, openPhonePlayer, relay } from './gate-lib.mjs'
+import { idleRelay, noConsoleErrors, openPhonePlayer, relay, startHere } from './gate-lib.mjs'
 import { playerState, playOn, until, watchRelay } from './tv-player-lib.mjs'
 
 /** A channel with two or more versions, all working and none resting, among the first rows of a home group. */
@@ -73,8 +73,8 @@ run('Version walk: the television cannot play the version a phone watches; the p
   const row = `.ui-row[data-key="live:${channel.id}"] .ui-row-main`
   await phone.page.waitForSelector(row, { timeout: 15000 })
   await phone.page.locator(row).first().click()
-  const opened = await until(() => phoneState(phone.page), (s) => !!s && s.state !== 'empty' && s.state !== 'idle', { what: 'the phone player', timeout: 8000 })
-  if (opened.value.state === 'hold') await phone.page.getByRole('button', { name: 'Telefonda aç' }).click()
+  // With another screen on air the phone asks first (SPEC 4.8); its "Telefonda aç" goes ahead.
+  await startHere(phone.page, { timeout: 8000 })
   await phonePlays(phone.page)
   const held = (await relay(base)).holding
   expect(held.length === 1 && /^live:\d+$/.test(held[0]), `the phone plays ${channel.name}; the server holds ${held.join(', ')}`)

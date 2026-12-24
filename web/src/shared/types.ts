@@ -371,6 +371,8 @@ export interface PlayRequest {
   from?: string
   /** false: never start the television app from the server. */
   launch?: boolean
+  /** false: the server does not start fetching the channel ahead of the screen (it would take the one connection at once). */
+  warm?: boolean
 }
 
 export interface PlayResponse {

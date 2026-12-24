@@ -40,6 +40,56 @@ export async function toKumanda(page) {
   await page.waitForSelector('.remote .ui-keys', { timeout: 10000 })
 }
 
+/**
+ * What a start here led to (a row, a version, a film): 'ask' when the one-connection question
+ * (SPEC 4.8) opened over the page because another screen has the stream, else the player's state
+ * ('playing', 'starting', ...). Null until one of them shows.
+ */
+export function startedOrAsked(page) {
+  return page.evaluate(() => {
+    if (document.querySelector('.ui-sheet-wrap--shown .ui-ask')) return 'ask'
+    const p = document.querySelector('[data-player]')
+    return p ? p.getAttribute('data-player') : null
+  })
+}
+
+/**
+ * A start here: waits for the question or the player, and answers the question with its first
+ * choice ("Telefonda aç", "Bilgisayarda aç"), which takes the connection. Returns what showed first.
+ */
+export async function startHere(page, { timeout = 30000 } = {}) {
+  const shown = await waitFor(() => startedOrAsked(page), (s) => !!s && s !== 'empty' && s !== 'idle', { timeout, every: 150, what: 'the question or the player' })
+  if (shown === 'ask') {
+    await page.locator('.ui-sheet-wrap--shown .ui-ask .ui-pick').first().click()
+    await page.waitForSelector('[data-player]', { timeout: 15000 })
+  }
+  return shown
+}
+
+/** The strip's lines as drawn: a title and a second line, or a match's two sides. */
+export function stripLines(page, kind = '') {
+  return page.evaluate((k) => {
+    const strip = document.querySelector(`.strip${k ? `.strip--${k}` : ''}`)
+    if (!strip) return null
+    const text = (q) => [...strip.querySelectorAll(q)].map((e) => e.textContent.trim())
+    return { title: text('.strip-title')[0] || null, sides: text('.strip-side-name'), where: text('.strip-where-text')[0] || null }
+  }, kind)
+}
+
+/**
+ * What the strip should name for a channel (SPEC 2.2): the match the guide puts on it now (its two
+ * sides, or its name), else the channel. Read from /api/today at run time.
+ */
+export async function stripNameFor(base, channelId, channelName) {
+  const view = (await api(base, '/api/today')).body
+  const now = view && view.now
+  const on = view ? view.events.filter((e) => (e.state === 'live' || (e.state === 'soon' && e.start <= now)) && e.stop > now && e.channels.some((c) => c.channelId === channelId && c.certainty === 'guide')) : []
+  const event = on[0]
+  if (!event) return { title: channelName, sides: [] }
+  if (event.sides) return { title: null, sides: [event.sides.home, event.sides.away] }
+  return { title: event.title || null, sides: [] }
+}
+
 /** The search field at the top of Kanallar (SPEC 5), focused. */
 export async function toSearch(page) {
   await toTabs(page)
@@ -106,8 +156,9 @@ export async function standalone(page) {
 /**
  * The phone audit (SPEC 12) on what is visible and not covered: text under 15 px, tap targets under
  * 44 px, text below the top of the home area outside the tab bar, ellipsis-cut text, and a page wider
- * than the window. Cut text is kept apart where it is allowed: the strip's lines are the strip's own
- * business, and `cutAllowed` names elements whose ellipsis the SPEC asks for (a band's competition).
+ * than the window. Cut text is kept apart where it is allowed: the strip's names end their ladder in
+ * an ellipsis (its where line does not), and `cutAllowed` names elements whose ellipsis the SPEC asks
+ * for (a band's competition).
  */
 export function phoneAudit(page, cutAllowed = '') {
   return page.evaluate((allowed) => {
@@ -136,7 +187,9 @@ export function phoneAudit(page, cutAllowed = '') {
         if (parseFloat(s.fontSize) < 15) out.small.push(`${label} ${s.fontSize}`)
         if (homeH && r.bottom > H - homeH + 1 && !el.closest('.app-tabs')) out.home.push(`${label} ${Math.round(r.bottom)}`)
         if (s.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1) {
-          if (el.closest('.strip')) out.stripCut.push(label)
+          // The strip's names run their ladder to an ellipsis (SPEC 2.2); its where line has a
+          // ladder of its own and is never cut.
+          if (el.closest('.strip') && !el.matches('.strip-where-text')) out.stripCut.push(label)
           else if (allowed && el.matches(allowed)) out.allowedCut.push(label)
           else out.cut.push(label)
         }

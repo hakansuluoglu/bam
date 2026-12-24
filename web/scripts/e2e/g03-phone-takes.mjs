@@ -5,11 +5,12 @@
 //   node scripts/e2e/g03-phone-takes.mjs --url http://localhost:8880
 //
 // The phone taps a channel in Kanallar; because the television has something on, the phone first
-// asks (one row: "Telefonda aç" / "TV'de aç") and the person picks "Telefonda aç". Afterwards the
+// asks over the page (the question of SPEC 4.8, "Telefonda aç" / "Televizyonda aç"), nothing
+// starts meanwhile, and the person picks "Telefonda aç". Afterwards the
 // same take-over is made while the television is back on its browse screen with the channel still
 // playing under it: that screen has no player to say so, so one toast must say it.
 import { deviceId, expect, launch, openTv, press, run } from './lib.mjs'
-import { noConsoleErrors, openPhonePlayer, otherChannel, relay } from './gate-lib.mjs'
+import { audited, noConsoleErrors, openPhonePlayer, otherChannel, relay } from './gate-lib.mjs'
 import { pictureMoves, playerState, playOn, until, upstreams, watchRelay } from './tv-player-lib.mjs'
 
 const WATCH_MS = 40000
@@ -19,6 +20,14 @@ function phoneState(page) {
   return page.evaluate(() => {
     const e = document.querySelector('[data-player]')
     return e ? { state: e.getAttribute('data-player'), text: e.textContent.replace(/\s+/g, ' ').trim() } : null
+  })
+}
+
+/** The one-connection question over the page, or null: its sentence and its choices. */
+function askOf(page) {
+  return page.evaluate(() => {
+    const ask = document.querySelector('.ui-sheet-wrap--shown .ui-ask')
+    return ask ? { text: ask.querySelector('.ui-sheet-say').textContent.replace(/\s+/g, ' ').trim(), choices: [...ask.querySelectorAll('.ui-pick-label')].map((l) => l.textContent) } : null
   })
 }
 
@@ -54,10 +63,12 @@ run('G3 a phone takes the stream; the television never takes it back by itself',
   const row = `.ui-row[data-key="live:${channel.id}"] .ui-row-main`
   await phone.page.waitForSelector(row, { timeout: 15000 })
   await phone.page.locator(row).first().click()
-  const asks = await until(() => phoneState(phone.page), (s) => !!s && s.state === 'hold', { what: 'the phone to ask first', timeout: 8000 })
-  expect(/Tek bağlantımız var/.test(asks.value.text), 'the phone says first that the television has the one connection')
+  const asks = await until(() => askOf(phone.page), (s) => !!s, { what: 'the phone to ask first', timeout: 8000 })
+  const quiet = await phone.page.evaluate(() => ({ path: location.pathname, src: document.getElementById('video').getAttribute('src') }))
+  expect(/Tek bağlantımız var/.test(asks.value.text) && asks.value.choices[0] === 'Telefonda aç', `the phone asks first over the page that the television has the one connection ("${asks.value.text.slice(0, 80)}"; ${asks.value.choices.join(', ')})`)
+  expect(quiet.path === '/kanallar' && !quiet.src, `meanwhile nothing starts and the page stays (${quiet.path}, ${quiet.src ? 'a stream' : 'no stream'})`)
   const tookAt = Date.now()
-  await phone.page.getByRole('button', { name: 'Telefonda aç' }).click()
+  await phone.page.locator('.ui-sheet-wrap--shown .ui-ask .ui-pick').first().click()
   await phonePlays(phone.page)
   expect(true, `the phone plays ${channel.name} (${Date.now() - tookAt} ms after the tap)`)
 
@@ -92,6 +103,7 @@ run('G3 a phone takes the stream; the television never takes it back by itself',
   await press(tv.page, 'Enter')
   expect((await pictureMoves(tv.page, { timeout: 10000 })) >= 0, '"Burada devam et" on the television plays its channel again')
   await until(() => phoneState(phone.page), (s) => !!s && s.state === 'taken', { what: 'the phone taken', timeout: 15000 })
+  await audited(phone.page, 'the phone, taken')
   await press(tv.page, 'Back')
   await until(() => playerState(tv.page), (s) => !s, { what: 'the live screen', timeout: 5000 })
   expect((await pictureMoves(tv.page, { timeout: 5000 })) >= 0, 'Geri: the live screen shows and the channel keeps playing under it')

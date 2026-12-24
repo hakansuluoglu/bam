@@ -1,7 +1,8 @@
 // Buttons of the phone and desktop app (DESIGN.md 6.11) and the lamp (5.2).
 import { useEffect, useState, type ReactNode } from 'react'
+import type { Device } from '../../shared/types'
 import {
-  handoverStore, itemKey, openOnTv, session, targetKey, targetVariant, useOffline, usePlayer, useStore, useTvItem, useTvSend, words, type TvTarget,
+  handoverStore, itemKey, openOnTv, session, targetKey, targetVariant, useOffline, usePlayer, useStore, useTvItem, useTvSend, useTvStatus, words, type TvTarget,
 } from '../core'
 import './ui.css'
 
@@ -61,6 +62,28 @@ export function OnHere() {
   )
 }
 
+/**
+ * Lamp + where another phone or computer of the house has it ("Telefon ekranında açık"), as the strip
+ * says it: on an event's band that screen plays (SPEC 4.3, "On air in this house").
+ */
+export function OnThere({ device }: { device: Pick<Device, 'name' | 'kind'> }) {
+  return (
+    <span className="ui-onhere ui-onthere">
+      <Lamp />
+      {words.stripThere(device, 'playing')}
+    </span>
+  )
+}
+
+/** The inert "Açılıyor" of a TV button while the television opens it (SPEC 4.3, "Sending to the television"). */
+export function Opening() {
+  return (
+    <button type="button" className="ui-btn ui-btn--line ui-tvbtn ui-tvbtn--opening" aria-busy="true">
+      {words.opening}
+    </button>
+  )
+}
+
 /** This device's player states in which a row reads "Telefonda açık". */
 const PLAYING_HERE = ['starting', 'playing', 'buffering']
 
@@ -96,12 +119,17 @@ export function TvButton({ target, exact = false, here = false, className, onPre
   const key = targetKey(target)
   const variant = targetVariant(target)
   const tvItem = useTvItem()
+  const tvStatus = useTvStatus()
   const sent = useTvSend()
   const handover = useStore(handoverStore)
   const offline = useOffline()
   const snap = usePlayer()
   const mine = sent.key === key && (!exact || sent.variantId === variant)
   useUntil(mine && sent.phase === 'sent' ? sent.until : 0)
+  const playing =
+    here && !!snap.item && itemKey(snap.item) === key && (!exact || snap.item.variantId === variant) && PLAYING_HERE.indexOf(snap.state) >= 0 && !snap.paused
+  // This device knows what it plays, also without the server.
+  if (offline && playing) return <OnHere />
   if (offline) {
     return (
       <button type="button" className={`ui-btn ui-btn--line ui-tvbtn${className ? ` ${className}` : ''}`} disabled>
@@ -112,10 +140,10 @@ export function TvButton({ target, exact = false, here = false, className, onPre
   // While this device hands its stream over to this target, it still reads "Açılıyor" (SPEC 3.1):
   // the television has it only once its picture shows and this device stops.
   const handing = mine && handover.to === key
-  if (!handing && tvItem && itemKey(tvItem) === key && (!exact || tvItem.variantId === variant)) return <OnTv />
-  const opening = mine && (handing || sent.phase === 'sending' || (sent.phase === 'sent' && Date.now() < sent.until))
-  const playing =
-    here && !!snap.item && itemKey(snap.item) === key && (!exact || snap.item.variantId === variant) && PLAYING_HERE.indexOf(snap.state) >= 0 && !snap.paused
+  const tvHas = !!tvItem && itemKey(tvItem) === key && (!exact || tvItem.variantId === variant)
+  // The television has it only once it shows a picture; while it opens it, it is still "Açılıyor".
+  if (!handing && tvHas && tvStatus !== 'loading') return <OnTv />
+  const opening = (tvHas && tvStatus === 'loading') || (mine && (handing || sent.phase === 'sending' || (sent.phase === 'sent' && Date.now() < sent.until)))
   if (playing && !opening) return <OnHere />
   return (
     <button

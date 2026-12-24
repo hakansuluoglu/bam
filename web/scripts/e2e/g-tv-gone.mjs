@@ -2,8 +2,8 @@
 // sends something there. POST /api/play then answers delivered, launched and needsLaunch all false
 // (docs/api.md). The phone says so, and nothing looks as if it were on its way:
 //   1. a "TV'de aç" in Kanallar comes back at once (not "Açılıyor" for good), and a second tap sends again;
-//   2. on the phone's "ask first" screen (the television has something on), "TV'de aç" leaves that
-//      screen open: the phone does not stop and leave as if the television were starting it.
+//   2. the phone's question (the television has something on, SPEC 4.8): its "Televizyonda aç"
+//      starts nothing here, leaves the phone on its page, and the row's "TV'de aç" works again.
 //
 //   node scripts/e2e/g-tv-gone.mjs --url http://localhost:8880
 //
@@ -77,17 +77,22 @@ run('tv-gone: after "Bam is gone from the television" the phone\'s TV buttons wo
   const row = `.ui-row[data-key="live:${channel.id}"] .ui-row-main`
   await asker.page.waitForSelector(row, { timeout: 15000 })
   await asker.page.locator(row).first().click()
-  await asker.page.waitForSelector('[data-player="hold"]', { timeout: 10000 })
-  await asker.page.locator('[data-player="hold"] button', { hasText: "TV'de aç" }).first().click()
+  await asker.page.waitForSelector('.ui-sheet-wrap--shown .ui-ask', { timeout: 10000 })
+  await asker.page.locator('.ui-sheet-wrap--shown .ui-ask .ui-pick', { hasText: 'Televizyonda aç' }).click()
   await waitFor(() => toast(asker.page), (t) => t === 'Bam televizyondan silinmiş; yeniden kur.', { what: 'the gone toast', timeout: 10000 })
   await asker.page.waitForTimeout(2500)
-  const after = await asker.page.evaluate(() => {
-    const e = document.querySelector('[data-player]')
-    const tvButton = e ? [...e.querySelectorAll('button')].find((b) => /TV'de aç|Açılıyor/.test(b.textContent)) : null
-    return { path: location.pathname, state: e ? e.getAttribute('data-player') : null, button: tvButton ? tvButton.textContent : null }
-  })
-  expect(after.path === '/izle' && after.state === 'hold', `the phone stays on its question (${after.path}, ${after.state}) instead of leaving`)
-  expect(after.button === "TV'de aç", `its "TV'de aç" reads "${after.button}"`)
+  const after = await asker.page.evaluate((selector) => {
+    const tvButton = document.querySelector(`${selector} .ui-tvbtn`)
+    return {
+      path: location.pathname,
+      sheet: !!document.querySelector('.ui-sheet-wrap--shown'),
+      src: document.getElementById('video').getAttribute('src'),
+      button: tvButton ? tvButton.textContent : null,
+      busy: tvButton ? tvButton.getAttribute('aria-busy') : null,
+    }
+  }, `.ui-row[data-key="live:${channel.id}"]`)
+  expect(after.path === '/kanallar' && !after.sheet && !after.src, `the phone stays on its page, the question closed, nothing started here (${after.path}, ${after.src ? 'a stream' : 'no stream'})`)
+  expect(after.button === "TV'de aç" && after.busy !== 'true', `the row's "TV'de aç" reads "${after.button}" again`)
   const tvNow = (await api(base, '/api/devices')).body.devices.find((d) => d.id === tvId)
   expect(!!tvNow && !!tvNow.state && tvNow.state.item && tvNow.state.item.id === first.channel.id, 'the television kept its channel')
 

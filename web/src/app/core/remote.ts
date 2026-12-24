@@ -6,10 +6,11 @@ import type { OnAir } from '../../shared/session'
 import { useStore } from '../../shared/react'
 import type { PlayChannelOptions } from '../../shared/player'
 import type { Channel, ChannelDetail, ControlAction, Device, Episode, Movie, PlayItem } from '../../shared/types'
-import { player, router, session } from './runtime'
+import { openOrAsk, openPlayer } from './ask'
+import { player, session } from './runtime'
 import { toast } from './toast'
-import { itemKey, openOnTv, type TvSendResult } from './tv'
-import { words } from './words'
+import { itemKey, openOnTv, type TvSendResult, type TvTarget } from './tv'
+import { itemTitle, words } from './words'
 
 const ACTIVE = ['loading', 'playing', 'buffering', 'paused']
 
@@ -49,6 +50,12 @@ export function tvItemOf(devices: Device[]): PlayItem | null {
 
 export function useTvItem(): PlayItem | null {
   return tvItemOf(useStore(session.state).devices)
+}
+
+/** The television's reported status while it has something on ('loading', 'playing', 'buffering', 'paused'), else null. */
+export function useTvStatus(): string | null {
+  const tv = tvDeviceOf(useStore(session.state).devices)
+  return tv && tv.online && tv.state && ACTIVE.indexOf(tv.state.status) >= 0 ? tv.state.status : null
 }
 
 /**
@@ -102,52 +109,30 @@ export function takeHere(onAir: OnAir): void {
   openPlayer()
 }
 
-/** Opens the player; from the Kumanda layer it takes the layer's place, so "Küçült" does not land on an empty layer. */
-function openPlayer(): void {
-  const name = router.current().name
-  if (name === 'remote') router.replace('player')
-  else if (name !== 'player') router.go('player')
-}
-
 /**
- * Plays a channel on this device and opens the player. Call it straight from the tap handler, with
- * nothing awaited before it: an iPhone only lets a video start inside the touch.
+ * Plays a channel on this device and opens the player, or asks first when that would end what
+ * another screen plays (SPEC 3.1: a tap on a row's name is "Telefonda aç"). Call it straight from
+ * the tap handler, with nothing awaited before it: an iPhone only lets a video start inside the touch.
  */
 export function playChannelHere(channel: Channel, options?: PlayChannelOptions): void {
   player.playChannel(channel, options)
-  openPlayer()
+  const variant = options && options.variantId !== undefined ? channel.variants.filter((v) => v.id === options.variantId)[0] : undefined
+  const title = itemTitle({ kind: 'live', name: channel.name, label: variant ? variant.label : undefined })
+  const target: TvTarget = variant ? { channel, variantId: variant.id, remember: options && options.remember } : { channel }
+  openOrAsk(title, title, target)
 }
 
-/**
- * Plays a channel here unless that would end what another screen plays (docs/api.md, "Who gets the
- * connection"): then nothing is requested, the player holds the channel for a person to confirm
- * (`idle` with an item), the player is not opened, and false comes back so the caller can ask the
- * question of SPEC 4.8. A switch on this device never waits. Call it inside the tap.
- */
-export function playChannelHereOrHold(channel: Channel): boolean {
-  player.playChannel(channel)
-  const now = player.getSnapshot()
-  if (now.state === 'idle' && now.item) return false
-  openPlayer()
-  return true
-}
-
-/** "Telefonda aç" in that question: the held start goes ahead, taking the connection, and the player opens. Inside the tap. */
-export function confirmHeldHere(): void {
-  player.restart()
-  openPlayer()
-}
-
-/** Plays a film on this device (from where the household stopped, unless `position`) and opens the player. Same rule: inside the tap. */
+/** Plays a film on this device (from where the household stopped, unless `position`) and opens the player. Same rules: asked first, inside the tap. */
 export function playMovieHere(movie: Movie, position?: number): void {
   player.playMovie(movie, position === undefined ? undefined : { position })
-  openPlayer()
+  openOrAsk(movie.name, movie.name, position === undefined ? { movie } : { movie, position })
 }
 
-/** Plays an episode on this device and opens the player. Same rule: inside the tap. */
+/** Plays an episode on this device and opens the player. Same rules. */
 export function playEpisodeHere(episode: Episode, series: { id: number; name: string; poster?: string }, season: number, position?: number): void {
   player.playEpisode(episode, series, season, position === undefined ? undefined : { position })
-  openPlayer()
+  const name = `${series.name}, ${season}. sezon ${episode.episode}. bölüm`
+  openOrAsk(name, name, position === undefined ? { episode, series, season } : { episode, series, season, position })
 }
 
 /**
