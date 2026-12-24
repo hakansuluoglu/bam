@@ -1,5 +1,5 @@
 /* A film's page and a series' page: the name, the facts, the poster on a band with the ways to
-   watch beside it, Listem, the plot. The band runs edge to edge of the window, as on the Kumanda tab. */
+   watch beside it, Listem, the plot. The band runs edge to edge of the window. */
 .film { padding-bottom: 36px; }
 .film .lib-head { margin-bottom: 0; }
 .film-title {
@@ -32,7 +32,7 @@
 .film-btn { width: 100%; margin-bottom: 10px; }
 .film-btn:last-child { margin-bottom: 0; }
 .film-acts .ui-ontv { height: 44px; }
-.film-where { margin-bottom: 12px; font-size: 14px; line-height: 19px; font-weight: 600; color: var(--satir); }
+.film-where { margin-bottom: 12px; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--satir); }
 .film-line { margin-bottom: 14px; font-size: 15px; line-height: 21px; font-weight: 600; color: var(--fildisi); }
 
 .film-plot { max-width: 62ch; margin-top: 6px; font-size: 16px; line-height: 24px; font-weight: 500; color: var(--fildisi); }

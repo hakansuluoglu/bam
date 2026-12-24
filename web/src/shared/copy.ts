@@ -19,7 +19,7 @@ export const copy = {
   takenElsewhere: (name: string) => `${name} başka ekranda açıldı`,
   continueHere: 'Burada devam et',
   opening: 'Açılıyor',
-  bufferRefilling: 'Tampon doluyor',
+  bufferRefilling: 'Buffer doluyor',
   onAir: 'Açık',
   /** The banner's provenance line once the picture is there. */
   opened: (origin: PlayOrigin, ms: number): string => {

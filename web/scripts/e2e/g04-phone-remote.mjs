@@ -1,11 +1,11 @@
-// Gate G4: the phone is the remote. Search on the phone, tap "TV'de aç": the television page plays
-// it and the phone's plate shows it. Then the same channel's RAW version is sent from a search for
+// Gate G4: the phone is the remote. On the remote (opened from Bugün), search, tap "TV'de aç": the
+// television page plays it and the phone's plate shows it. Then the same channel's RAW version is sent from a search for
 // "trt 1 raw" (a change of version while the television plays the channel: the television must end
 // up playing RAW, not stopped). Last, Durdur on the phone stops the television.
 //
 //   node scripts/e2e/g04-phone-remote.mjs --url http://localhost:8880
 import { api, deviceId, expect, launch, openPhone, openTv, run, waitFor } from './lib.mjs'
-import { deviceOf, noConsoleErrors } from './gate-lib.mjs'
+import { deviceOf, noConsoleErrors, toRemote } from './gate-lib.mjs'
 import { pictureMoves, playerState, until } from './tv-player-lib.mjs'
 
 async function search(page, text) {
@@ -27,6 +27,8 @@ run('G4 the phone sends a search result to the television, switches its version 
   const phone = await openPhone(browser, base)
   const page = phone.page
   await waitFor(() => deviceId(page, 'phone'), (id) => !!id, { what: 'the phone page to register' })
+  expect(new URL(page.url()).pathname === '/' && (await page.locator('.app-tab[aria-current="page"]').textContent()).trim() === 'Bugün', 'the phone opens on Bugün')
+  await toRemote(page)
 
   // --- search, "TV'de aç" ---
   await search(page, 'trt 1')

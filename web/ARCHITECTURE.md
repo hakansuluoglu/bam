@@ -71,7 +71,7 @@ web/
   src/app/main.tsx           phone and desktop entry
   src/app/core/              phone/desktop shell: runtime, router, boot, contracts, App, install
   src/app/player/            phone/desktop player (native HLS on Apple, hls.js elsewhere)
-  src/app/screens/<screen>/  home, live, search, films, series, player, setup, settings
+  src/app/screens/<screen>/  today, live, remote, search, films, series, player, setup, settings
 ```
 
 Import rules: a screen imports only from its shell
@@ -100,8 +100,8 @@ lists or picture addresses from a real provider's catalogue into files.
   episode the browser cannot open is refused before any request. Real sets keep the TS order.
 - Address switches: `/tv?screen=films` opens on that screen; `?engine=native|mse` forces the TV
   engine (`env.forcedEngine()`); `?as=desktop` see above; `/?layout=phone` keeps the phone layout
-  in a wide window. Phone paths: `/`, `/kanallar`, `/ara`, `/filmler`, `/diziler`, `/izle`,
-  `/kurulum`, `/ayarlar` (`PATHS`), params in the query string.
+  in a wide window. Phone paths: `/` (Bugün), `/kanallar`, `/filmler`, `/diziler`, `/kumanda`, `/ara`,
+  `/izle`, `/kurulum`, `/ayarlar` (`PATHS`), params in the query string.
 - At start each shell reads `GET /api/status`: not configured sends every screen to setup; on TV,
   no answer shows "Sunucuya ulaşılamıyor" on the band (Tamam retries). A `catalog` event re-reads it.
 
@@ -119,7 +119,7 @@ Everything here runs on Chromium 53 after the legacy build. No UI.
 | `player.ts` | `PlayerApi` and its snapshot types (below), `originOfCommand`, `reportPlayback` (the shells call it; players do not report). |
 | `played-files.ts` | `rememberFile(item)` (the TV player keeps the file address of every film it starts, last 60, in localStorage) and `startedFileType(id)`: continue-watching entries carry no file type, and search returns one entry per title, so the TV's "Kaldığın yerden" builds a film started here from it when search cannot find it. |
 | `playback-diagnostics.ts` | What the TV engine reports for the settings screen (`playbackDiagnostics` store, `describeEngine`), `mseAllowed()` (the one MSE gate both the player and settings read), the webOS native transport choice (`nativeTransport`, `setNativeTransport`). |
-| `format.ts` | `decimal` (8,8), `bitrate` (8,8 Mbit/sn), `resolution` (1080p50), `codecName` (H.264), `versionFacts`, `versionCount` (3 sürüm), `versionCountOrSingle`, `counter` (2 / 12), `clock` (21:47), `clockAt`, `runningTime` (1 sa 54 dk), `playhead`, `openedSeconds`, `bufferText` (6 sn tampon), `episodeLabel` (S02 B05), `count` (1.250), `markParts` (DESIGN 6.3), `maskPlaylistLink`, `playlistLinkIn` (the link in a pasted message; both checked by `src/app/screens/setup/link.check.mjs`). Names are shown as received: never tidy them. |
+| `format.ts` | `decimal` (8,8), `bitrate` (8,8 Mbit/sn), `resolution` (1080p50), `codecName` (H.264), `versionFacts`, `versionCount` (3 sürüm), `versionCountOrSingle`, `counter` (2 / 12), `clock` (21:47), `clockAt`, `runningTime` (1 sa 54 dk), `playhead`, `openedSeconds`, `bufferText` (6 sn buffer), `episodeLabel` (S02 B05), `count` (1.250), `markParts` (DESIGN 6.3), `maskPlaylistLink`, `playlistLinkIn` (the link in a pasted message; both checked by `src/app/screens/setup/link.check.mjs`). Names are shown as received: never tidy them. |
 | `copy.ts` | Sentences more than one screen says (toasts, taken, provenance line). Screen copy lives with its screen. |
 | `settings.ts` | Household settings via `saveServerSettings(patch)` (read them from status); this screen's own via `localSettings` / `saveLocalSettings` (`engine`, `pictureWindow`). |
 | `env.ts` | `env.webos`, `env.chromium` (major), `env.appleHls`, `env.handheld`, `env.ipad`, `env.query(name)`, `env.forcedEngine()`. |
@@ -294,16 +294,22 @@ Single instances and hooks: `session`, `player`, `nav`, `video` (the page's
 - **Navigation** (`nav: AppNavigation`): `go(name, params?)` pushes browser history (the back
   gesture works), `replace(name, params?)` (tabs, redirects, typing), `back()`, `up(name, params?)`
   (a back arrow on screen: history back when the parent is the page before, else in place). Screens
-  `home`, `live`, `search`, `films`, `series`, `player`, `setup`, `settings` with `AppScreenParams`
-  (strings, kept in the address). Tabs: Kumanda (`home`, also lit on `search`), Kanallar, Filmler,
-  Diziler. `player` and `setup` get no shell frame. The wordmark row ends in an "Ayarlar" link
-  (DESIGN 6.14 has no tab for it). `setup` takes `adim` (`baglanti` | `televizyon`) to open on one
-  step from settings.
-- **Kumanda is two routes**: `/` (HomeScreen: favourites, recent, groups) and `/ara?q=`
-  (SearchScreen: results). The shell draws their common top (`RemoteTop`: plate on the band, search
-  field) and the transport keys itself and keeps them mounted across both, so the field keeps its
-  focus (an iPhone its keyboard). Focusing the field pushes `/ara`, typing replaces `q`, leaving it
-  empty and unfocused goes back.
+  `today`, `live`, `search`, `films`, `series`, `player`, `setup`, `settings`, `remote` with
+  `AppScreenParams` (strings, kept in the address). The app opens on `today` (Bugün, `/`); a path the
+  router does not know, an old link included, opens Bugün too. Tabs: Bugün, Kanallar, Filmler,
+  Diziler; a screen with no tab of its own (Ayarlar, the remote) keeps the tab it was opened from
+  marked. `player` and `setup` get no shell frame. The header is the wordmark and a 48 x 48 Ayarlar
+  button; Ayarlar draws its own top (Geri and the title) instead. `setup` takes `adim` (`baglanti` |
+  `televizyon`) to open on one step from settings.
+- **Bugün** (`TodayScreen`): the place of the day's events (`[data-slot="today-events"]`; no events
+  are drawn yet, it holds only the "Kumanda" row that opens the remote) and the first four favourite
+  channels.
+- **The remote is two routes** for now: `/kumanda` (RemoteScreen: favourites, recent, groups),
+  opened from the "Kumanda" row in Bugün's events place, and `/ara?q=` (SearchScreen: results). The
+  shell draws their common top (`RemoteTop`: plate on the band, search field) and the transport keys
+  itself and keeps them mounted across both, so the field keeps its focus (an iPhone its keyboard).
+  Focusing the field pushes `/ara`, typing replaces `q`, leaving it empty and unfocused goes back up
+  to `/kumanda`. DESIGN 6.14 turns it into a layer over the tabs (the Kumanda layer).
 - **Sending to the television, one function for every screen**: `openOnTv(target, { device?, quiet? })`
   with `target` = `{ channel, variantId?, remember? }` | `{ movie, position? }` |
   `{ episode, series: { id, name }, season, position? }` | `{ item: PlayItem }`. It posts `/api/play`
@@ -331,8 +337,10 @@ Single instances and hooks: `session`, `player`, `nav`, `video` (the page's
   kept in step with `favorites` events from other screens). There is no reorder endpoint.
 - **State**: `useOffline()` (true after 2.5 s without the event stream), `retryConnection()`,
   `toast(text, { lamp? })` (the shell draws the one toast on every screen, player and setup
-  included). When this device loses its stream to another screen the shell toasts "Yayın
-  televizyona geçti" except on the player screen, which shows that state itself.
+  included: `ToastHost place` puts it 10 above the tab bar, above the remote's transport keys, above
+  the player's keys, or 12 above the home area on setup). When this device loses its stream to
+  another screen the shell toasts "Yayın televizyona geçti" except on the player screen, which
+  shows that state itself.
 - **Copy**: `words` (phone sentences more than one screen says: `placeOf(device)` "televizyonda" /
   "Salon TV ekranında", the plate's lines, `takeHere(kind)` "Telefona al" / "Bilgisayara al",
   `searchHint`, `noResults`), `itemTitle(item)` ("BeIN Spor 1 RAW").
@@ -340,10 +348,11 @@ Single instances and hooks: `session`, `player`, `nav`, `video` (the page's
   plays on this device only. The shell reports its state on every change and at every `hello`.
 - **Shell geometry**: `--status` and `--home` are the safe areas in a browser tab; started from the
   Home Screen (`display-mode: standalone`) they are 54 px and 34 px or the safe area, which keeps
-  DESIGN 6.14's positions valid as written: wordmark at 60, plate at 104, band at 124, search at
-  368, transport at 676, tab bar 82 high. Fixed layers: sticky search field, transport and tab bar
-  (z 10), the status-area cover (20), the toast (30), a sheet (40). List screens put their rows in a
-  container with padding `0 12px 0 28px` (text at x 28, buttons 12 from the edge).
+  DESIGN 6.14's positions valid as written on a 390 x 844 iPhone: header 54 + 52, tab bar 64 tabs
+  on the home area (`--tabs: 64px`, top 746), toast 10 above it. Fixed layers: sticky search field
+  and transport (z 10), tab bar (11), the status-area cover (20), the toast (35), a sheet (40). Over
+  480 wide the column, the tab bar and the toast are 480 wide and centred. List screens put their
+  rows in a container with padding `0 12px 0 28px` (text at x 28, buttons 12 from the edge).
 - **Home screen install**: icons in `core/icons/` (source `icon.html`, rendered with the bundled
   font); the Apple tags and icons are static in `index.html` (the build rewrites them to hashed
   assets), the manifest is made at start by `core/install.ts`.

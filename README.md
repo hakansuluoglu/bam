@@ -85,7 +85,7 @@ npm run demo
 Then open http://localhost:8790 for the phone and desktop page, and
 http://localhost:8790/tv?shell=test for the television page. `shell=test` makes the page count as
 the television, as it does when LG's app opens it, so it is the screen that the phone's remote
-(Kumanda) and `POST /api/play` with `"device":"tv"` control. Plain `/tv` in a desktop browser counts
+(Kumanda, opened from Bugün) and `POST /api/play` with `"device":"tv"` control. Plain `/tv` in a desktop browser counts
 as a computer ("Bilgisayar"): a play request for the television then plays nothing and answers that
 it will start when the Bam app opens.
 
@@ -302,7 +302,8 @@ A few words you will meet in the code and the docs:
 | Word | Meaning |
 |---|---|
 | Canlı, Filmler, Diziler, Ara, Ayarlar | Live, Films, Series, Search, Settings |
-| Kumanda | Remote (the phone's main tab) |
+| Bugün, Kanallar | Today (the page the phone opens on), Channels (the phone's tabs with Filmler and Diziler) |
+| Kumanda | Remote (on the phone, opened from Bugün) |
 | Tamam, Geri | OK, Back (remote keys) |
 | kurulum | setup |
 | sürüm | version (of a channel) |

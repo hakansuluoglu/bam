@@ -1,4 +1,4 @@
-// The transport keys of the Kumanda tab (DESIGN.md 6.14), under the thumb: the channel pair at the
+// The transport keys of the remote (DESIGN.md 6.14), under the thumb: the channel pair at the
 // left, Durdur in the middle, and at the right the pair the server can really do for a film
 // (Duraklat / Sürdür) and for everything (Yenile). The television's volume cannot be changed from
 // here, so there are no volume keys. A key that does not apply to what is on air is at .4 and inert;
@@ -27,7 +27,7 @@ export function Transport() {
   const paused = film && onAir!.status === 'paused'
   const send = (action: ControlAction) => () => {
     controlOnAir(onAir, action)
-    // A film resumed on this device brings its picture back as well: under the Kumanda it would be sound only.
+    // A film resumed on this device brings its picture back as well: under the remote it would be sound only.
     if (onAir && onAir.here && action === 'resume') nav.go('player')
   }
   return (

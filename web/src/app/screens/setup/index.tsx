@@ -61,7 +61,7 @@ export function SetupScreen({ params }: AppScreenProps<'setup'>) {
   if (!status) return null
 
   const toChannels = () => {
-    nav.replace('home')
+    nav.replace('live')
     // A wide desktop window belongs on the television stage; the status check sends it there.
     void reloadStatus()
   }

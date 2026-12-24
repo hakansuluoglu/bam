@@ -1125,7 +1125,7 @@ export function createPlayer(deps: PlayerDeps): TvPlayer {
         if (snapshot.state === 'buffering') set({ state: 'playing' })
         if (p.retries && now - p.firstFrameAt >= STABLE_MS) p.retries = 0
       }
-      // Two seconds without the picture moving: the banner says "Tampon doluyor" instead of pretending.
+      // Two seconds without the picture moving: the banner says "Buffer doluyor" instead of pretending.
       if (stillTicks >= 2 && snapshot.state === 'playing') set({ state: 'buffering' })
     }
     lastProgressTime = t

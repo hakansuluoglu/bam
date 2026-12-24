@@ -1,7 +1,7 @@
 // Ayarlar (/ayarlar): the household's settings and the facts behind them. The playlist link is
 // never shown, only the server's description of it; replacing it and installing the television
 // happen on the setup page, which owns those fields. Rows follow the phone kit (DESIGN.md 6.14):
-// 60 high, a 1 px bant rule, a label over its value at the left, the action at the right.
+// at least 64 high, a 1 px bant rule, a label over its value at the left, the action at the right.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { accountStatusText, dayDate, daysUntil, sourceText, whenText } from '../../../shared/source'
 import { saveServerSettings } from '../../../shared/settings'
@@ -75,29 +75,24 @@ function Cushion({ saved }: { saved: number }) {
       )
     }, 600)
   }
+  // A bant band (DESIGN.md 9): the value at the right of its label, the two actions, then what it trades.
   return (
-    <div className="settings-row">
-      <div className="settings-row-line">
-        <div className="settings-fact">
-          <span className="settings-label">{text.cushion}</span>
-          <span className="settings-value" aria-live="polite">
-            {text.cushionValue(value)}
-          </span>
-        </div>
-        <div className="settings-act settings-pair">
-          <button type="button" className="settings-key" aria-label={text.less} disabled={value <= 0} onClick={() => change(false)}>
-            <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
-              <path d="M5 11h12" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-            </svg>
-          </button>
-          <button type="button" className="settings-key" aria-label={text.more} disabled={value >= 30} onClick={() => change(true)}>
-            <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
-              <path d="M5 11h12M11 5v12" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-            </svg>
-          </button>
-        </div>
+    <div className="settings-buffer">
+      <div className="settings-buffer-line">
+        <span className="settings-buffer-label">{text.cushion}</span>
+        <span className="settings-buffer-value" aria-live="polite">
+          {text.cushionValue(value)}
+        </span>
       </div>
-      <p className="settings-sentence">{text.cushionSentence(value)}</p>
+      <div className="settings-buffer-acts">
+        <Button kind="line" disabled={value <= 0} onClick={() => change(false)}>
+          {text.less}
+        </Button>
+        <Button kind="line" disabled={value >= 30} onClick={() => change(true)}>
+          {text.more}
+        </Button>
+      </div>
+      <p className="settings-buffer-sentence">{text.cushionSentence(value)}</p>
     </div>
   )
 }
@@ -483,21 +478,23 @@ export function SettingsScreen(_props: AppScreenProps<'settings'>) {
     }
   }, [])
   if (!status) return null
+  // A screen pushed over the tabs: "Geri" at the top, the title, and the live settings first.
   return (
     <div className="settings">
-      <div className="settings-head">
-        <button type="button" className="settings-back" aria-label={text.back} onClick={() => nav.back()}>
+      <header className="settings-top">
+        <button type="button" className="settings-back" onClick={() => nav.back()}>
           <ChevronLeftGlyph />
+          {text.back}
         </button>
-        <h1 className="settings-title">{text.title}</h1>
-      </div>
-      <ListSection />
-      <AccountSection />
+      </header>
+      <h1 className="settings-title">{text.title}</h1>
       <section className="settings-section" aria-labelledby="settings-live">
         <ListHead id="settings-live">{text.live}</ListHead>
         <Cushion saved={status.settings.cushionSeconds} />
         <HiddenGroups saved={status.settings.showHidden} />
       </section>
+      <ListSection />
+      <AccountSection />
       <TvSection />
       <DevicesSection rename={rename} />
       <NameSection onSaved={setRename} />

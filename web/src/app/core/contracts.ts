@@ -3,14 +3,14 @@
 // (app-player). A screen imports from '../../core' and never from another screen.
 import type { PlayerApi } from '../../shared/player'
 
-export type AppScreen = 'home' | 'live' | 'search' | 'films' | 'series' | 'player' | 'setup' | 'settings'
+export type AppScreen = 'today' | 'live' | 'search' | 'films' | 'series' | 'player' | 'setup' | 'settings' | 'remote'
 
-/** The four tabs of the phone layout, in their order: Kumanda, Kanallar, Filmler, Diziler. */
-export type AppTab = 'home' | 'live' | 'films' | 'series'
+/** The four tabs of the phone layout, in their order: Bugün, Kanallar, Filmler, Diziler. */
+export type AppTab = 'today' | 'live' | 'films' | 'series'
 
 /** What each screen can be opened with. Params travel in the page address, so a reload keeps them. */
 export interface AppScreenParams {
-  home: Record<string, never>
+  today: Record<string, never>
   live: { group?: string }
   search: { q?: string }
   films: { group?: string; film?: string }
@@ -19,6 +19,8 @@ export interface AppScreenParams {
   /** `adim`: the step Ayarlar opens (replace the link, the television). */
   setup: { adim?: 'baglanti' | 'televizyon' }
   settings: { section?: string }
+  /** The remote (plate, search field, transport keys) until it becomes a layer over the tabs. */
+  remote: Record<string, never>
 }
 
 export interface AppRoute<N extends AppScreen = AppScreen> {
@@ -32,7 +34,7 @@ export interface AppNavigation {
   go<N extends AppScreen>(name: N, params?: AppScreenParams[N]): void
   /** Opens a screen in place of the current one (no history entry): tab switches, redirects. */
   replace<N extends AppScreen>(name: N, params?: AppScreenParams[N]): void
-  /** One step back in history; to Kumanda when there is none. */
+  /** One step back in history; to Bugün when there is none. */
   back(): void
   /**
    * To the screen above this one (a group's list from a channel list, the films from a film): back

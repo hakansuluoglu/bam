@@ -1,4 +1,4 @@
-/* Kanallar. Lists sit where the Kumanda tab's results sit: text at x 28, buttons 12 from the edge. */
+/* Kanallar. Text at x 28, buttons 12 from the edge, as on the other list screens. */
 .live { padding: 0 12px 0 28px; }
 .live--root { padding-top: 10px; }
 .live-head { display: flex; align-items: center; height: 56px; margin: 8px 0 4px -20px; }

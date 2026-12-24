@@ -2,7 +2,7 @@
 export { Button, TvButton, OnTv, Lamp, type ButtonProps } from './Button'
 export { ChannelMark } from './ChannelMark'
 export { SearchField, type SearchFieldProps } from './SearchField'
-export { ToastHost } from './Toast'
+export { ToastHost, type ToastPlace } from './Toast'
 export { ChannelRow, MovieRow, SeriesRow, GroupRow, GroupList, ListHead, ListNote, VersionFacts, type ChannelRowProps, type GroupListProps } from './Rows'
 export { Sheet, type SheetProps } from './Sheet'
 export { RemotePlate, BandSentence } from './RemotePlate'
@@ -12,6 +12,6 @@ export { useFitStep } from './fit'
 export { takerName } from './onAirWords'
 export {
   SearchGlyph, ClearGlyph, PrevGlyph, NextGlyph, StopGlyph, PauseGlyph, PlayGlyph, ReloadGlyph, ChevronDownGlyph, ChevronRightGlyph,
-  ChevronLeftGlyph, StarGlyph,
+  ChevronLeftGlyph, StarGlyph, TodayGlyph, ChannelsGlyph, FilmsGlyph, SeriesGlyph, SlidersGlyph,
 } from './glyphs'
 export { toast } from '../core/toast'

@@ -83,7 +83,7 @@ function Name({ text, label }: { text: string; label?: string }) {
   )
 }
 
-/** Eight bars, one per second of picture buffered ahead (DESIGN.md 6.7), and "6 sn tampon". */
+/** Eight bars, one per second of picture buffered ahead (DESIGN.md 6.7), and "6 sn buffer". */
 function BufferMeter() {
   const { bufferSeconds } = usePlayerProgress()
   const lit = Math.max(0, Math.min(8, Math.floor(bufferSeconds)))
@@ -668,10 +668,10 @@ function Taken({ snap }: { snap: PlayerSnapshot }) {
         kind="line"
         onClick={() => {
           player.stop()
-          nav.up('home')
+          nav.up('today')
         }}
       >
-        Kumandaya dön
+        Küçült
       </Button>
     </Decision>
   )
@@ -704,7 +704,7 @@ export function PlayerScreen(_props: AppScreenProps<'player'>) {
   useBodyClass('player-on', watching)
   useBodyClass('player-on--full', watching && layout === 'full')
   // A film left on the way out is paused (its place is kept); a channel keeps its sound, and the
-  // Kumanda plate says it is on here, with Durdur.
+  // remote's plate says it is on here, with Durdur.
   useEffect(
     () => () => {
       const now = player.getSnapshot()
@@ -715,8 +715,8 @@ export function PlayerScreen(_props: AppScreenProps<'player'>) {
   if (!item) {
     return (
       <Decision state="empty" item={null} title={words.nothingOnAir}>
-        <Button kind="line" onClick={() => nav.up('home')}>
-          Kumandaya dön
+        <Button kind="line" onClick={() => nav.up('today')}>
+          Bugün'e dön
         </Button>
       </Decision>
     )

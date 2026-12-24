@@ -223,7 +223,7 @@ function Plate({ onAir }: { onAir: OnAir }) {
   )
 }
 
-/** The top of the Kumanda tab: the plate when something is on air, else the band's sentence. */
+/** The top of the remote: the plate when something is on air, else the band's sentence. */
 export function RemotePlate() {
   const onAir = useOnAir()
   const offline = useOffline()

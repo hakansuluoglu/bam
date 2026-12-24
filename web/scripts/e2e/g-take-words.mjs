@@ -1,7 +1,7 @@
 // Gate "take-words": what the television says when its channel goes to another screen, and when it
 // says nothing.
-//   1. A phone that plays the very channel the television plays presses Durdur on Kumanda (the plate
-//      aims at the television): the television stops and says nothing. Only a stop marked as a take
+//   1. A phone that plays the very channel the television plays presses Durdur on the remote (the
+//      plate aims at the television): the television stops and says nothing. Only a stop marked as a take
 //      (docs/api.md, POST /api/control "take") is news.
 //   2. An idle phone presses "Telefona al": the phone plays it, the television stops and says
 //      "Yayın telefona alındı".
@@ -11,7 +11,7 @@
 //
 //   node scripts/e2e/g-take-words.mjs --url http://localhost:8880
 import { api, deviceId, expect, launch, openTv, press, run, waitFor } from './lib.mjs'
-import { idleRelay, noConsoleErrors, openPhonePlayer, otherChannel } from './gate-lib.mjs'
+import { idleRelay, noConsoleErrors, openPhonePlayer, otherChannel, toRemote } from './gate-lib.mjs'
 import { playerState, playOn, until } from './tv-player-lib.mjs'
 
 const toastNow = (page) => page.evaluate(() => {
@@ -37,13 +37,9 @@ const stateOf = async (base, id) => {
   return d && d.state ? { status: d.state.status, item: d.state.item ? String(d.state.item.id) : null } : { status: 'none', item: null }
 }
 
-/** Back to Kumanda from wherever the phone is: the player is a page of its own, the back gesture leaves it and the play goes on. */
+/** To the remote from wherever the phone is: the player is a page of its own, the back gesture leaves it and the play goes on. */
 async function toKumanda(phone) {
-  for (let i = 0; i < 3 && !(await phone.page.locator('.app-tab').count()); i++) {
-    await phone.page.goBack()
-    await phone.page.locator('.app-tab').first().waitFor({ timeout: 3000 }).catch(() => {})
-  }
-  await phone.page.locator('.app-tab', { hasText: 'Kumanda' }).first().click()
+  await toRemote(phone.page)
   await phone.page.waitForSelector('.ui-plate .ui-where', { timeout: 20000 })
 }
 

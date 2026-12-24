@@ -1,6 +1,6 @@
 // Gate "phone-words": sentences about the phone and tablet page.
 //   1. An iPad is a desktop to the server but calls itself "iPad" everywhere: with a film on the
-//      television that this device cannot open (MKV), its Kumanda plate says "Bu film iPad'de
+//      television that this device cannot open (MKV), its remote's plate says "Bu film iPad'de
 //      açılmıyor; …", a computer "bilgisayarda" and a phone "telefonda".
 //   2. The setup page's last step: on a server that cannot install on the television (GET /api/tv
 //      toolsAvailable false, nothing installed) the next step is the channels, not "Televizyona kur",
@@ -14,14 +14,14 @@
 // reports the film as playing: nothing plays and no stream is touched. In 3 the television page plays
 // the channel; the iPad is a record registered through the API the way an iPad's page registers.
 import { api, deviceId, expect, guardPictures, launch, openPhone, openTv, run, waitFor, watchPage } from './lib.mjs'
-import { idleRelay, noConsoleErrors, otherChannel } from './gate-lib.mjs'
+import { idleRelay, noConsoleErrors, otherChannel, toRemote } from './gate-lib.mjs'
 import { playerState, until } from './tv-player-lib.mjs'
 
 const IPAD = 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
 
-/** The Kumanda plate's rule line on a page of that kind. An iPad has a touch screen with several touch points. */
+/** The remote plate's rule line on a page of that kind. An iPad has a touch screen with several touch points. */
 async function ruleOn(browser, base, { name, agent, viewport, touch }) {
   const context = await browser.newContext({ viewport, userAgent: agent, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 })
   if (touch) await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'maxTouchPoints', { configurable: true, get: () => 5 }))
@@ -29,6 +29,7 @@ async function ruleOn(browser, base, { name, agent, viewport, touch }) {
   const page = await context.newPage()
   watchPage(page, name)
   await page.goto(`${base}/`)
+  await toRemote(page)
   // The plate names the film's rule once the television's report has reached the page; another
   // line by then is read as it is, for the check to name it.
   await page.waitForFunction(() => {

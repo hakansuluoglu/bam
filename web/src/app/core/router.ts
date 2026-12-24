@@ -4,7 +4,7 @@
 import type { AppNavigation, AppRoute, AppScreen, AppScreenParams } from './contracts'
 
 export const PATHS: Record<AppScreen, string> = {
-  home: '/',
+  today: '/',
   live: '/kanallar',
   search: '/ara',
   films: '/filmler',
@@ -12,11 +12,13 @@ export const PATHS: Record<AppScreen, string> = {
   player: '/izle',
   setup: '/kurulum',
   settings: '/ayarlar',
+  remote: '/kumanda',
 }
 
 function parse(): AppRoute {
   const path = location.pathname.replace(/\/+$/, '') || '/'
-  let name: AppScreen = 'home'
+  // Any other path (an old link, a typo) opens Bugün, the app's first page.
+  let name: AppScreen = 'today'
   for (const key of Object.keys(PATHS) as AppScreen[]) if (PATHS[key] === path) name = key
   const params: Record<string, string> = {}
   new URLSearchParams(location.search).forEach((value, key) => {
@@ -67,7 +69,7 @@ export function createAppRouter(): AppRouter {
     },
     back() {
       if (depth > 0) history.back()
-      else router.replace('home')
+      else router.replace('today')
     },
     up(name, params) {
       const target = address(name, params)

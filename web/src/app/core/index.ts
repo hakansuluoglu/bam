@@ -49,7 +49,7 @@ export function usePlayerProgress(): PlayerProgress {
   return useProgressOf(player)
 }
 
-/** What is on air in the house and on which screen, or null: the plate of the Kumanda tab. */
+/** What is on air in the house and on which screen, or null: what the Kumanda plate shows. */
 export function useOnAir(): OnAir | null {
   return useOnAirOf(session)
 }

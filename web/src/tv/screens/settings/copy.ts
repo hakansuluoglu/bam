@@ -48,7 +48,7 @@ export const settingsCopy = {
     details: 'Ayrıntılar',
   },
 
-  cushion: 'Tampon',
+  cushion: 'Buffer',
   seconds: (n: number) => `${n} sn`,
   cushionExplain: ['Canlı yayın bu kadar saniye geriden başlar.', 'Artırırsan takılma azalır, gecikme artar.'],
   cushionSub: 'Evdeki bütün ekranlarda geçerli',

@@ -1,4 +1,4 @@
-// Behaviour script: the phone is the remote. Search "trt 1" on the Kumanda tab, tap "TV'de aç" on
+// Behaviour script: the phone is the remote. Search "trt 1" on the remote (Bugün's "Kumanda"), tap "TV'de aç" on
 // the first result, and check that the server received the command for the television, that the
 // television plays it, and that the phone's plate shows it. Then the television goes away and the
 // same tap must say honestly that the command waits for it. Last, a version named in the search
@@ -13,6 +13,7 @@
 //
 // Exit code 0 when it passes, 1 when it fails.
 import { api, deviceId, expect, launch, openPhone, openTv, run, waitFor } from './lib.mjs'
+import { toRemote } from './gate-lib.mjs'
 
 run('phone sends a search result to the television', async ({ base }) => {
   const browser = await launch()
@@ -36,7 +37,8 @@ run('phone sends a search result to the television', async ({ base }) => {
     }
   })
 
-  // Search: the field is on the Kumanda tab; focusing it opens /ara, typing fills the results.
+  // Search: the field is on the remote; focusing it opens /ara, typing fills the results.
+  await toRemote(page)
   await page.click('.ui-search-input')
   await page.keyboard.type('trt 1', { delay: 40 })
   // Results follow every keystroke: wait for the answer to the whole text before reading them.

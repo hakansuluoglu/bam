@@ -1,6 +1,6 @@
-// The top of the Kumanda tab, shared by its two routes: the plate, then the search field. The shell
-// keeps this one element mounted while the address moves between `/` and `/ara`, so the field keeps
-// its focus (and an iPhone its keyboard): focusing the field opens search, typing replaces the
+// The top of the remote, shared by its two routes: the plate, then the search field. The shell
+// keeps this one element mounted while the address moves between `/kumanda` and `/ara`, so the field
+// keeps its focus (and an iPhone its keyboard): focusing the field opens search, typing replaces the
 // address, leaving it empty and unfocused returns to the live list.
 import { useEffect, useRef, useState } from 'react'
 import { nav, useRoute } from '../core'
@@ -35,7 +35,7 @@ export function RemoteTop() {
       const current = nav.current()
       if (current.name !== 'search' || (current.params as { q?: string }).q) return
       if (input.current && document.activeElement === input.current) return
-      nav.back()
+      nav.up('remote')
     }, 200)
   }
   const onClear = () => {

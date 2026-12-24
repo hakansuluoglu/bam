@@ -1,14 +1,15 @@
-// The Kumanda tab's live list, under the plate and the search field that the shell draws: the
+// The remote's live list (/kumanda), under the plate and the search field that the shell draws: the
 // household's favourites, what was watched last, then the groups (countries behind "Yurt dışı").
+// It is opened from Bugün until the remote becomes a layer over the tabs.
 import { useEffect } from 'react'
 import { api, itemKey, nav, useLoad, useOnAir, useServerEvent, type AppScreenProps } from '../../core'
 import { ChannelRow, GroupList, ListHead, ListNote } from '../../ui'
-import './home.css'
+import './remote.css'
 
-/** How many recently watched channels the Kumanda tab shows; the rest are one tap away. */
+/** How many recently watched channels the remote shows; the rest are one tap away. */
 const RECENT_SHOWN = 5
 
-export function HomeScreen(_props: AppScreenProps<'home'>) {
+export function RemoteScreen(_props: AppScreenProps<'remote'>) {
   const home = useLoad(() => api.home(), [])
   const groups = useLoad(() => api.groups('live'), [])
   useServerEvent('catalog', () => {
@@ -33,7 +34,7 @@ export function HomeScreen(_props: AppScreenProps<'home'>) {
   const open = (group: string) => nav.go('live', { group })
 
   return (
-    <div className="home">
+    <div className="remote">
       <ListHead>Favoriler</ListHead>
       {data ? (
         data.favoriteChannels.length ? (
@@ -53,7 +54,7 @@ export function HomeScreen(_props: AppScreenProps<'home'>) {
               <ChannelRow key={channel.id} channel={channel} groupId="recent" />
             ))}
             {recent.length > RECENT_SHOWN ? (
-              <button type="button" className="home-more" onClick={() => open('recent')}>
+              <button type="button" className="remote-more" onClick={() => open('recent')}>
                 Hepsini göster ({recent.length})
               </button>
             ) : null}

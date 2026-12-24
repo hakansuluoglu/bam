@@ -160,7 +160,7 @@ async function checkSize(browser, base, kind) {
   const taken = await waitFor(() => playerState(page), (s) => !!s && s.state === 'taken', { timeout: 15000, every: 100, what: 'the taken state' })
   console.log(`  ..  the taken state showed ${Date.now() - askedAt} ms after the television was asked`)
   expect(/Yayın televizyona geçti|başka ekranda açıldı/.test(taken.text), `the player says calmly where the stream went ("${taken.text.slice(0, 80)}")`)
-  expect(/Burada devam et/.test(taken.text) && /Kumandaya dön/.test(taken.text), 'it offers "Burada devam et" and "Kumandaya dön"')
+  expect(/Burada devam et/.test(taken.text) && /Küçült/.test(taken.text), 'it offers "Burada devam et" and "Küçült"')
   const element = await page.evaluate(() => {
     const v = document.getElementById('video')
     return { src: v.getAttribute('src'), networkState: v.networkState, display: getComputedStyle(v).display }

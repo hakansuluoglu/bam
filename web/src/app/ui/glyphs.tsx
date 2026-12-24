@@ -97,6 +97,94 @@ export function ChevronLeftGlyph({ size = 22, className }: GlyphProps) {
   )
 }
 
+// The tab glyphs (28): an outline when the tab is closed, filled when it is open, so the open tab is
+// told by its shape and not by colour alone (DESIGN.md 6.14).
+const LINE = { stroke: 'currentColor', strokeWidth: 2.4, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
+
+type TabGlyphProps = { on: boolean }
+
+/** Bugün: a calendar page with today's square. */
+export function TodayGlyph({ on }: TabGlyphProps) {
+  return (
+    <svg width={28} height={28} viewBox="0 0 28 28" aria-hidden="true">
+      {on ? (
+        <path
+          fill="currentColor"
+          fillRule="evenodd"
+          d="M6 6.5h16a2 2 0 0 1 2 2V22a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8.5a2 2 0 0 1 2-2zM8 14.5v5.5h5.5v-5.5z"
+        />
+      ) : (
+        <>
+          <rect x="4.2" y="6.7" width="19.6" height="17.1" rx="1.8" fill="none" {...LINE} />
+          <path d="M4.5 11.6h19" {...LINE} />
+          <rect x="8" y="14.5" width="5.5" height="5.5" rx=".8" fill="currentColor" />
+        </>
+      )}
+      <path d="M9.5 3.5v4.5M18.5 3.5v4.5" {...LINE} />
+    </svg>
+  )
+}
+
+/** Kanallar: a television set. */
+export function ChannelsGlyph({ on }: TabGlyphProps) {
+  return (
+    <svg width={28} height={28} viewBox="0 0 28 28" aria-hidden="true">
+      {on ? (
+        <rect x="2.5" y="8.5" width="23" height="16" rx="2" fill="currentColor" />
+      ) : (
+        <rect x="3.7" y="9.7" width="20.6" height="13.6" rx="1.6" fill="none" {...LINE} />
+      )}
+      <path d="M9 3.5l5 5 5-5" fill="none" {...LINE} />
+    </svg>
+  )
+}
+
+/** Filmler: a strip of film. */
+export function FilmsGlyph({ on }: TabGlyphProps) {
+  return (
+    <svg width={28} height={28} viewBox="0 0 28 28" aria-hidden="true">
+      {on ? (
+        <path
+          fill="currentColor"
+          fillRule="evenodd"
+          d="M5.5 3h17A1.5 1.5 0 0 1 24 4.5v19a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 4 23.5v-19A1.5 1.5 0 0 1 5.5 3zM6.4 6v3h2.4V6zm0 6.5v3h2.4v-3zm0 6.5v3h2.4v-3zM19.2 6v3h2.4V6zm0 6.5v3h2.4v-3zm0 6.5v3h2.4v-3z"
+        />
+      ) : (
+        <>
+          <rect x="5.2" y="4.2" width="17.6" height="19.6" rx="1.4" fill="none" {...LINE} />
+          <path d="M10.4 4.5v19M17.6 4.5v19M5.5 10h4.6M5.5 18h4.6M17.9 10h4.6M17.9 18h4.6" stroke="currentColor" strokeWidth="2" />
+        </>
+      )}
+    </svg>
+  )
+}
+
+/** Diziler: one screen in front of the next. */
+export function SeriesGlyph({ on }: TabGlyphProps) {
+  return (
+    <svg width={28} height={28} viewBox="0 0 28 28" aria-hidden="true">
+      {on ? (
+        <rect x="2.5" y="10" width="19" height="15" rx="1.8" fill="currentColor" />
+      ) : (
+        <rect x="3.7" y="11.2" width="16.6" height="12.6" rx="1.4" fill="none" {...LINE} />
+      )}
+      <path d="M8 6.2h14.3a1.5 1.5 0 0 1 1.5 1.5v10.6" fill="none" {...LINE} />
+    </svg>
+  )
+}
+
+/** Ayarlar, at the end of the header: three sliders (24). */
+export function SlidersGlyph() {
+  return (
+    <svg width={24} height={24} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3.5 6.5h17M3.5 12h17M3.5 17.5h17" {...LINE} />
+      <circle cx="8.5" cy="6.5" r="3" fill="currentColor" />
+      <circle cx="15.5" cy="12" r="3" fill="currentColor" />
+      <circle cx="10" cy="17.5" r="3" fill="currentColor" />
+    </svg>
+  )
+}
+
 /** Favourite: filled when on, drawn as an outline when off (never colour alone). */
 export function StarGlyph({ size = 20, on, className }: GlyphProps & { on: boolean }) {
   return (

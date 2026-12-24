@@ -1,5 +1,5 @@
-/* The phone and desktop kit (DESIGN.md 6.11 to 6.14). Sizes are the phone scale of section 3 on the
-   393 x 852 frame; the column is at most 480 wide, so nothing here needs another width. */
+/* The phone and desktop kit (DESIGN.md 6.11 to 6.14). Sizes are the phone scale of section 3 on a
+   390 x 844 iPhone; the column is at most 480 wide, so nothing here needs another width. */
 
 /* --- buttons (6.11) ------------------------------------------------------------------------- */
 .ui-btn {
@@ -152,18 +152,20 @@
 .ui-search-input:focus-visible { outline: 0; }
 .ui-search-clear { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; color: var(--sis); }
 
-/* --- list rows (6.14) ------------------------------------------------------------------------ */
-.ui-head { margin: 24px 0 2px; font-size: 15px; line-height: 22px; font-weight: 800; color: var(--fildisi); }
+/* --- list rows (6.14): at least 64 high ------------------------------------------------------- */
+/* A section head (19 / 24, 800): 22 above, 8 below. */
+.ui-head { margin: 22px 0 8px; font-size: 19px; line-height: 24px; font-weight: 800; color: var(--fildisi); }
 .ui-note { padding: 14px 0; font-size: 15px; line-height: 22px; font-weight: 500; color: var(--sis); }
 
 .ui-row { border-bottom: 1px solid var(--bant); }
 .ui-row:last-child { border-bottom: 0; }
-.ui-row-line { display: flex; align-items: center; min-height: 60px; }
-.ui-row-main { display: flex; flex-direction: column; justify-content: center; flex: 1 1 auto; min-width: 0; min-height: 60px; padding-right: 8px; text-align: left; }
+.ui-row-line { display: flex; align-items: center; min-height: 64px; }
+.ui-row-main { display: flex; flex-direction: column; justify-content: center; flex: 1 1 auto; min-width: 0; min-height: 64px; padding: 8px 8px 8px 0; text-align: left; }
 .ui-row-name { display: block; font-size: 18px; line-height: 23px; font-weight: 700; color: var(--fildisi); white-space: nowrap; overflow: hidden; }
 .ui-row-name--1, .ui-row-name--2 { font-stretch: condensed; }
 .ui-row-name--2 { text-overflow: ellipsis; }
-.ui-row-sub { display: block; font-size: 14px; line-height: 19px; font-weight: 500; color: var(--sis); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The sub-line wraps to a second line rather than being cut. */
+.ui-row-sub { display: block; font-size: 15px; line-height: 20px; font-weight: 500; color: var(--sis); }
 .ui-row-main:focus-visible, .ui-ver-main:focus-visible, .ui-group:focus-visible, .ui-pick:focus-visible, .ui-fav:focus-visible { outline-offset: -3px; }
 .ui-row-more { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin-right: 6px; color: var(--sis); }
 .ui-row-chev { transition: transform 140ms var(--ease-out); }
@@ -183,8 +185,8 @@
 .ui-ver { display: flex; align-items: center; min-height: 60px; padding-right: 8px; border-bottom: 1px solid var(--kadran); }
 .ui-ver-main { display: flex; flex-direction: column; justify-content: center; flex: 1 1 auto; min-width: 0; min-height: 60px; padding-right: 8px; text-align: left; }
 .ui-ver-label { font-size: 16px; line-height: 21px; font-weight: 700; color: var(--fildisi); }
-.ui-ver-facts { display: block; font-size: 14px; line-height: 19px; font-weight: 500; color: var(--satir); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ui-ver-facts span { margin-right: 10px; }
+.ui-ver-facts { display: block; font-size: 15px; line-height: 20px; font-weight: 500; color: var(--satir); }
+.ui-ver-facts span { display: inline-block; margin-right: 10px; }
 .ui-ver-facts span:last-child { margin-right: 0; }
 .ui-fav { display: flex; align-items: center; width: 100%; height: 52px; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--fildisi); text-align: left; }
 .ui-fav svg { margin-right: 10px; flex: none; }
@@ -192,7 +194,7 @@
 /* Groups and countries: the way into a list. */
 .ui-group { display: flex; align-items: center; width: 100%; min-height: 56px; text-align: left; }
 .ui-group-name { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; font-size: 18px; line-height: 23px; font-weight: 600; color: var(--satir); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ui-group-count { flex: none; margin-left: 12px; font-size: 14px; line-height: 19px; font-weight: 500; color: var(--sis); }
+.ui-group-count { flex: none; margin-left: 12px; font-size: 15px; line-height: 20px; font-weight: 500; color: var(--sis); }
 .ui-group-go { flex: none; margin: 0 13px 0 8px; color: var(--sis); }
 
 /* --- transport keys (6.11, 6.14): top 676 on the 852 frame, above the tab bar -------------------- */
@@ -234,13 +236,20 @@
 .ui-key:disabled:active .ui-key-face { transform: none; }
 .ui-key:focus-visible { outline-offset: 0; }
 
-/* --- toast (6.13): left 12, right 12, top 58, 48 high ------------------------------------------- */
-.ui-toast-wrap { position: fixed; left: 50%; top: calc(var(--status) + 4px); z-index: 30; width: 100%; max-width: 480px; padding: 0 12px; transform: translateX(-50%); pointer-events: none; }
+/* --- toast (6.13): left 12, right 12, 10 above the tab bar, at least 48 high, up to two lines ------ */
+.ui-toast-wrap { position: fixed; left: 0; right: 0; bottom: calc(var(--tabs) + var(--home) + 10px); z-index: 35; padding: 0 12px; pointer-events: none; }
+@media (min-width: 481px) { .ui-toast-wrap { left: calc(50% - 240px); right: auto; width: 480px; } }
+/* On the remote page its transport keys (94 high) sit on the tab bar: the toast goes over them. */
+.ui-toast-wrap--remote { bottom: calc(var(--tabs) + var(--home) + 94px + 10px); }
+/* In the player, just above its keys. */
+.ui-toast-wrap--player { bottom: calc(var(--home) + 150px); }
+.ui-toast-wrap--bare { bottom: calc(var(--home) + 12px); }
 .ui-toast {
   display: flex;
   align-items: center;
-  height: 48px;
-  padding: 0 16px;
+  min-height: 48px;
+  padding: 13px 16px;
+  border: 1px solid var(--satir);
   border-radius: 4px;
   background: var(--bant);
   color: var(--fildisi);
@@ -252,7 +261,7 @@
   animation: ui-toast-in 160ms var(--ease-out) backwards;
 }
 .ui-toast--out { opacity: 0; }
-.ui-toast-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-toast-text { min-width: 0; }
 @keyframes ui-toast-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 
 /* --- sheet ----------------------------------------------------------------------------------- */

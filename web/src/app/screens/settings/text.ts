@@ -37,15 +37,15 @@ export const text = {
   plainListValue: 'Bu kaynak hesap bilgisi vermiyor',
 
   live: 'Canlı yayın',
-  cushion: 'Tampon',
+  cushion: 'Buffer',
   cushionValue: (n: number) => `${n} sn`,
-  less: 'Tamponu azalt',
-  more: 'Tamponu artır',
-  cushionSaved: (n: number) => `Tampon ${n} saniye oldu`,
+  less: "Buffer'ı azalt",
+  more: "Buffer'ı artır",
+  cushionSaved: (n: number) => `Buffer ${n} saniye oldu`,
   cushionSentence: (n: number) =>
     n === 0
       ? 'Canlı yayın en yeni görüntüden başlar: gecikme olmaz, ama dalgalı kanallarda takılabilir. Bir sonraki açılışta geçerli olur.'
-      : `Canlı yayın en yeni görüntünün ${n} saniye gerisinden başlar. Uzun tampon takılmayı azaltır ama yayını geciktirir. Bir sonraki açılışta geçerli olur.`,
+      : `Canlı yayın en yeni görüntünün ${n} saniye gerisinden başlar. Uzun buffer takılmayı azaltır ama yayını geciktirir. Bir sonraki açılışta geçerli olur.`,
   hidden: 'Yetişkin grupları',
   hiddenOn: 'Gösteriliyor, listenin sonunda',
   hiddenOff: 'Gizli',

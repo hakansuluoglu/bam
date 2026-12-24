@@ -20,7 +20,7 @@ thing playing in the house.
   --kadran:#102A30;     /* every opaque surface: page, switcher panel */
   --bant:#1B424A;       /* the line (band); inset surfaces: search field, transport keys, banner mark, toast */
   --fildisi:#F3EEDF;    /* the plate; text on the band; primary text (headline, banner, on-line labels) */
-  --murekkep:#0A1D21;   /* text on the plate; the mark block; solid buttons on the plate */
+  --murekkep:#0A1D21;   /* text on the plate; the mark block; solid buttons on the plate; the phone tab bar */
   --murekkep-2:#2F4346; /* secondary text on the plate (counters, version label, facts) */
   --satir:#D1D1C5;      /* text of list rows that are not on the line; body text on kadran */
   --sis:#AEC3C0;        /* secondary text on kadran only: hints, counts, clock, version figures */
@@ -48,9 +48,13 @@ Contrast (WCAG ratio):
 | murekkep-2 on fildisi | 9.0 |
 | kehribar on kadran | 8.2 |
 | kehribar on fildisi | 1.6 (never bare: always inside a murekkep socket) |
+| sis on murekkep (closed tab) | 9.4 |
+| fildisi on murekkep (open tab) | 15.0 |
 
 Rules:
 - `--fildisi` as a filled rectangle is the plate and nothing else. One per TV screen.
+- On the phone, the on-air strip is the plate (section 6.14): the one fildisi rectangle on a phone
+  screen. While the Kumanda layer is open, its plate takes the strip's place.
 - `--kehribar` is never a button, border, text or poster-frame colour.
 - Video, posters and logos are content. They take no token and are never tinted.
 - Precompute colours. No `color-mix()`, no alpha text colours for hierarchy.
@@ -146,22 +150,26 @@ Checked with a 30-character name of four words, "Galaksi Kovboy Filmleri Kuşağ
 design/final/tv-live.html): fits at step 4.
 Rows: 34 normal, then 34 condensed, then ellipsis.
 
-### Phone scale (393 wide)
+### Phone scale (390 wide)
 
 | Role | Value |
 |---|---|
 | Wordmark | 26 / 32, 900, expanded |
-| Plate name | 31 / 34, 800, semi-expanded, letter-spacing -0.012em |
-| Mark figure / stem | 44 / 44, 900, expanded / 14 / 15, 700, condensed |
-| Where line ("Salon televizyonunda açık") | 15 / 22, 700 |
+| Section head | 19 / 24, 800 |
+| Live band: competition / state | 15 / 20, 700 / 16 / 20, 800 |
+| Live band: side name / score | 21 / 28, 800 / 30 / 32, 900, expanded |
+| Time-led row: time / name / sub | 19 / 24, 800 / 18 / 24, 700 / 15 / 20, 500, sis |
+| Strip: side name / score / where | 16 / 22, 800 / 18 / 22, 900, expanded / 15 / 22, 700 |
+| Plate name (Kumanda layer) | 31 / 34, 800, semi-expanded, letter-spacing -0.012em |
+| Mark figure / stem | 42 / 44, 900, expanded / 15 / 16, 700, condensed |
+| Where line | 15 / 22, 700 |
 | Stream info on plate | 15 / 22, 600, murekkep-2 |
-| Rule sentence | 15 / 21, 500 |
-| Buttons on plate | 16, 700 |
+| Buttons | 15, 700 on kadran and bant. 16, 700 on the plate |
 | Search text | 18, 600 |
-| Result name / sub | 18 / 23, 700 / 14 / 19, 500, sis |
-| "TV'de aç", "TV'de açık" | 15, 700 |
-| Transport key label | 13 / 16, 600, satir |
-| Tab | 14 / 48, 600, sis. Selected: 800, fildisi |
+| Row name / sub | 18 / 23, 700 / 15 / 20, 500, sis |
+| Transport key label | 15 / 18, 600, satir, width 87.5 % |
+| Tab | 15 / 18, 600, sis. Open: 800, fildisi |
+| Floor | nothing on the phone under 15 |
 
 ### Desktop scale (setup page)
 
@@ -248,12 +256,12 @@ text in `--fildisi`, 38 / 800 (34 / 800 for film categories), on the band, no fi
 | State | Mark |
 |---|---|
 | Focused | the plate |
-| Selected, not focused (the group and version of the focused channel, the current nav item, the open tab) | bold fildisi text on the band, or a 4 px fildisi bar under a nav item / 3 px over a tab |
+| Selected, not focused (the group and version of the focused channel, the current nav item, the open tab) | bold fildisi text on the band, or a 4 px fildisi bar under a TV nav item; on the phone, the open tab's filled glyph and 800 fildisi label |
 | On air | the lamp: a `--kehribar` disc, always next to the channel name or the word "açık" |
 
 Lamp sizes: 16 px disc in the header chip and the group drum; on the plate a 30 px `--murekkep`
 socket with a 16 px disc centred in it, followed by "Açık" (26 / 700). Phone: 20 px socket with a
-10 px disc on the plate, 12 px disc in result rows.
+10 px disc on the plate and the strip, 12 px disc on bands and rows.
 
 ### 5.3 Pointer mode (Magic Remote, mouse)
 
@@ -312,8 +320,9 @@ Held arrow: after the third repeat event, steps happen every 90 ms with no trans
 - Edge scrims: one fixed gradient element per drum edge, height 110 (66 for the version drum),
   alpha 0 to .6 of kadran toward the edge (0 to .45 of bant inside the versions block). Its `opacity` is 1 when rows continue past that edge, 0 when
   the list ends there. Rows are never recoloured by distance.
-- Group drum order: Favoriler, Son izlenenler, then provider groups (10.2). Opening the app
-  lands on Favoriler with the plate on its first channel; while Favoriler is empty, on the first
+- Group drum order: Bugün, Favoriler, Son izlenenler, then provider groups (10.2). Bugün is pinned
+  and always present (section 10.4). Opening the app lands on Favoriler with the plate on its first
+  channel; Bugün is one Yukarı away. While Favoriler is empty, the app opens on the first
   group that has channels (Son izlenenler, then the provider groups) with the plate on that group.
   On an empty Favoriler or Son izlenenler, Tamam or Sağ goes on to the first group that has
   channels, with the plate on its channels; hint "[Tamam] kanallar".
@@ -358,6 +367,9 @@ Held arrow: after the third repeat event, steps happen every 90 ms with no trans
 - Window: 2 rows above the band, 5 below. A channel with one version shows only the band item.
 - Figures come from `GET /api/channels/<id>` `playing` stats, stored per version by the server
   after each play.
+- On the Bugün group the versions block holds the focused event's channels instead of versions:
+  band label, info word right-aligned at x 1800 ('yayın akışında', 'muhtemelen', 'grup'), rows at
+  56, and a note at top 846 (24 / 32, satir). See 10.4.
 
 ### 6.5 Header
 
@@ -398,7 +410,7 @@ it is the same in both.
   - Mark, left 96, top 884, 96 x 96, `--bant` (stem 22, figure 58).
   - Name + version, left 216, top 880, height 56 (version 28 after the name).
   - Facts row, left 216, top 942, height 38: resolution, codec, bitrate (28 between), buffer
-    meter, "{n} sn tampon".
+    meter, "{n} sn buffer".
   - Now / next, left 216, top 988: time (sis) + title; next programme in satir, 40 after. Shown
     only when the guide has data.
 - Buffer meter: 8 bars, each 8 x 24 with 4 between, fildisi. One bar per second of buffered
@@ -458,7 +470,8 @@ it is the same in both.
 | Outline on plate | same box, 2 px murekkep border, text murekkep |
 | Outline on kadran ("TV'de aç") | height 44, padding 0 14, radius 4, 2 px fildisi border, text fildisi 15 / 700 |
 | Setup submit | height 84, padding 0 34, radius 4, fill murekkep, text fildisi 24 / 700 |
-| Transport key | 66 x 56, fill bant, radius 4, icon 26 fildisi, label under it; pairs share an edge with 2 between and squared inner corners |
+| Transport key | 70 x 56, fill bant, radius 4, icon 26 fildisi, label 15 / 18 under it; pairs share an edge with 2 between and squared inner corners |
+| Strip key | 44 x 44 on the fildisi strip: a bare 22 glyph in murekkep (×, Sürdür, Duraklat), or a murekkep-filled zap key with a fildisi glyph |
 
 Minimum touch target 44 x 44. A button label is the action ("Telefona al", "Kanalları yükle").
 Keyboard focus on phone and desktop: `outline:3px solid` in the button's text colour, offset 3.
@@ -471,8 +484,10 @@ TV has no buttons: everything actionable is a row, a tile or the star.
   murekkep; placeholder murekkep-2; no inner border, no focus ring on the input.
 - After a paste the page keeps the real link in memory and shows the two account segments of
   the path as eight bullets each: `http://host/playlist/••••••••/••••••••/m3u_plus?output=ts`.
-- Phone search: height 52, fill bant, radius 4, padding 0 16, search glyph 22 sis, text 18 / 600
-  fildisi, clear glyph 20 sis (44 x 44 target).
+- Phone search: height 52, fill bant, radius 4, padding 0 4 0 16, search glyph 22 fildisi, text
+  18 / 600 fildisi, placeholder 'Takım, kanal, film ya da dizi ara' in satir, clear glyph 22 sis
+  (44 x 44 target). Focused: a 2 px fildisi inset edge. Sticky at the top of Kanallar, 54 from the
+  top.
 - TV search (Ara) uses the system keyboard; the field is a plate on the band, left 431, width
   1393, text 50 / 800 semi-expanded.
 
@@ -483,20 +498,31 @@ TV has no buttons: everything actionable is a row, a tile or the star.
   about what is on air.
 - Position: browse screens left 455, top 954; player left 96, top 54. Drawn above scrims.
 - One toast at a time; a new one replaces the old one. Shown 4 s.
-- Phone: left 12, right 12, top 58, height 48, fill bant, radius 4, text 15 / 600.
+- Phone: left 12, right 12, 10 above the tab bar (10 above the on-air strip when it shows; home +
+  150 above the bottom in the player), at least 48 high, fill bant, 1 px satir edge, radius 4, text
+  15 / 20, 600, up to two lines.
 - Never used for errors that need a decision; those are a full row on the band with a hint.
 
 ### 6.14 Phone parts
 
-- Plate: left 12, right 12, top 104, height 250, radius 6, padding 16, on a bant band (top 124,
-  height 210, full width). Lines: where, mark + name + stream info, rule sentence, two buttons.
-- Result row: height 60, 1 px bant rule under it, name + sub left, action right. The row that is
-  on the TV shows lamp + "TV'de açık" where the button would be. Tapping the name plays on the
-  phone; "TV'de aç" plays on the TV.
-- Transport, top 676: pair Önceki / Sonraki at the left, Durdur in the middle, pair Ses kıs /
-  Ses aç at the right.
-- Tab bar: bottom 0, height 82 (48 tabs + 34 home area), 1 px bant rule on top; tabs Kumanda,
-  Kanallar, Filmler, Diziler.
+- **Tab bar**: bottom 0, height 98 (64 tabs + 34 home area), fill murekkep, no rule, no bar.
+  Tabs Bugün, Kanallar, Filmler, Diziler. Glyph 28 over a 15 / 18 label. The open tab has a
+  filled glyph and an 800 fildisi label.
+- **On-air strip**: left 8, right 8, 8 above the tab bar, 88 high, radius 6, fildisi, on an
+  opaque kadran bed. The picture (the page's video) is 128 x 72 at 8 inside. Elsewhere, a 72
+  mark. Two content lines and the where line. × (here) or the zap pair (on the TV). A tap opens
+  the player (here) or the Kumanda layer (elsewhere).
+- **Live band**: full width, bant, 160 high: top line, two sides with scores, foot with the
+  channel words and the actions.
+- **Result and channel row**: at least 64 high, 1 px bant rule, name and sub on the left, the
+  action on the right. The row that is on air shows the lamp and "Telefonda açık" / "TV'de açık"
+  where the button would be. A tap on the name plays on the phone.
+- **Kumanda layer**: the plate (left 12, right 12, top 110, 234 high) on a bant band, then now /
+  next, "Diğer maçlar", and the transport.
+- **Transport**: fixed at the bottom of the player and the Kumanda layer. A channel: [Önceki |
+  Sonraki] Durdur [Tam ekran]. A film: [10 sn geri | 10 sn ileri] Durdur [Duraklat | Tam ekran].
+  Kumanda layer: [Önceki | Sonraki] Durdur [Yenile]. Keys that cannot act sit at .4 and are
+  inert.
 
 ## 7. Motion
 
@@ -526,13 +552,15 @@ Only `transform` and `opacity` change over time. Easing tokens:
 ## 8. Phone and desktop
 
 - The tokens, the family and the radii are the same. What changes is the meaning of the plate:
-  touch has no focus, so the plate marks the one thing playing in the house, on a band.
-- Phone layout order, top to bottom: status area, wordmark, plate on band, search, results,
-  transport keys, tab bar. Controls used during a match sit in the bottom 180 px.
-- Nothing playing: no plate. The band shows "Şu an açık yayın yok" (18 / 600, fildisi) and the
-  transport keys are at opacity .4 and inert.
-- Playing on this phone: the where line reads "Bu telefonda açık", the first button is "TV'ye
-  gönder", the rule sentence switches (see 9).
+  touch has no focus, so the plate marks the one thing playing in the house. On the phone that
+  plate is the on-air strip above the tab bar, and it grows into the player or the Kumanda layer.
+- Phone layout, top to bottom: status area, header (wordmark, Ayarlar), page, on-air strip,
+  tab bar. The app opens on Bugün. Controls used during a match (strip, tab bar, transport) sit
+  in the bottom 200 px.
+- Nothing playing: no strip, and the page runs down to the tab bar.
+- Playing on this phone: the strip holds the picture; the player's where line reads "{kanal}
+  {sürüm}, bu telefonda açık" and its first button is "TV'ye gönder". No rule sentence: the
+  question sheet asks only when a tap would cut another screen.
 - Phone lists (Kanallar, Filmler) are normal scrolling lists with the same row type sizes; no
   drums on touch.
 - Desktop window, 1100 wide or more: the TV stage, scaled uniformly to fit the window and
@@ -560,7 +588,7 @@ Sentence case. `{}` marks a value. `[ ]` marks a key cap (6.10); the brackets ar
 
 | Where | Text |
 |---|---|
-| Pinned groups | Favoriler, Son izlenenler |
+| Pinned groups | Bugün, Favoriler, Son izlenenler |
 | Row count | {n} sürüm |
 | Version labels | 4K, UHD, UHD 50 fps, Feed 10k, RAW, 50 fps, FHD, HD, HD yedek, SD, Standart |
 | Bitrate unit | Mbit/sn |
@@ -574,6 +602,11 @@ Sentence case. `{}` marks a value. `[ ]` marks a key cap (6.10); the brackets ar
 | Son izlenenler empty | Henüz bir şey izlenmedi. |
 | Hints, Favoriler or Son izlenenler empty | [Tamam] kanallar |
 | Folded foreign groups | Yurt dışı |
+| Event row figures | {dakika}'   {skor} / devre arası   {skor} / tur {n} / {toplam} / {n}. çeyrek   {skor} / {saat} / gece {saat} / yarın {saat} / başlangıç {saat} |
+| Channel info word | yayın akışında / muhtemelen / grup |
+| Unknown channel on the band | Kanal belli değil |
+| Channel plate sub | Yayın akışında bu maç var / Muhtemelen burada, yayın akışı boş / Spor grubu, kanallarına bak |
+| Hints on Bugün | [Tamam] {kanal} aç / [Tamam] görüntüye dön / [Tamam] kanal seç / [Tamam] spor grupları |
 
 ### TV player
 
@@ -584,8 +617,8 @@ Sentence case. `{}` marks a value. `[ ]` marks a key cap (6.10); the brackets ar
 | Provenance, computer or iPad | Bilgisayardan açıldı, {s} saniyede (an iPad: "iPad'den açıldı") |
 | Provenance, remote | {s} saniyede açıldı |
 | Provenance, while opening | Açılıyor |
-| Buffer | {n} sn tampon |
-| Buffer refilling | Tampon doluyor |
+| Buffer | {n} sn buffer |
+| Buffer refilling | Buffer doluyor |
 | Plate sub-line | Açık |
 | Hints, on-air channel | [Tamam] sürümler, [Geri] kapat (one version: [Geri] kapat) |
 | Hints, other channel | [Tamam] aç, [Geri] kapat |
@@ -606,22 +639,47 @@ Sentence case. `{}` marks a value. `[ ]` marks a key cap (6.10); the brackets ar
 
 | Where | Text |
 |---|---|
-| Where line | Salon televizyonunda açık / Bu telefonda açık |
-| Rule, TV has the connection | Tek bağlantımız var, şu an televizyonda. Telefonda açarsan televizyonda kapanır. |
-| Rule, phone has the connection | Tek bağlantımız var, şu an bu telefonda. Televizyonda açarsan burada kapanır. |
-| Buttons on plate | "Telefona al" and "Sürüm: {sürüm}" (when the phone has the connection: "TV'ye gönder" and "Sürüm: {sürüm}") |
-| Plate mark and name while it plays here (`aria-label`; a tap opens the player) | Görüntüyü aç |
-| Rule, a film on another screen this device cannot open (no "Telefona al") | Bu film telefonda açılmıyor; {yer} izleniyor. (an episode: "Bu bölüm"; on a computer: "bilgisayarda"; on an iPad: "iPad'de"; {yer}: "televizyonda", "Salon TV ekranında") |
-| Nothing playing | Şu an açık yayın yok |
-| Search placeholder | Kanal, film ya da dizi ara |
+| Tabs (four) | Bugün, Kanallar, Filmler, Diziler |
+| Header button `aria-label` | Ayarlar |
+| Where line | Televizyonda açık / Bu telefonda açık (a named screen: {ad} ekranında açık) |
+| Strip where line | Telefonda açık / Televizyonda açık / Duraklatıldı / TV'ye geçiyor / Buffer doluyor / Yeniden bağlanıyor / Küçük pencerede |
+| Strip, failed | Bu kanal şu an / açılmıyor |
+| Strip `aria-label` | Görüntüyü büyüt (on air here) / Kumandayı aç (elsewhere) / Durdur / Önceki kanal / Sonraki kanal |
+| Rule sentences | removed. The question sheet: "Tek bağlantımız var. Telefonda açarsan televizyondaki {maç} kapanır." |
+| Question sheet choices | Telefonda aç, "{kanal}, televizyon kapanır" / Televizyonda aç, "Televizyonda {kanal} açılır" / Vazgeç |
+| Television off sheet | Televizyon kapalı görünüyor / Televizyonu açıp Bam'ı başlatınca {maç} orada açılır. O ana kadar bu telefonda sürer. / Televizyonu bekle / Vazgeç |
+| Buttons on the Kumanda plate | "Telefona al" and "Sürüm: {sürüm}" |
+| Plate, a film on another screen this device cannot open (no "Telefona al") | Bu film telefonda açılmıyor; {yer} izleniyor. (an episode: "Bu bölüm"; on a computer: "bilgisayarda"; on an iPad: "iPad'de"; {yer}: "televizyonda", "Salon TV ekranında") |
+| Nothing playing (player) | Şu an açık yayın yok, button "Bugün'e dön" |
+| Leaving the player | Küçült |
+| Bugün sections | Şimdi canlı, Az sonra, Daha sonra, Yarın, Bitenler, Favoriler |
+| Channel words | {kanal} / Muhtemelen {a} ya da {b} / Kanal belli değil / Seçtiğin kanal |
+| Band actions | Telefonda aç, TV'de aç, Kanal seç, Açılıyor |
+| Band state | {dakika}' / Devre arası / {n}. çeyrek {saat} / Tur {n} / {toplam} / Q1, Q2, Q3 / {n}. set / {saat} / Başlangıç {saat} |
+| Time-led row sub | {lig}, {kanal} / {lig}, muhtemelen {a} ya da {b} / {lig}, kanal belli değil / {lig}, bitti. Tekrarı {saat}, {kanal}. |
+| Night row | gece |
+| Empty day | Bugün maç yok / İlk maç yarın, saat {saat}. Favorilerin aşağıda. |
+| Score source down | Skorlar şu an gelmiyor / Yayın akışındaki maçlar skorsuz görünüyor. Akışta olmayan maçlar skorlar gelince geri gelir. / Son skor: {saat}. Yeniden deneniyor. |
+| Source line | Maç saatleri ve kanallar sağlayıcının yayın akışından, skorlar skor servisinden gelir. Son skor {saat}. |
+| Kanal seç, likely | Bu maç yayın akışında yok. Yayın hakkı {hak sahibi} kanallarında, muhtemelen bu ikisinden birinde. / pick sub "Yayın akışı boş" / Seçtiğin kanal bu maç için hatırlanır. / Kapat |
+| Kanal seç, unknown | Bu maçın kanalı belli değil: yayın akışında yok, yayın hakkı da listedeki bir kanalda görünmüyor. Yayın akışı şu an boş olan spor kanalları: / Spor gruplarına bak |
+| Search placeholder | Takım, kanal, film ya da dizi ara |
 | Search clear `aria-label` | Aramayı temizle |
+| Search result sections | Maçlar, Kanallar, Filmler, Diziler |
 | Result sub | {n} sürüm / Tek sürüm |
 | Result action | TV'de aç |
-| Result that is on the TV | TV'de açık |
-| Search hint, empty query | Ada dokunursan bu telefonda açılır. "TV'de aç" televizyona yollar. |
+| Row that is on air | Telefonda açık / TV'de açık |
+| Row chevron `aria-label` | Sürümler ve favori |
+| Kanallar hint | Ada dokunursan bu telefonda açılır. |
+| Search hint | Ada dokunursan bu telefonda açılır. "TV'de aç" televizyona yollar. |
 | No results | "{sorgu}" için sonuç yok |
-| Transport (five keys) | Önceki, Sonraki, Durdur, Ses kıs, Ses aç |
-| Tabs (four) | Kumanda, Kanallar, Filmler, Diziler |
+| Player status | {s} saniyede açıldı / {n} sn buffer / a film: Kaldığın yerden açıldı, {s} saniyede |
+| Player buttons | TV'ye gönder, Sürüm: {sürüm} (one version: Yenile) |
+| Favourite star `aria-label` | Favorilerde / Favorilerde değil |
+| Versions sheet | Yenile, "Aynı sürümü yeniden açar" / Açık / Kapat |
+| Transport | Önceki, Sonraki, Durdur, Tam ekran (film: 10 sn geri, 10 sn ileri, Duraklat or Sürdür; Kumanda layer: Önceki, Sonraki, Durdur, Yenile) |
+| Kumanda layer | Diğer maçlar |
+| Ayarlar, buffer | Buffer / {n} sn / Buffer'ı azalt / Buffer'ı artır / Canlı yayın en yeni görüntünün {n} saniye gerisinden başlar. Uzun buffer takılmayı azaltır ama yayını geciktirir. Bir sonraki açılışta geçerli olur. |
 
 ### Setup
 
@@ -646,13 +704,21 @@ Sentence case. `{}` marks a value. `[ ]` marks a key cap (6.10); the brackets ar
 | Preferred version dead, another opened | {istenen} açılmadı, {açılan} açıldı |
 | Phone took the stream (on TV; also when "Telefona al" stops the TV once the phone shows the picture) | Yayın telefona alındı |
 | TV took the stream (on phone) | Yayın televizyona geçti |
+| Another screen took the stream (on phone) | {ad} başka ekranda açıldı |
+| × in the strip on a channel / on a film | {kanal} kapatıldı / {film} durdu, kaldığın yer saklandı |
+| TV'de aç, a stream not playing here | {maç} televizyonda açılıyor |
+| TV'de aç, the stream playing here | {maç} televizyonda açılıyor. Görüntü gelince telefonda kapanır. |
+| TV'de aç, another stream while this phone plays | {maç} televizyonda açılıyor. Görüntü gelince telefondaki {kanal} kapanır. |
+| Televizyonu bekle | Televizyon açılınca maç oraya geçer. |
+| Buffer changed | Buffer {n} saniye oldu |
 | Stream dropped, retrying | Yayın koptu, yeniden bağlanıyor |
 | Channel dead | Bu kanal şu an açılmıyor |
 | Server unreachable (full row on the band, hint "Tamam yeniden dene") | Sunucuya ulaşılamıyor |
 
 Vocabulary: a channel is "açık", never "oynuyor". The centre key is "Tamam". Versions are
 "sürüm". The living-room device is "televizyon" in sentences and "TV" only inside "TV'de aç",
-"TV'de açık", "TV'ye gönder".
+"TV'de açık", "TV'ye gönder". 'yayın akışı', never 'rehber'; 'muhtemelen', never 'olabilir';
+'buffer', never 'tampon'.
 
 ## 10. Data rules the screens depend on
 
@@ -701,6 +767,15 @@ own is listed.
 
 Providers often send "now" for only a small share of channels. It appears only as the plate
 sub-line and the banner's last row. No guide grid, no empty placeholder when there is no data.
+The guide also decides a match's channel: an entry on a channel that overlaps the start time and
+names both sides makes that channel certain (10.4).
+
+### 10.4 Bugün
+
+Events come from the score service's fixtures, made certain by the guide or likely by the rights
+table (`GET /api/today`). The day runs 06:00 to 06:00 Istanbul time. A household's channel choice
+is stored per event on the server and shown on every screen. Without the score service only
+guide-matched events are listed, with no scores. No guide grid, no empty score slot.
 
 ## 11. Never do
 
@@ -716,14 +791,17 @@ sub-line and the banner's last row. No guide grid, no empty placeholder when the
 8. Never draw a guide grid, a logo wall, cards with shadows, pills or chips.
 9. Never put translucent panels over video; only the banner scrim, with its opaque fallback.
 10. Never transform, round, clip, fade or border the `<video>` element or its ancestors, and
-    never create a second media element. The only geometry change allowed is the picture-window
-    rectangle in 6.6, behind its flag.
+    never create a second media element. The only geometry changes allowed are position and size
+    set by body classes: the phone player (upright, full) and the phone on-air strip (128 x 72),
+    and on TV the picture-window rectangle in 6.6, behind its flag.
 11. Never use flex or grid `gap`, CSS grid, `inset`, `aspect-ratio`, `:focus-visible`, `:is()`,
     `clamp()`, CSS nesting, `font-stretch` or variable fonts in TV CSS (Chromium 53 floor).
 12. Never change a list item's size on focus; rows and tiles are fixed, the plate is an overlay.
 13. Never exceed 400 DOM elements on a TV screen (the mocks use 105, 74 and 88).
-14. Never write "OK", "oynuyor", "Mbit/s", an English label, an all-caps label or a
-    middle-dot-joined meta string in the interface.
+14. Never write "OK", "oynuyor", "Mbit/s", an all-caps label or a middle-dot-joined meta string
+    in the interface. Do not translate a term people already say: buffer, PiP, AirPlay, 4K, HD,
+    RAW and canlı stay as they are, and 'tampon' is not used. Any other English label is still
+    not allowed.
 15. Never show the playlist link, user name or password after it is entered.
 16. Never crop the focused poster or cover a neighbour's artwork with the plate.
 
@@ -740,7 +818,8 @@ does.
   passes, ship the card build.
 - Drawn only in D-pad mode with a channel or film focused. Not drawn: the plate on a group, on
   a version, on the star; pointer mode and its row plates; the switcher's versions view; toasts;
-  empty and error states; phone tabs other than Kumanda; the picture-window card.
+  empty and error states; Filmler and Diziler, which this round did not redraw (only their rows
+  and the strip over them); the picture-window card.
 - The name ladder was rendered for the live plate only (the 30-character name above). The switcher and
   card ladders are computed, not rendered.
 - Digit keys (keyCodes 48 to 57) are unconfirmed on the LG remote; the feature stays hidden
@@ -749,3 +828,24 @@ does.
 - "LG Smart UI" as the webOS fallback family name needs to be confirmed on the device.
 - Poster tiles have no title under them. If real artwork proves unreadable from the sofa, add a
   one-line title (26 / 32, 600, satir) under each tile and raise the row pitch from 388 to 432.
+- Nothing of the phone's on-air strip has run on an iPhone. Test there first:
+  - moving the playing `<video>` between the player (390 x 219) and the strip (128 x 72) by body
+    class, with no rebuffer, no black frame and no autoplay block;
+  - a fixed 128 x 72 video staying decoded while the page scrolls under it;
+  - the system PiP key and whether `autopictureinpicture` works in a Home Screen app;
+  - the return from the background through the existing `visibilitychange` revive.
+- The keyboard leaves the strip behind it. Riding the strip above the keyboard through
+  `visualViewport` was rejected for now (jitter risk with a fixed video). Try it only after the
+  basic strip passes.
+- Not drawn:
+  - the strip for a channel without a match, for a channel on the television, for another phone,
+    and in the buffering, dropped and failed states (the film on the television and system PiP
+    are drawn);
+  - a rights holder that is not a channel in the list (an NBA game on Prime Video only): the
+    channel words read "Prime Video'da, kanal listende yok", and the band has no button;
+  - the fixtures-held variant of the score-source-down state;
+  - the Bugün group on the TV during pointer mode.
+- The TV's Bugün group is drawn in Chrome at 1920 x 1080, not on the LG set.
+- Turkish suffixes after a value ({kanal}'e, {saat}'de) depend on how the value is spoken. The
+  copy here is written so it needs none ("Televizyonda {kanal} açılır", "Başlangıç {saat}",
+  "{hak sahibi} kanallarında"). Keep it that way, or add a suffix helper first.

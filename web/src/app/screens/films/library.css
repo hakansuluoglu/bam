@@ -1,4 +1,4 @@
-/* Filmler and Diziler lists. Text sits where the Kumanda tab's results sit (x 28), buttons 12 from
+/* Filmler and Diziler lists. Text sits where the other lists' rows sit (x 28), buttons 12 from
    the edge; rows keep the list row type sizes (DESIGN.md 6.14) and add the poster at the left. */
 .lib { padding: 0 12px 0 28px; }
 .lib--root { padding-top: 10px; padding-bottom: 24px; }
@@ -6,7 +6,7 @@
 .lib-head { display: flex; align-items: center; height: 56px; margin: 8px 0 4px -20px; }
 .lib-back { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin-right: 4px; color: var(--fildisi); }
 .lib-title { flex: 1 1 auto; min-width: 0; font-size: 24px; line-height: 30px; font-weight: 800; font-stretch: semi-expanded; letter-spacing: -.012em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lib-head-meta { flex: none; margin-left: 12px; font-size: 14px; line-height: 19px; font-weight: 500; color: var(--sis); }
+.lib-head-meta { flex: none; margin-left: 12px; font-size: 15px; line-height: 20px; font-weight: 500; color: var(--sis); }
 
 /* --- rows: 88 high plus the 1 px rule ------------------------------------------------------------- */
 .lib-rows .lib-row:last-child { border-bottom: 0; }
@@ -18,7 +18,8 @@
 .lib-row-name { display: block; font-size: 18px; line-height: 23px; font-weight: 700; color: var(--fildisi); white-space: nowrap; overflow: hidden; }
 .lib-row-name--1, .lib-row-name--2 { font-stretch: condensed; }
 .lib-row-name--2 { text-overflow: ellipsis; }
-.lib-row-sub { display: block; margin-top: 2px; font-size: 14px; line-height: 19px; font-weight: 500; color: var(--sis); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Two lines at most fit the 88 of a row; the sub-line wraps rather than being cut. */
+.lib-row-sub { display: block; max-height: 40px; margin-top: 2px; overflow: hidden; font-size: 15px; line-height: 20px; font-weight: 500; color: var(--sis); }
 .lib-row-sub > span { margin-right: 12px; }
 .lib-row-sub > span:last-child { margin-right: 0; }
 .lib-row-go { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; color: var(--sis); }

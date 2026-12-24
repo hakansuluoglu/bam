@@ -104,9 +104,9 @@ export function openedSeconds(ms: number): string {
   return s < 10 ? decimal(s) : String(Math.round(s))
 }
 
-/** "6 sn tampon" */
+/** "6 sn buffer" */
 export function bufferText(seconds: number): string {
-  return `${Math.max(0, Math.floor(seconds))} sn tampon`
+  return `${Math.max(0, Math.floor(seconds))} sn buffer`
 }
 
 /** "S02 B05" */

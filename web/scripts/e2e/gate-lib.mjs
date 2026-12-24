@@ -15,6 +15,21 @@ export function openPhonePlayer(browser, base, path = '/') {
 }
 
 /**
+ * The phone's remote (the plate, the search field, the transport keys) from wherever the page is: a
+ * page of its own (the player) is left with the back gesture, then Bugün's "Kumanda" row opens the
+ * remote at /kumanda. The one place the scripts know how the remote is reached.
+ */
+export async function toRemote(page) {
+  for (let i = 0; i < 3 && !(await page.locator('.app-tab').count()); i++) {
+    await page.goBack()
+    await page.locator('.app-tab').first().waitFor({ timeout: 3000 }).catch(() => {})
+  }
+  await page.locator('.app-tab', { hasText: 'Bugün' }).first().click()
+  await page.locator('[data-slot="today-events"] .ui-group', { hasText: 'Kumanda' }).first().click()
+  await page.waitForSelector('.ui-searchbar', { timeout: 20000 })
+}
+
+/**
  * Headless Chrome cannot put a tab in the background: `document.hidden` is overridden and the
  * `visibilitychange` event webOS sends on Home or an input switch is dispatched.
  */

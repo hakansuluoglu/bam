@@ -149,7 +149,7 @@ body.player-on--full { overflow: hidden; }
 .player-status { display: flex; align-items: center; justify-content: space-between; height: 22px; margin: 14px 12px 0 28px; font-size: 14px; line-height: 22px; font-weight: 500; color: var(--sis); }
 .player-status-text { min-width: 0; margin-right: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* The plate on its band, as on the Kumanda tab (DESIGN.md 6.14): plate 250 high, band 20 lower and 210 high. */
+/* The plate on its band, as on the remote (DESIGN.md 6.14): plate 250 high, band 20 lower and 210 high. */
 .player-remote { position: relative; height: 250px; margin-top: 20px; }
 .player-band { position: absolute; left: 0; right: 0; top: 20px; height: 210px; background: var(--bant); }
 .player-plate { position: absolute; left: 12px; right: 12px; top: 0; height: 250px; padding: 16px; border-radius: 6px; background: var(--fildisi); color: var(--murekkep); }
