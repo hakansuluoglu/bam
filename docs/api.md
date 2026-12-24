@@ -124,6 +124,213 @@ Toggles when `on` is absent. 200 `{ ok, on }`. Every connected screen gets a `fa
 ### `POST /api/preferred` `{ "channelId": "...", "variantId": 123 }`
 Remembers the version the household wants for a channel. 200 `{ ok, channel }`.
 
+## Today (Bugün)
+
+The day's sports events, read from the provider's own programme guide (the account's `xmltv.php`).
+No other site is asked. A plain playlist file has no guide, so Bugün is empty there.
+
+### `GET /api/today`
+```json
+{ "day": "2026-12-24", "now": 1798106400000, "tomorrowDate": "2026-12-25",
+  "events": [ { "id": "super-lig.kuzeyspor.guney.2026-12-24", "kind": "match",
+                "competition": { "key": "super-lig", "name": "Süper Lig" }, "title": null,
+                "sides": { "home": "Kuzeyspor", "away": "Güney FK" }, "round": "16. Hafta",
+                "start": 1798131600000, "stop": 1798138500000, "state": "later", "night": false, "liveMark": "live",
+                "channels": [ { "channelId": "zirve-spor-1", "name": "Zirve Spor 1", "certainty": "guide" } ],
+                "notInList": [], "chosen": null,
+                "replay": { "start": 1798178400000, "channelId": "zirve-spor", "name": "Zirve Spor" },
+                "score": null } ],
+  "guide": { "available": true, "fetchedAt": 1798106400000, "error": null, "from": 1798059600000, "to": 1798254000000,
+             "holes": [ { "channelId": "zirve-spor-2", "name": "Zirve Spor 2", "from": "20:00", "to": "24:00" } ] },
+  "scores": null }
+```
+* `day` is the Bugün day, which runs from 06:00 to 06:00 Istanbul time and is named by the date it starts on.
+  `tomorrowDate` names the next one. All times are ms.
+* `events` holds today's and tomorrow's events, in the order of the page:
+  * `live`, then `soon` (starts within 30 minutes), `later` (the rest of today), `tomorrow`, `done`;
+  * inside `live`: what is on air in this house first, then the start time, then the owner's sport
+    order (Formula 1, Süper Lig, Premier League, La Liga, NBA, tennis);
+  * the other states: by start time.
+
+  An event of an earlier day goes once it has ended.
+* `night`: the event starts between 00:00 and 06:00 (the screens show "gece" under the time).
+* `stop`: the guide's stop, but never more than 3 hours after the start for a match or a race, and
+  6 hours for tennis and `other`. A guide row often runs on to midnight over what follows the match.
+* `kind`: `match`, `race`, `tennis` or `other`. `other` is an event of a multi-sport channel, such as a
+  ski race. It has a `title`, and its `round` is the stage; it has no `sides`.
+  * A race never has `sides`: a dash in its title separates the Grand Prix from its session
+    ("Kuzeyland GP - Yarış" is the race of the Kuzeyland GP). Without a session, a part that is none
+    ("Kuzeyland GP - Basın Toplantısı"), or words after the Grand Prix's name ("Kuzeyland GP Basın
+    Toplantısı"), make it a programme about the race, never an event, marked live or not. The title
+    decides: a pair in the title whose description mentions a race ("Maçın ardından Formula 1 …") is
+    a match, and the race is not its competition.
+  * In any title, a side that is only a session, a week or a stage ("Kuzey City - Antrenman",
+    "Çiftler - Final"), or that ends in a kind of programme ("Kuzeyspor - Basın Toplantısı", "… -
+    Tanıtım Filmi", "… - Kamp Günlüğü"), is no side, so the title is no pair, marked live or not.
+    A word that also writes a round ("… 2. Tur") or ends a team's name ("Kuzey Gala") is no kind
+    of programme.
+  * Without a live mark, nor is a side the description writes in small letters, as an ordinary
+    phrase, while it writes the other side as a name ("Kuzeyspor - Kulüp Gecesi" with "Kuzeyspor'un
+    kulüp gecesi …"). A live mark outranks the description's casing: an everyday word in it ("güney
+    tribünü") says nothing against a pair the guide marks live.
+* `liveMark`:
+  * `live`: the guide marks the event as live ("/ Canlı", "- CANLI", "(Canlı)", "[CANLI]");
+  * `none`: an unmarked pair, or an unmarked Formula 1 session, that the server took for a live event.
+    * A pair must be on a sports channel, outside 01:00–09:00, long enough, backed up (below), not
+      the subject of a talk show, not shown earlier, and not the match the guide marks live
+      elsewhere: another airing of the pair marked live that day, or the same two teams marked live
+      in the same sport when it starts, whatever competition either names (two clubs play one match
+      at a time).
+    * Backed up: a week or stage in the title ("Süper Lig 17. Hafta …", the broadcaster family's
+      "(26-27) 17. HAFTA"), or a description that is the pair, names both sides, names a competition
+      or a round, or says it is a match. A competition named only in the title is not enough. A
+      description that names one side and not the other is about that club, not a match of the
+      pair, and backs nothing; a week or stage in the title still backs the pair up.
+    * The subject of a talk show: the description talks about the match (a show noun such as
+      "analizi", "röportaj" or "özetleri", "değerlendiriyor", or a match before or after which it
+      is, in one clause: "maç öncesi", "Güney FK maçı öncesi", "karşılaşması sonrası", "yarışın
+      ardından"). The competition and round it names do not outrank these words. After anything
+      but a match, "öncesi", "sonrası" and "doğru" are everyday words, and so are "özel" and "gol".
+    * "Shown earlier" means the same match: a women's, youth ("U19", "(K)") or other sport's team of
+      the same club is another team, and the pair the other way round, in another season or in
+      another round ("2. Hafta", "Final", "2. Maç") is another match.
+    * It counts whether the earlier airing is in this guide or was seen in an earlier fetch and has
+      scrolled out since, for pairs and Formula 1 sessions alike. An airing seen before at a time the
+      channel's guide still covers, but no longer at that time, was moved: it does not count. Nor
+      does one still to come that the channel's guide now passes over (it lists later programmes,
+      not that one): only the past scrolls out of a guide.
+    * A Formula 1 session counts only when the title names both the Grand Prix ("GP", "Grand Prix")
+      and the session ("1. Antrenman", "Sıralama", "Sprint", "Yarış").
+    * Tennis never counts without a live mark: classic matches and replays of tennis are shown all
+      the time.
+    * What the night rule costs: an NBA game, an Asian Formula 1 race or an Australian Open session
+      starts in those hours, so without a live mark it is not shown. An unmarked pair starting
+      between 00:00 and 01:00 is still taken for live.
+  * "Bant", "Tekrar", "Kayıttan", "Ertelenmiş" and "Arşiv" mark a replay, and so does a description
+    that calls the airing the replay of a match or race ("… oynanan maçın tekrarı"). "Naklen"
+    (broadcast) and "Ertelenen Maç" (a postponed fixture) are not marks.
+  * A live mark outranks the description's talk words only when the programme names the event
+    itself: a pair, the session of a race ("Kuzeyland GP Yarış / Canlı"), the pair of a tennis match
+    in the description. "Formula 1 Kuzeyland GP / Canlı" over a studio with guests and analysis, or a
+    multi-sport event whose description chats about it, is a show.
+  * Show words in the title ("Maç Özeti", "Stüdyosu", "Özel", "Yarışa Doğru") always make it a show,
+    and so do they in the first sentence of a multi-sport description, which names the programme
+    ("Kuzeyland Grand Prix , Yarış Öncesi (Canlı)"). A year well before the programme's in the text
+    ("2008 … Finali") makes it an archive programme, marked or not.
+* `id`: the competition, the two sides (folded) and the Istanbul date of the start. Without a known
+  competition, the sport the guide names stands in its place ("volleyball.kuzeyspor.guney.2026-12-24"),
+  or else "x". It is the same on every fetch, and the same when the event is on two channels. No two
+  events share an id:
+  * a match the guide lists twice in a day is one event when it is the same sport and the later
+    listing starts while the earlier is on or within 45 minutes after it ends (on two channels half
+    an hour apart, or as two halves around a long half-time show);
+  * a match of a known competition marked live again hours later, with the same season and round,
+    is a re-air: the later listing is a replay of the first, not another event;
+  * the same pair in another sport, or hours later with nothing saying it is the same fixture, is
+    another event. When nothing but the hours tells two of them apart, both ids end in their start
+    time ("….2026-12-24.1300").
+  * an event a later guide reads under another id (its description now names the sport, or the
+    other airing that made its id end in the hour has scrolled out) keeps the id it had, and with it
+    the household's pick, when the guide no longer lists that id: the same pair or title, day and
+    channel, and the same competition or sport and round where both readings name one. The nearest
+    in time keeps it.
+* `channels`: only channels in the household's list, found as guide channel id → the list's
+  entries with that `epgId` → their channel.
+  * `certainty: "guide"`: the guide names the event on that channel at that time.
+  * `certainty: "likely"`: the guide names the event on a channel the list does not have, and the
+    rights table names the competition's channels. A holder whose own guide has a real programme
+    on 15 minutes after the start, or that is the `guide` channel of another event on then, is busy
+    and left out. A placeholder (a row titled with the channel's own name, or one of six hours or
+    more) counts as an empty guide, and so does an hour the holder's guide leaves out (a hole shown
+    in `guide.holes`) when its last row before the hole runs on to the hole's end (to midnight): an
+    evening match there reads "muhtemelen". A row that ends inside the hole is on until it ends, and
+    a long programme on a channel with no hole shown is on throughout.
+  * The rights table is `server/src/today/rights.json`, read at start: competition key → season →
+    the holders, where they were seen and when. It is kept by hand. A file that cannot be read, is
+    not JSON, or is JSON but not an object of competitions is said in the server's log and leaves
+    the table empty (no channel is "likely"); the server still starts. A row that is not whole (no
+    list of holder names, no `source` or `seen` text) is left out, and so is a holder that is not a
+    name; one line in the log says what was left out, and the other rows still count.
+  * `notInList`: rights holders that are not channels in the list. Say "kanal listende yok", never
+    "muhtemelen".
+  * An event with no channel in the list and nothing in the rights table is still listed, with
+    `channels: []` and `notInList: []`: the screens say "Kanal belli değil" and offer "Kanal seç".
+  * The channel picked last for the same competition comes first.
+* `chosen`: the channel someone in the house picked (see the next section), or null.
+* `replay`: the next airing of the event again, on a channel in the list, still to come or on now
+  ("Tekrarı {saat}, {kanal}"). Null when there is none. An airing that starts while the event is
+  still on is never its replay.
+  * Two listings of a pair on one channel are the two halves of one airing when the second starts at
+    most 30 minutes after the first ends, with or without a half-time programme between them, each
+    lasts at least 40 minutes, and the two together last at most 2½ hours. Back to back, with nothing
+    between, the first must also be shorter than an hour; the second may run longer, with extra time
+    (two 50-minute halves are one airing, and so are 45 minutes and 75; two hour-long rows are two;
+    two 20-minute rows never add up to a match).
+* `score` (on each event) and `scores` (for the day) are always null: no score service has been
+  chosen. See the seam below.
+* `guide`:
+  * `available` is false for a source without a guide.
+  * `fetchedAt` is when the guide in hand was fetched; null before the first.
+  * `error` is a Turkish sentence when the last fetch failed ("Yayın akışı alınamadı. …"). The events
+    from the guide fetched before stay.
+  * `from` and `to` give the span of the guide.
+  * `holes` lists channels on which the guide never has a programme starting in those hours, while
+    other channels do. Some provider guides leave out 20:00–23:59 for a whole family of sports
+    channels. An evening match there is missing from the guide: say so rather than "no match".
+
+How the guide is fetched:
+* When a screen asks. The first request waits for the guide.
+* After that, it is fetched again behind the answer when it is 3 hours old or the catalog was synced
+  since. A failed fetch is tried again after 10 minutes.
+* One fetch at a time, at most 64 MB. Only the programmes from the day before to the day after, on
+  sports channels, are read into events, so even a guide that size takes about a second.
+* It is a plain request with the account. It never goes through the relay and does not take the
+  account's stream connection.
+
+What is kept: the events, the household's picks and the airings seen (each with its channel,
+competition and round), in `today.json` in the data folder. They are forgotten two days after the
+event ends, and cleared by a new playlist link.
+* A kept event stays while the guide of each of its channels has scrolled past its start. When one of
+  them covers its start, or passes over a start still to come (it lists later programmes, not that
+  one), and no longer lists it, the event is gone. A match moved to another hour of the same day
+  keeps its id, and so the household's pick.
+
+#### Known limits of the guide-only reading
+The guide is read without a list of fixtures or team names, so some rows cannot be told apart by
+their text. Until a fixtures source is wired in (see the seam below), these can be misread:
+* A club and an event noun read as a pair: "Kuzeyspor - Kulüp Gecesi / Canlı", or with a week in
+  the title, is taken for a match unless the noun is a known kind of programme.
+* A race title with a diary-like part: "Formula 1 Kuzeyland GP - Yarış Günlüğü", "… - Yarış - Pist
+  Turu" or "… Sıralama Basın Toplantısı" is taken for the session it names.
+* Pre-match or post-match talk marked live under the pair's own title ("Kuzeyspor - Güney FK /
+  Canlı" an hour before the match) is taken for the match, or for an earlier start of it.
+* A fixture marked live twice hours apart: with a competition, season and round the later listing
+  is a re-air, but a bare pair (or one listing with a competition and one without) gives two events.
+* Halves on two channels: live, they are one event naming both channels for the whole match;
+  unmarked, the event ends with the first half and the second is called a replay.
+* The evening hole: some guides leave 20:00–23:59 empty for a whole family of channels, so a match
+  then is missing; `guide.holes` says so and the rights table may name a "likely" channel.
+
+The rows behind these lines, and every row the code reads right, are kept with the outcome the code
+gives in `server/test/today-acceptance.json`, run by `today-acceptance.test.ts`.
+
+### `POST /api/today/<id>/channel` `{ "channelId": "<channel id>" | null }`
+Stores the household's channel for an event: any channel of the list, not only the ones the event
+names. `null` forgets the choice.
+* 200 `{ ok, id, chosen: { channelId, name } | null }`. Every connected screen gets a `today` event.
+* 404 when the event is no longer kept, or the channel is not in the list.
+* 400 without a `channelId`.
+
+### The seam for a score service
+`server/src/today/sources.ts` has two parts:
+* `OutsideSource { fixtures(day), live() }` returns `OutsideEvent`s: a competition key, `sides` or a
+  `title`, `start`, and `score`.
+* `joinOutside(guideEvents, outsideEvents)` pairs a fixture with the guide event of the same
+  competition and sides that starts within 15 minutes. Fixtures without a pair come back on their own.
+
+No source is wired in. Until one is, `score` and `scores` stay null and the events come from the
+guide alone.
+
 ## Playing
 
 Screens play streams from this server, never from the provider.
@@ -402,6 +609,7 @@ Events on the stream (`event:` name, JSON `data:`):
 | `devices` | `Device[]` | Some screen connected, left, was renamed, changed what it plays, or stopped repeating that it plays. |
 | `favorites` | `{ kind, id, on }` | A favourite changed on another screen. |
 | `catalog` | counts | The catalog was refreshed (a new link, "refresh", the server's own twice-daily refresh) or the household changed which groups are shown: reload lists. |
+| `today` | `{ id, chosen }` | Someone picked a channel for a Bugün event (`chosen` is `{ channelId, name }` or null): update that event. |
 | `taken` | `{ lost: { kind, id, entryId?, name }, by: { kind, id, entryId?, name } }` | The stream `lost` had to give the provider connection to `by`. `kind` is `live` (then `id` is the channel id), `movie` or `episode`. A screen playing `lost` shows "… başka ekranda açıldı" instead of retrying. |
 
 ```ts

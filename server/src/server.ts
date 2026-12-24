@@ -15,6 +15,7 @@ import { Relay } from './relay/manager.ts'
 import { probeStream } from './relay/probe.ts'
 import type { VodOptions } from './relay/vod.ts'
 import { State } from './state.ts'
+import { Today } from './today/today.ts'
 import { WebosInstaller } from './tv/webos.ts'
 
 export interface BamOptions {
@@ -50,6 +51,8 @@ export interface BamOptions {
   webosToolsDir?: string
   live?: LiveOptions
   vod?: Partial<VodOptions>
+  /** The clock Bugün reads (tests set the day and hour they need). */
+  now?: () => number
   log?: (message: string) => void
 }
 
@@ -63,6 +66,7 @@ export interface Bam {
   relay: Relay
   provider: ProviderHolder
   tv: WebosInstaller
+  today: Today
   stop(): Promise<void>
 }
 
@@ -153,8 +157,10 @@ export async function startBam(options: BamOptions): Promise<Bam> {
   // that is connected is never forgotten anyway).
   hub.keep = (devices) => (tv.view().installed ? devices.filter((d) => d.kind === 'tv' && !d.online).slice(0, 1).map((d) => d.id) : [])
 
+  const today = new Today({ file: join(options.dataDir, 'today.json'), catalog, fetchGuide: () => provider.guide(), now: options.now, log })
+
   const server = createApp({
-    state, catalog, hub, relay, provider, webDir: options.webDir, dataDir: options.dataDir, imgDir: options.imgDir, picturesFromCacheOnly: options.picturesFromCacheOnly,
+    state, catalog, hub, relay, provider, today, webDir: options.webDir, dataDir: options.dataDir, imgDir: options.imgDir, picturesFromCacheOnly: options.picturesFromCacheOnly,
     tv, addresses: (options.addresses ?? []).map((a) => a.trim().replace(/\/+$/, '')).filter(Boolean),
     allowedHosts: (options.allowedHosts ?? []).map((h) => h.trim().toLowerCase()).filter(Boolean),
     tokenKey: hub.key,
@@ -178,9 +184,10 @@ export async function startBam(options: BamOptions): Promise<Bam> {
       hub.close()
       await relay.closeAll()
       state.flush()
+      today.flush()
       server.closeAllConnections()
       await new Promise<void>((resolve) => server.close(() => resolve()))
     })())
 
-  return { port, base: `http://127.0.0.1:${port}`, server, state, catalog, hub, relay, provider, tv, stop }
+  return { port, base: `http://127.0.0.1:${port}`, server, state, catalog, hub, relay, provider, tv, today, stop }
 }

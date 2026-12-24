@@ -7,6 +7,7 @@
 // machine. Keep such a file out of the repository: dev/.cache/ is ignored for that purpose.
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { GUIDE_ENTRIES } from '../test/helpers/fake-guide.ts'
 import type { FakeCatalog } from '../test/helpers/fake-provider.ts'
 
 const here = import.meta.dirname
@@ -65,7 +66,8 @@ export function demoCatalog(): FakeCatalog {
   const live = liveList()
   const groupIds = new Map<string, string>()
   for (const e of live) if (!groupIds.has(e.group)) groupIds.set(e.group, String(groupIds.size + 1))
-  // The first group gets a programme guide, so the screens that show one have something to show.
+  // The first group gets a programme guide, so the screens that show one have something to show. A few
+  // sports channels and one local channel carry the made-up guide Bugün reads (test/helpers/fake-guide.ts).
   const guided = live[0].group
   return {
     groups: [
@@ -73,7 +75,7 @@ export function demoCatalog(): FakeCatalog {
       { id: 'f1', kind: 'movie', name: 'YERLİ FİLMLER' }, { id: 'f2', kind: 'movie', name: 'KLASİKLER' },
       { id: 's1', kind: 'series', name: 'YERLİ DİZİLER' },
     ],
-    live: live.map((e) => ({ id: e.id, name: e.name, groupId: groupIds.get(e.group)!, logo: '', epgId: e.group === guided ? e.name : null })),
+    live: live.map((e) => ({ id: e.id, name: e.name, groupId: groupIds.get(e.group)!, logo: '', epgId: e.group === guided ? e.name : (GUIDE_ENTRIES[e.name] ?? null) })),
     movies: Array.from({ length: 96 }, (_, i) => ({
       id: 9000 + i, name: i < FILMS.length ? FILMS[i] : `${FILMS[i % FILMS.length]} ${Math.floor(i / FILMS.length) + 1}`, year: String(1996 + (i % 28)), poster: '',
       groupId: i % 3 ? 'f1' : 'f2', ext: i % 2 ? 'mkv' : 'mp4', rating: 6 + (i % 30) / 10, plot: 'Deneme filmi: görüntü yerine sayaçlı bir test deseni oynar.', genre: 'Dram', added: 1_700_000_000 + i * 86400,

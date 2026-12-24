@@ -1,0 +1,52 @@
+{
+  "formula-1": {
+    "2026": {
+      "holders": [
+        "beIN SPORTS 4"
+      ],
+      "source": "a sports daily's TV listing for the Abu Dhabi Grand Prix race; beIN's own article naming beIN SPORTS 4 the home of Formula 1",
+      "seen": "2026-12-06"
+    }
+  },
+  "super-lig": {
+    "2026-27": {
+      "holders": [
+        "beIN SPORTS 1",
+        "beIN SPORTS 2"
+      ],
+      "source": "a sports daily's TV listing: two Süper Lig matches at 20:00, one on each channel",
+      "seen": "2026-12-18"
+    }
+  },
+  "premier-league": {
+    "2026-27": {
+      "holders": [
+        "beIN SPORTS 4",
+        "beIN SPORTS MAX 1",
+        "beIN SPORTS MAX 2"
+      ],
+      "source": "beIN's guide and a sports daily's TV listing for the matchday (beIN SPORTS 4 at 23:00, MAX 1 and MAX 2 at 18:00)",
+      "seen": "2026-12-26"
+    }
+  },
+  "la-liga": {
+    "2026-27": {
+      "holders": [
+        "S Sport",
+        "S Sport Plus"
+      ],
+      "source": "a sports daily's TV listing: four matches on both channels, one that clashed with another on S Sport Plus only",
+      "seen": "2026-12-20"
+    }
+  },
+  "nba": {
+    "2026-27": {
+      "holders": [
+        "S Sport",
+        "S Sport Plus"
+      ],
+      "source": "S Sport's schedule and a sports daily's TV listing (one game that night on a streaming service only)",
+      "seen": "2026-12-25"
+    }
+  }
+}

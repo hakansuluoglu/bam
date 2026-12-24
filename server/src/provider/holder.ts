@@ -242,6 +242,20 @@ export class ProviderHolder {
     return run
   }
 
+  /**
+   * The provider's programme guide as XMLTV text, or null when the source has none (a plain playlist,
+   * or no source yet). Throws with a plain reason.
+   */
+  async guide(): Promise<string | null> {
+    const client = this.client
+    if (!client) return null
+    try {
+      return await client.guide()
+    } catch (e) {
+      throw new Error(plain(e))
+    }
+  }
+
   liveUrl(entryId: number): string | undefined {
     const entry = this.catalog.entry(entryId)
     if (!entry) return undefined

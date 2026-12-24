@@ -5,6 +5,7 @@ import { type ChildProcess, spawn } from 'node:child_process'
 import { createServer, type Server, type ServerResponse } from 'node:http'
 import { readFileSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
+import { fakeGuide, fakeProgrammes } from './fake-guide.ts'
 
 export interface FakeProvider {
   base: string
@@ -17,6 +18,11 @@ export interface FakeProvider {
   refuse(ms: number): void
   close(): Promise<void>
   film: Buffer
+  /**
+   * The programme guide (xmltv.php, see fake-guide.ts): how often it was asked for. Set `fail` to a
+   * status to refuse it (the panel is down), `xml` to send other text instead of the made-up guide.
+   */
+  guide: { requests: number; fail: number | null; xml: string | null }
 }
 
 export interface FakeOptions {
@@ -43,6 +49,11 @@ export interface FakeOptions {
   encoder?: { ffmpeg?: string; width?: number; height?: number; fps?: number }
   /** Port to listen on (default: any free one). */
   port?: number
+  /**
+   * The moment the made-up guide is laid out around (default: when the panel starts, laid out again
+   * once that is 12 hours past, so a demo left running keeps a day to show).
+   */
+  guideAt?: number
 }
 
 /** The catalog's own shape (see catalog/store.ts), which the fake turns back into panel answers. */
@@ -55,7 +66,7 @@ export interface FakeCatalog {
 
 const b64 = (text: string) => Buffer.from(text, 'utf8').toString('base64')
 
-function panelAnswer(catalog: FakeCatalog, params: URLSearchParams): unknown {
+function panelAnswer(catalog: FakeCatalog, params: URLSearchParams, guideAt: number): unknown {
   const cats = (kind: string) => catalog.groups.filter((g) => g.kind === kind).map((g) => ({ category_id: g.id, category_name: g.name, parent_id: 0 }))
   switch (params.get('action')) {
     case null:
@@ -98,6 +109,15 @@ function panelAnswer(catalog: FakeCatalog, params: URLSearchParams): unknown {
     case 'get_short_epg': {
       const entry = catalog.live.find((e) => e.id === Number(params.get('stream_id')))
       if (!entry?.epgId) return { epg_listings: [] }
+      // A channel of the made-up guide answers from it, so the two never disagree.
+      const own = fakeProgrammes(guideAt).filter((p) => p.channel === entry.epgId && p.stop > Date.now())
+      if (own.length > 0) {
+        return {
+          epg_listings: own.slice(0, Number(params.get('limit')) || 4).map((p) => ({
+            title: b64(p.title), description: b64(p.desc), start_timestamp: p.start / 1000, stop_timestamp: p.stop / 1000,
+          })),
+        }
+      }
       const hour = Math.floor(Date.now() / 3_600_000) * 3600
       const titles = ['Ana Haber', 'Maç Önü', 'Canlı Yayın', 'Maç Sonu', 'Gece Kuşağı', 'Belgesel']
       return {
@@ -127,6 +147,12 @@ export async function startFakeProvider(options: FakeOptions = {}): Promise<Fake
   if (!options.filmFile) for (let i = 0; i < film.length; i++) film[i] = (i * 31 + (i >> 8) * 7) & 0xff
   const encoders = new Set<ChildProcess>()
   const stats = { connections: 0, active: 0, maxActive: 0, rejected: 0, rangeRequests: [] as string[], filmOpens: 0, filmRefused: 0 }
+  const guide = { requests: 0, fail: null as number | null, xml: null as string | null }
+  let guideBuiltAt = options.guideAt ?? Date.now()
+  const guideAt = () => {
+    if (options.guideAt === undefined && Date.now() - guideBuiltAt > 12 * 3600_000) guideBuiltAt = Date.now()
+    return guideBuiltAt
+  }
 
   /** Position of the live edge in the (endlessly repeating) clip, in bytes, packet aligned. */
   const edge = () => {
@@ -149,7 +175,15 @@ export async function startFakeProvider(options: FakeOptions = {}): Promise<Fake
     if (url.pathname === '/player_api.php' && options.catalog) {
       const ok = url.searchParams.get('username') === 'demo' && url.searchParams.get('password') === 'demo'
       res.writeHead(200, { 'content-type': 'application/json' })
-      return void res.end(JSON.stringify(ok ? panelAnswer(options.catalog, url.searchParams) : { user_info: { auth: 0 } }))
+      return void res.end(JSON.stringify(ok ? panelAnswer(options.catalog, url.searchParams, guideAt()) : { user_info: { auth: 0 } }))
+    }
+    if (url.pathname === '/xmltv.php' && options.catalog) {
+      guide.requests++
+      const ok = url.searchParams.get('username') === 'demo' && url.searchParams.get('password') === 'demo'
+      if (!ok) return void res.writeHead(401).end()
+      if (guide.fail) return void res.writeHead(guide.fail, { 'content-type': 'text/html' }).end('<html>down</html>')
+      res.writeHead(200, { 'content-type': 'application/xml; charset=utf-8' })
+      return void res.end(guide.xml ?? fakeGuide(guideAt()))
     }
     if (url.pathname.startsWith('/live/')) {
       // As panels of this family do: the public address only redirects to an edge server.
@@ -263,6 +297,7 @@ export async function startFakeProvider(options: FakeOptions = {}): Promise<Fake
     base: `http://127.0.0.1:${port}`,
     stats,
     film,
+    guide,
     stall: (ms) => { stalledUntil = Date.now() + ms },
     drop: () => { for (const res of open) res.destroy() },
     refuse: (ms) => { refuseUntil = Date.now() + ms },

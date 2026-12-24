@@ -1,8 +1,12 @@
 // Client for the Xtream-compatible JSON API (player_api.php) that most IPTV panels expose.
+import { gunzipSync } from 'node:zlib'
 import type { XtreamSource } from './source.ts'
 
 // Panels often throttle or refuse unknown clients; a player-like agent is what they expect.
 export const USER_AGENT = 'VLC/3.0.20 LibVLC/3.0.20'
+
+/** The whole programme guide is a few megabytes; a panel that sends more is sending something else. */
+export const GUIDE_MAX = 64 * 1024 * 1024
 
 export interface XtreamAccount {
   status: string
@@ -150,6 +154,45 @@ export class XtreamClient {
       start: Number(e.start_timestamp) * 1000,
       end: Number(e.stop_timestamp) * 1000,
     }))
+  }
+
+  /**
+   * The panel's whole programme guide (xmltv.php), as XMLTV text. Read as it arrives and given up past
+   * 64 MB; a guide sent as a gzip file is unpacked. A plain request of its own: it is not a stream, so
+   * it never goes through the relay and does not take the account's connection.
+   */
+  async guide(timeoutMs = 120_000, max = GUIDE_MAX): Promise<string> {
+    const url = new URL(`${this.source.base}/xmltv.php`)
+    url.searchParams.set('username', this.source.username)
+    url.searchParams.set('password', this.source.password)
+    const res = await fetch(url, { headers: { 'user-agent': USER_AGENT }, signal: AbortSignal.timeout(timeoutMs) })
+    if (!res.ok || !res.body) {
+      await res.body?.cancel().catch(() => {})
+      throw new Error(`The provider answered ${res.status} to the guide`)
+    }
+    const parts: Buffer[] = []
+    let size = 0
+    const reader = (res.body as unknown as AsyncIterable<Uint8Array>)[Symbol.asyncIterator]()
+    try {
+      for (;;) {
+        const { value, done } = await reader.next()
+        if (done) break
+        size += value.length
+        if (size > max) throw new Error('The guide is too large')
+        parts.push(Buffer.from(value))
+      }
+    } finally {
+      await reader.return?.().catch(() => {})
+    }
+    let data = Buffer.concat(parts)
+    if (data[0] === 0x1f && data[1] === 0x8b) {
+      try {
+        data = gunzipSync(data, { maxOutputLength: max })
+      } catch (e) {
+        throw new Error(e instanceof RangeError ? 'The guide is too large' : 'The provider sent a damaged guide')
+      }
+    }
+    return data.toString('utf8')
   }
 
   private path(kind: string, id: number | string, ext: string): string {

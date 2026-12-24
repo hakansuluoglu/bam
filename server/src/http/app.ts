@@ -17,6 +17,7 @@ import { TakenError, type Who } from '../relay/manager.ts'
 import type { WebosInstaller } from '../tv/webos.ts'
 import type { Relay } from '../relay/manager.ts'
 import type { State } from '../state.ts'
+import { Today } from '../today/today.ts'
 
 export interface AppDeps {
   state: State
@@ -35,6 +36,8 @@ export interface AppDeps {
   picturesFromCacheOnly?: boolean
   /** Installs the app on an LG television. */
   tv: WebosInstaller
+  /** Bugün, the day's sports events (made here, keeping today.json in dataDir, when not given). */
+  today?: Today
   /** How devices at home reach this server (`http://192.168.1.10:8780`), when the operator set it. */
   addresses: string[]
   /** Extra host names this server may be asked for (a private domain in front of it). */
@@ -262,6 +265,7 @@ async function readJson(req: IncomingMessage): Promise<Record<string, any>> {
 
 export function createApp(deps: AppDeps): Server {
   const { state, catalog, hub, relay, provider, log } = deps
+  const today = deps.today ?? new Today({ file: join(deps.dataDir, 'today.json'), catalog, fetchGuide: () => provider.guide(), log })
   const imgDir = deps.imgDir ?? join(deps.dataDir, 'img')
   const seriesCache = new Map<number, { at: number; info: any; failed?: string }>()
   const epgCache = new Map<number, { at: number; value: unknown }>()
@@ -483,6 +487,7 @@ export function createApp(deps: AppDeps): Server {
       state.data.measured = {}
       state.data.preferred = {}
       state.save()
+      today.reset()
       await relay.reset()
     }
     hub.broadcast('catalog', catalog.counts())
@@ -686,6 +691,28 @@ export function createApp(deps: AppDeps): Server {
       return fresh
     })
     send(res, 200, value)
+  })
+
+  // --- Bugün ------------------------------------------------------------------------
+
+  on('GET', /^\/api\/today$/, async (_req, res) => {
+    // What is on air in this house goes first among live events.
+    const onAir = relay.current().map((s) => catalog.channelOf(Number(s.key))?.id).filter((id): id is string => !!id)
+    const view = await today.view(onAir)
+    // A reason the screens have no Turkish words for is left out rather than shown in English.
+    const reason = view.guide.error ? turkish(new Error(view.guide.error)) : ''
+    const error = view.guide.error ? (reason === view.guide.error ? 'Yayın akışı alınamadı.' : `Yayın akışı alınamadı. ${reason}`) : null
+    send(res, 200, { ...view, guide: { ...view.guide, error } })
+  })
+
+  on('POST', /^\/api\/today\/([a-z0-9][a-z0-9.-]{0,199})\/channel$/, async (req, res, _url, [id]) => {
+    const body = await readJson(req)
+    const channelId = body.channelId === null ? null : typeof body.channelId === 'string' ? body.channelId : ''
+    if (channelId === '') throw new HttpError(400, 'Bir kanal seç')
+    const result = today.choose(id, channelId)
+    if (!result.ok) throw new HttpError(404, result.reason === 'no-event' ? 'Bu maç artık listede yok' : 'Bu kanal listede yok')
+    hub.broadcast('today', { id, chosen: result.chosen })
+    send(res, 200, { ok: true, id, chosen: result.chosen })
   })
 
   // --- screens and commands ---------------------------------------------------------
@@ -1246,6 +1273,8 @@ function turkish(e: unknown): string {
     [/Another stream took over/, 'Başka bir yayın açıldı.'],
     [/user name in front of the host/, 'Bu bağlantı biçimi desteklenmiyor: adresin başında kullanıcı adı olmamalı.'],
     [/not a playlist/, 'Bu bağlantı bir oynatma listesi değil. Sağlayıcının verdiği liste bağlantısını yapıştır.'],
+    [/guide is too large/, 'Yayın akışı çok büyük.'],
+    [/damaged guide/, 'Sağlayıcı bozuk bir yayın akışı gönderdi.'],
     [/too large/, 'Bu liste çok büyük.'],
     [/unexpected answer/, 'Sağlayıcı beklenmeyen bir cevap verdi. Biraz sonra yeniden dene.'],
     [/did not answer with JSON/, 'Sağlayıcı beklenmeyen bir cevap verdi. Biraz sonra yeniden dene.'],
